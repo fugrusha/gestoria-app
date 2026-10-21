@@ -1,0 +1,39 @@
+import uuid
+from datetime import date
+from decimal import Decimal
+
+from sqlalchemy import Enum, ForeignKey, Numeric, String
+from sqlalchemy.orm import Mapped, mapped_column, relationship
+
+from app.core.categories import ExpenseCategory
+from app.database import Base
+from app.models.base import TimestampMixin
+
+
+class Expense(Base, TimestampMixin):
+    __tablename__ = "expenses"
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    entity_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("legal_entities.id"), index=True)
+    category: Mapped[ExpenseCategory] = mapped_column(Enum(ExpenseCategory, native_enum=False, length=50))
+    provider_name: Mapped[str] = mapped_column(String(255))
+    provider_tax_id: Mapped[str | None] = mapped_column(String(32), default=None)
+    description: Mapped[str | None] = mapped_column(String(500), default=None)
+    expense_date: Mapped[date]
+    base_amount: Mapped[Decimal] = mapped_column(Numeric(12, 2))
+    iva_rate: Mapped[Decimal] = mapped_column(Numeric(5, 2), default=Decimal("21.00"))
+    deductible_percentage: Mapped[Decimal] = mapped_column(Numeric(5, 2), default=Decimal("100.00"))
+
+    entity: Mapped["LegalEntity"] = relationship(back_populates="expenses")
+
+    @property
+    def iva_amount(self) -> Decimal:
+        return (self.base_amount * self.iva_rate / 100).quantize(Decimal("0.01"))
+
+    @property
+    def deductible_base_amount(self) -> Decimal:
+        return (self.base_amount * self.deductible_percentage / 100).quantize(Decimal("0.01"))
+
+    @property
+    def total_amount(self) -> Decimal:
+        return self.base_amount + self.iva_amount

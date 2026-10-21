@@ -4,6 +4,17 @@
 
 Goal: something genuinely useful standalone, before any AI or bot work.
 
+**Status: backend scaffolded.** See `backend/` — data model, auth, CRUD for
+all three ledgers, and the Modelo 130/303 computation service are in place
+and covered by passing tests (verified against both SQLite-backed tests and
+a real Alembic autogenerate/upgrade/downgrade cycle). Still missing: the
+Angular frontend, and real deployment to a VPS. Two implementation notes
+worth keeping in mind: the scaffold needs Python 3.12+ (not yet the
+system default where this was built — see `backend/README.md`), and
+password hashing uses the `bcrypt` library directly rather than `passlib`,
+since `passlib` is unmaintained and its internal calibration code breaks
+against modern `bcrypt` releases.
+
 - Multi-tenant data model: users, legal entities, switching between them,
   strict per-user/per-entity isolation.
 - CRUD for the three ledgers: Libro de Ingresos, Libro de Gastos, Libro de

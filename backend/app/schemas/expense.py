@@ -1,0 +1,43 @@
+import uuid
+from datetime import date
+from decimal import Decimal
+
+from pydantic import BaseModel, ConfigDict
+
+from app.core.categories import ExpenseCategory
+
+
+class ExpenseBase(BaseModel):
+    category: ExpenseCategory
+    provider_name: str
+    provider_tax_id: str | None = None
+    description: str | None = None
+    expense_date: date
+    base_amount: Decimal
+    iva_rate: Decimal = Decimal("21.00")
+    deductible_percentage: Decimal = Decimal("100.00")
+
+
+class ExpenseCreate(ExpenseBase):
+    pass
+
+
+class ExpenseUpdate(BaseModel):
+    category: ExpenseCategory | None = None
+    provider_name: str | None = None
+    provider_tax_id: str | None = None
+    description: str | None = None
+    expense_date: date | None = None
+    base_amount: Decimal | None = None
+    iva_rate: Decimal | None = None
+    deductible_percentage: Decimal | None = None
+
+
+class ExpenseRead(ExpenseBase):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: uuid.UUID
+    entity_id: uuid.UUID
+    iva_amount: Decimal
+    deductible_base_amount: Decimal
+    total_amount: Decimal

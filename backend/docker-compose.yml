@@ -1,0 +1,14 @@
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: gestoria
+      POSTGRES_PASSWORD: gestoria
+      POSTGRES_DB: gestoria
+    ports:
+      - "5432:5432"
+    volumes:
+      - gestoria_db_data:/var/lib/postgresql/data
+
+volumes:
+  gestoria_db_data:

@@ -1,0 +1,25 @@
+import uuid
+
+from sqlalchemy import ForeignKey, String
+from sqlalchemy.orm import Mapped, mapped_column, relationship
+
+from app.database import Base
+from app.models.base import TimestampMixin
+
+
+class LegalEntity(Base, TimestampMixin):
+    __tablename__ = "legal_entities"
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    owner_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id"), index=True)
+    name: Mapped[str] = mapped_column(String(255))
+    nif: Mapped[str] = mapped_column(String(16))
+    cnae_code: Mapped[str | None] = mapped_column(String(10), default=None)
+    iae_epigrafe: Mapped[str | None] = mapped_column(String(10), default=None)
+    iva_regime: Mapped[str] = mapped_column(String(50), default="general")
+    irpf_regime: Mapped[str] = mapped_column(String(50), default="estimacion_directa_simplificada")
+
+    owner: Mapped["User"] = relationship(back_populates="entities")
+    incomes: Mapped[list["Income"]] = relationship(back_populates="entity", cascade="all, delete-orphan")
+    expenses: Mapped[list["Expense"]] = relationship(back_populates="entity", cascade="all, delete-orphan")
+    assets: Mapped[list["Asset"]] = relationship(back_populates="entity", cascade="all, delete-orphan")
