@@ -1,0 +1,15 @@
+<app-ledger-table
+  [list]="list"
+  [columns]="columns"
+  [searchText]="searchText"
+  [defaultSort]="defaultSort"
+  [remove]="remove"
+  title="Ingresos"
+  singular="ingreso"
+  plural="ingresos"
+  filterPlaceholder="Client, invoice number, description"
+  [rowLabel]="rowLabel"
+  [deleteMessage]="deleteMessage"
+  (add)="edit()"
+  (edit)="edit($event)"
+/>

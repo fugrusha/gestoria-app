@@ -1,0 +1,93 @@
+<h2 mat-dialog-title>{{ editing ? 'Edit gasto' : 'New gasto' }}</h2>
+
+<form (submit)="onSubmit($event)" novalidate>
+  <mat-dialog-content>
+    <div class="grid">
+      <mat-form-field appearance="outline">
+        <mat-label>Category</mat-label>
+        <mat-select [formField]="expenseForm.category">
+          @for (category of categories; track category) {
+            <mat-option [value]="category">{{ humanize(category) }}</mat-option>
+          }
+        </mat-select>
+        @if (expenseForm.category().touched() && expenseForm.category().errors().length) {
+          <mat-error>{{ expenseForm.category().errors()[0].message }}</mat-error>
+        }
+      </mat-form-field>
+
+      <mat-form-field appearance="outline">
+        <mat-label>Date</mat-label>
+        <input matInput type="date" [formField]="expenseForm.expenseDate" />
+        @if (expenseForm.expenseDate().touched() && expenseForm.expenseDate().errors().length) {
+          <mat-error>{{ expenseForm.expenseDate().errors()[0].message }}</mat-error>
+        }
+      </mat-form-field>
+
+      <mat-form-field appearance="outline">
+        <mat-label>Provider</mat-label>
+        <input matInput [formField]="expenseForm.providerName" />
+        @if (expenseForm.providerName().touched() && expenseForm.providerName().errors().length) {
+          <mat-error>{{ expenseForm.providerName().errors()[0].message }}</mat-error>
+        }
+      </mat-form-field>
+
+      <mat-form-field appearance="outline">
+        <mat-label>Provider tax id (optional)</mat-label>
+        <input matInput [formField]="expenseForm.providerTaxId" />
+      </mat-form-field>
+
+      <mat-form-field appearance="outline" class="wide">
+        <mat-label>Description (optional)</mat-label>
+        <input matInput [formField]="expenseForm.description" />
+      </mat-form-field>
+
+      <mat-form-field appearance="outline">
+        <mat-label>Base amount</mat-label>
+        <input matInput inputmode="decimal" [formField]="expenseForm.baseAmount" />
+        @if (expenseForm.baseAmount().touched() && expenseForm.baseAmount().errors().length) {
+          <mat-error>{{ expenseForm.baseAmount().errors()[0].message }}</mat-error>
+        }
+      </mat-form-field>
+
+      <mat-form-field appearance="outline">
+        <mat-label>Operation type</mat-label>
+        <mat-select [formField]="expenseForm.operationType">
+          @if (!editing) {
+            <mat-option value="">Default (taxable)</mat-option>
+          }
+          @for (type of operationTypes; track type) {
+            <mat-option [value]="type">{{ operationLabels[type] }}</mat-option>
+          }
+        </mat-select>
+        @if (expenseForm.operationType().touched() && expenseForm.operationType().errors().length) {
+          <mat-error>{{ expenseForm.operationType().errors()[0].message }}</mat-error>
+        }
+      </mat-form-field>
+
+      <mat-form-field appearance="outline">
+        <mat-label>IVA rate %{{ editing ? '' : ' (default 21)' }}</mat-label>
+        <input matInput inputmode="decimal" [formField]="expenseForm.ivaRate" />
+        @if (expenseForm.ivaRate().touched() && expenseForm.ivaRate().errors().length) {
+          <mat-error>{{ expenseForm.ivaRate().errors()[0].message }}</mat-error>
+        }
+      </mat-form-field>
+
+      <mat-form-field appearance="outline">
+        <mat-label>Deductible %{{ editing ? '' : ' (default 100)' }}</mat-label>
+        <input matInput inputmode="decimal" [formField]="expenseForm.deductiblePercentage" />
+        @if (expenseForm.deductiblePercentage().touched() && expenseForm.deductiblePercentage().errors().length) {
+          <mat-error>{{ expenseForm.deductiblePercentage().errors()[0].message }}</mat-error>
+        }
+      </mat-form-field>
+    </div>
+
+    @if (error()) {
+      <p class="form-error" role="alert">{{ error() }}</p>
+    }
+  </mat-dialog-content>
+
+  <mat-dialog-actions align="end">
+    <button mat-button type="button" [mat-dialog-close]="undefined">Cancel</button>
+    <button mat-flat-button type="submit" [disabled]="submitting()">Save</button>
+  </mat-dialog-actions>
+</form>

@@ -1,0 +1,213 @@
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, TestRequest, provideHttpClientTesting } from '@angular/common/http/testing';
+import { HarnessLoader, manualChangeDetection } from '@angular/cdk/testing';
+import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { MatSelectHarness } from '@angular/material/select/testing';
+import { EntityContext, LegalEntity } from '../core/entity-context';
+import { TokenStore } from '../core/token-store';
+import { Modelo130View } from './modelo-130-view';
+import { defaultPeriod } from './period';
+import { Modelo130 } from './reports-data';
+
+const entity = (id: string): LegalEntity => ({
+  id,
+  name: id,
+  nif: 'X',
+  owner_id: 'u',
+  iva_regime: 'general',
+  irpf_regime: 'estimacion_directa_simplificada',
+});
+
+/** Deliberately not self-consistent (net income is not income minus expenses): any client-side recomputation would show. */
+const FIXTURE: Modelo130 = {
+  period: '2026-T2',
+  ingresos_computables: '2000.00',
+  gastos_deducibles: '200.00',
+  rendimiento_neto: '1111.11',
+  deduccion_dificil_justificacion: '90.01',
+  base_pago_fraccionado: '1710.02',
+  pago_fraccionado: '342.03',
+  retenciones_soportadas: '300.04',
+  pagos_trimestres_anteriores: '21.05',
+  a_ingresar: '21.06',
+};
+
+const settle = async () => {
+  await new Promise((resolve) => setTimeout(resolve));
+  TestBed.tick();
+};
+
+describe('Modelo130View', () => {
+  let backend: HttpTestingController;
+  let fixture: ComponentFixture<Modelo130View>;
+  let loader: HarnessLoader;
+  let root: HTMLElement;
+
+  const report = (entityId: string) =>
+    backend.expectOne((req) => req.url === `/api/v1/entities/${entityId}/reports/modelo-130`);
+  const quarterOf = (req: TestRequest) => Number(req.request.params.get('quarter'));
+  const yearOf = (req: TestRequest) => Number(req.request.params.get('year'));
+
+  /** Opens the view for entity "a" and returns its pending report request. */
+  async function open(): Promise<TestRequest> {
+    TestBed.inject(TokenStore).set('tok');
+    const entities = TestBed.inject(EntityContext);
+    TestBed.tick();
+    backend.expectOne('/api/v1/entities').flush([entity('a'), entity('b')]);
+    await settle();
+    expect(entities.selected()?.id).toBe('a');
+
+    fixture = TestBed.createComponent(Modelo130View);
+    loader = TestbedHarnessEnvironment.loader(fixture);
+    root = fixture.nativeElement;
+    await settle();
+    return report('a');
+  }
+
+  async function flush(req: TestRequest, summary: Modelo130): Promise<void> {
+    req.flush(summary);
+    await settle();
+    await fixture.whenStable();
+  }
+
+  const rowsText = () =>
+    [...root.querySelectorAll('table.figures tr')].map((row) => [row.querySelector('th')!.textContent!.trim(), row.querySelector('td')!.textContent!.trim()]);
+
+  beforeEach(() => {
+    localStorage.clear();
+    TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting()] });
+    backend = TestBed.inject(HttpTestingController);
+  });
+
+  afterEach(() => backend.verify());
+
+  it('requests the current year and quarter by default', async () => {
+    const req = await open();
+    const { year, quarter } = defaultPeriod();
+    expect(yearOf(req)).toBe(year);
+    expect(quarterOf(req)).toBe(quarter);
+    await flush(req, FIXTURE);
+  });
+
+  it('shows all nine figures in AEAT order, exactly as the backend returned them', async () => {
+    await flush(await open(), FIXTURE);
+
+    expect(rowsText()).toEqual([
+      ['Ingresos computables', '2000.00'],
+      ['Gastos deducibles', '200.00'],
+      ['Rendimiento neto', '1111.11'],
+      ['Gastos de difícil justificación (5 %)', '90.01'],
+      ['Base del pago fraccionado', '1710.02'],
+      ['Pago fraccionado (20 %)', '342.03'],
+      ['Retenciones soportadas', '300.04'],
+      ['Pagos de trimestres anteriores', '21.05'],
+      ['A ingresar', '21.06'],
+    ]);
+  });
+
+  it('does not derive or adjust any figure in the browser', async () => {
+    await flush(await open(), FIXTURE);
+    // 2000.00 - 200.00 would be 1800.00; the inconsistent fixture shows the backend's value is used as is
+    expect(root.textContent).toContain('1111.11');
+    expect(root.textContent).not.toContain('1800.00');
+  });
+
+  it('shows zero and negative values as returned', async () => {
+    await flush(await open(), { ...FIXTURE, rendimiento_neto: '-50.00', a_ingresar: '0.00', pago_fraccionado: '0.00' });
+    const rows = Object.fromEntries(rowsText());
+    expect(rows['Rendimiento neto']).toBe('-50.00');
+    expect(rows['A ingresar']).toBe('0.00');
+    expect(rows['Pago fraccionado (20 %)']).toBe('0.00');
+  });
+
+  it('states that it is year to date and a draft', async () => {
+    await flush(await open(), FIXTURE);
+    const text = root.textContent!;
+    expect(text).toContain('Year to date: 1 January to');
+    expect(text).toContain('draft');
+    expect(text).toContain('not a filed return');
+  });
+
+  it('shows a spinner and no amounts while loading', async () => {
+    const req = await open();
+    expect(root.querySelector('mat-spinner')).not.toBeNull();
+    expect(root.querySelector('table.figures')).toBeNull();
+    expect(root.textContent).not.toMatch(/\d+\.\d{2}/);
+    await flush(req, FIXTURE);
+  });
+
+  it('shows an error with retry, not zeros, when the request fails, and recovers on retry', async () => {
+    const req = await open();
+    req.flush({}, { status: 500, statusText: 'Server Error' });
+    await settle();
+    await fixture.whenStable();
+
+    expect(root.querySelector('[role=alert]')?.textContent).toContain('could not be loaded');
+    expect(root.querySelector('table.figures')).toBeNull();
+    expect(root.textContent).not.toMatch(/\d+\.\d{2}/);
+
+    [...root.querySelectorAll('button')].find((b) => b.textContent?.trim() === 'Retry')!.click();
+    await settle();
+    await flush(backend.expectOne((r) => r.url.endsWith('/reports/modelo-130')), FIXTURE);
+    expect(root.querySelector('[role=alert]')).toBeNull();
+    expect(rowsText().length).toBe(9);
+  });
+
+  it('never shows the previous period\'s figures under the new quarter', async () => {
+    const first = await open();
+    const { year } = defaultPeriod();
+    await flush(first, FIXTURE);
+
+    const [, quarter] = await loader.getAllHarnesses(MatSelectHarness);
+    const target = defaultPeriod().quarter === 3 ? 'Q4' : 'Q3';
+    await quarter.open();
+    // picking a quarter fires a request; the harness must not wait for it to settle
+    await manualChangeDetection(() => quarter.clickOptions({ text: target }));
+    await settle();
+
+    // the new request is in flight: the old figures are gone and nothing stands in for them
+    expect(root.querySelector('mat-spinner')).not.toBeNull();
+    expect(root.querySelector('table.figures')).toBeNull();
+    expect(root.textContent).not.toContain('1111.11');
+
+    const next = report('a');
+    expect(yearOf(next)).toBe(year);
+    expect(quarterOf(next)).toBe(Number(target.slice(1)));
+    await flush(next, { ...FIXTURE, period: `${year}-T${target.slice(1)}`, a_ingresar: '77.00' });
+    expect(Object.fromEntries(rowsText())['A ingresar']).toBe('77.00');
+  });
+
+  it('cancels a slow request when the period changes, so a late reply cannot replace newer figures', async () => {
+    const slow = await open(); // still unanswered when the period changes
+
+    // manual mode: the harness must not wait for the pending request to settle
+    await manualChangeDetection(async () => {
+      const [, quarter] = await loader.getAllHarnesses(MatSelectHarness);
+      await quarter.open();
+      await quarter.clickOptions({ text: defaultPeriod().quarter === 1 ? 'Q2' : 'Q1' });
+    });
+    await settle();
+
+    expect(slow.cancelled).toBe(true);
+    await flush(report('a'), { ...FIXTURE, a_ingresar: '5.00' });
+    expect(Object.fromEntries(rowsText())['A ingresar']).toBe('5.00');
+  });
+
+  it('shows the same period for the newly selected entity and drops the previous entity\'s figures', async () => {
+    const entities = TestBed.inject(EntityContext);
+    const first = await open();
+    const { year, quarter } = { year: yearOf(first), quarter: quarterOf(first) };
+    await flush(first, FIXTURE);
+
+    entities.select('b');
+    await settle();
+
+    expect(root.querySelector('table.figures')).toBeNull();
+    const next = report('b');
+    expect(yearOf(next)).toBe(year);
+    expect(quarterOf(next)).toBe(quarter);
+    await flush(next, { ...FIXTURE, a_ingresar: '9.99' });
+    expect(Object.fromEntries(rowsText())['A ingresar']).toBe('9.99');
+  });
+});

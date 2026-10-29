@@ -1,0 +1,43 @@
+<mat-card class="entity-card">
+  <mat-card-header>
+    <mat-card-title>{{ first() ? 'Create your first legal entity' : 'New legal entity' }}</mat-card-title>
+    @if (first()) {
+      <mat-card-subtitle>Your gastos and reports belong to a legal entity, so you need one to get started.</mat-card-subtitle>
+    }
+  </mat-card-header>
+  <mat-card-content>
+    <form (submit)="onSubmit($event)" novalidate>
+      <mat-form-field appearance="outline">
+        <mat-label>Name</mat-label>
+        <input matInput autocomplete="organization" [formField]="entityForm.name" />
+        @if (entityForm.name().touched() && entityForm.name().errors().length) {
+          <mat-error>{{ entityForm.name().errors()[0].message }}</mat-error>
+        }
+      </mat-form-field>
+
+      <mat-form-field appearance="outline">
+        <mat-label>NIF</mat-label>
+        <input matInput [formField]="entityForm.nif" />
+        @if (entityForm.nif().touched() && entityForm.nif().errors().length) {
+          <mat-error>{{ entityForm.nif().errors()[0].message }}</mat-error>
+        }
+      </mat-form-field>
+
+      <mat-form-field appearance="outline">
+        <mat-label>CNAE code (optional)</mat-label>
+        <input matInput [formField]="entityForm.cnaeCode" />
+      </mat-form-field>
+
+      <mat-form-field appearance="outline">
+        <mat-label>IAE epígrafe (optional)</mat-label>
+        <input matInput [formField]="entityForm.iaeEpigrafe" />
+      </mat-form-field>
+
+      @if (error()) {
+        <p class="form-error" role="alert">{{ error() }}</p>
+      }
+
+      <button mat-flat-button type="submit" [disabled]="submitting()">Create entity</button>
+    </form>
+  </mat-card-content>
+</mat-card>

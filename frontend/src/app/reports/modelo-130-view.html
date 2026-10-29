@@ -1,0 +1,30 @@
+<div class="page-header">
+  <h1>Modelo 130</h1>
+</div>
+
+<app-period-selector [(period)]="period" />
+
+<p class="note">
+  Year to date: 1 January to {{ quarterEnd() }} {{ period().year }}.
+  These figures are a draft to check before filing, not a filed return.
+</p>
+
+@if (failed()) {
+  <div class="state">
+    <p role="alert">The Modelo 130 could not be loaded.</p>
+    <button mat-flat-button type="button" (click)="retry()">Retry</button>
+  </div>
+} @else if (figures(); as rows) {
+  <table class="figures" aria-label="Modelo 130 figures">
+    <tbody>
+      @for (row of rows; track row.label) {
+        <tr [class.total]="row.total">
+          <th scope="row">{{ row.label }}</th>
+          <td class="amount">{{ row.value | money }}</td>
+        </tr>
+      }
+    </tbody>
+  </table>
+} @else {
+  <div class="state"><mat-spinner diameter="40" /></div>
+}

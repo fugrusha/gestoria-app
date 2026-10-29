@@ -1,0 +1,21 @@
+import { Routes } from '@angular/router';
+import { authGuard } from './core/auth-guard';
+
+export const routes: Routes = [
+  { path: 'login', loadComponent: () => import('./auth/login').then((m) => m.Login) },
+  { path: 'register', loadComponent: () => import('./auth/register').then((m) => m.Register) },
+  {
+    // Everything below needs a session and a loaded, non-empty entity list (see EntityGate).
+    path: '',
+    canActivate: [authGuard],
+    loadComponent: () => import('./entities/entity-gate').then((m) => m.EntityGate),
+    children: [
+      { path: '', pathMatch: 'full', redirectTo: 'gastos' },
+      { path: 'gastos', loadComponent: () => import('./expenses/expense-list').then((m) => m.ExpenseList) },
+      { path: 'ingresos', loadComponent: () => import('./incomes/income-list').then((m) => m.IncomeList) },
+      { path: 'modelo-130', loadComponent: () => import('./reports/modelo-130-view').then((m) => m.Modelo130View) },
+      { path: 'entities/new', loadComponent: () => import('./entities/create-entity').then((m) => m.CreateEntity) },
+    ],
+  },
+  { path: '**', redirectTo: '' },
+];

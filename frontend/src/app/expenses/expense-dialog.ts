@@ -1,0 +1,134 @@
+import { Component, inject, signal } from '@angular/core';
+import { form, FormField, required, submit } from '@angular/forms/signals';
+import { MatButtonModule } from '@angular/material/button';
+import { MAT_DIALOG_DATA, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
+import { MatFormFieldModule } from '@angular/material/form-field';
+import { MatInputModule } from '@angular/material/input';
+import { MatSelectModule } from '@angular/material/select';
+import { expenseCategoryValues, operationTypeValues } from '../api/schema';
+import { httpErrorMessage } from '../core/http-error';
+import { parseDecimalInput, parsePercentageInput } from '../core/money';
+import { validateMoney, validatePercentage } from '../core/money-validation';
+import { OPERATION_LABELS, humanize } from '../core/labels';
+import { Expense, ExpenseChanges, ExpenseInput, ExpensesData } from './expenses-data';
+
+export interface ExpenseDialogData {
+  entityId: string;
+  /** Present when editing; absent when creating. */
+  expense?: Expense;
+}
+
+type ExpenseCategory = ExpenseInput['category'];
+type OperationType = NonNullable<ExpenseInput['operation_type']>;
+
+/** Closes with the saved gasto, or with nothing when cancelled. */
+@Component({
+  selector: 'app-expense-dialog',
+  imports: [FormField, MatButtonModule, MatDialogModule, MatFormFieldModule, MatInputModule, MatSelectModule],
+  templateUrl: './expense-dialog.html',
+  styleUrl: './expense-dialog.scss',
+})
+export class ExpenseDialog {
+  private readonly data = inject<ExpenseDialogData>(MAT_DIALOG_DATA);
+  private readonly dialogRef = inject<MatDialogRef<ExpenseDialog, Expense>>(MatDialogRef);
+  private readonly expenses = inject(ExpensesData);
+
+  protected readonly editing = this.data.expense !== undefined;
+  protected readonly categories = expenseCategoryValues;
+  protected readonly operationTypes = operationTypeValues;
+  protected readonly humanize = humanize;
+  protected readonly operationLabels = OPERATION_LABELS;
+
+  // The model holds what the user typed; money and percentages stay text until they are sent.
+  private readonly model = signal(this.initial());
+  protected readonly expenseForm = form(this.model, (path) => {
+    required(path.category, { message: 'Category is required' });
+    required(path.providerName, { message: 'Provider is required' });
+    required(path.expenseDate, { message: 'Date is required' });
+    required(path.baseAmount, { message: 'Base amount is required' });
+    validateMoney(path.baseAmount);
+    // Left empty when creating, the backend's defaults apply; when editing they are always sent.
+    required(path.ivaRate, { message: 'IVA rate is required', when: () => this.editing });
+    validatePercentage(path.ivaRate);
+    required(path.deductiblePercentage, { message: 'Deductible percentage is required', when: () => this.editing });
+    validatePercentage(path.deductiblePercentage);
+    required(path.operationType, { message: 'Operation type is required', when: () => this.editing });
+  });
+
+  protected readonly error = signal('');
+  protected readonly submitting = signal(false);
+
+  protected onSubmit(event: Event): void {
+    event.preventDefault();
+    void submit(this.expenseForm, async () => {
+      this.error.set('');
+      this.submitting.set(true);
+      try {
+        const saved = this.data.expense
+          ? await this.expenses.update(this.data.entityId, this.data.expense.id, this.changes())
+          : await this.expenses.create(this.data.entityId, this.input());
+        this.dialogRef.close(saved);
+      } catch (failure) {
+        // stay open with the user's input intact
+        this.error.set(httpErrorMessage(failure));
+      } finally {
+        this.submitting.set(false);
+      }
+    });
+  }
+
+  private initial() {
+    const expense = this.data.expense;
+    return {
+      category: expense?.category ?? '',
+      providerName: expense?.provider_name ?? '',
+      providerTaxId: expense?.provider_tax_id ?? '',
+      description: expense?.description ?? '',
+      expenseDate: expense?.expense_date ?? '',
+      baseAmount: expense?.base_amount ?? '',
+      ivaRate: expense?.iva_rate ?? '',
+      deductiblePercentage: expense?.deductible_percentage ?? '',
+      operationType: expense?.operation_type ?? '',
+    };
+  }
+
+  /** Create: the required fields plus whatever optional ones were filled in. */
+  private input(): ExpenseInput {
+    const form = this.model();
+    return {
+      category: form.category as ExpenseCategory,
+      provider_name: form.providerName.trim(),
+      expense_date: form.expenseDate,
+      base_amount: decimal(parseDecimalInput(form.baseAmount)),
+      ...(form.providerTaxId.trim() && { provider_tax_id: form.providerTaxId.trim() }),
+      ...(form.description.trim() && { description: form.description.trim() }),
+      ...(form.ivaRate.trim() && { iva_rate: decimal(parsePercentageInput(form.ivaRate)) }),
+      ...(form.deductiblePercentage.trim() && { deductible_percentage: decimal(parsePercentageInput(form.deductiblePercentage)) }),
+      ...(form.operationType && { operation_type: form.operationType as OperationType }),
+    };
+  }
+
+  /** Edit: every field, with emptied optional text sent as null so it is cleared. */
+  private changes(): ExpenseChanges {
+    const form = this.model();
+    return {
+      category: form.category as ExpenseCategory,
+      provider_name: form.providerName.trim(),
+      provider_tax_id: form.providerTaxId.trim() || null,
+      description: form.description.trim() || null,
+      expense_date: form.expenseDate,
+      base_amount: decimal(parseDecimalInput(form.baseAmount)),
+      iva_rate: decimal(parsePercentageInput(form.ivaRate)),
+      deductible_percentage: decimal(parsePercentageInput(form.deductiblePercentage)),
+      operation_type: form.operationType as OperationType,
+    };
+  }
+}
+
+/** Amounts reaching here passed validation, so a missing value is a programming error, not user input. */
+function decimal(value: string | undefined): string {
+  if (value === undefined) {
+    throw new Error('Expected a validated decimal');
+  }
+  return value;
+}

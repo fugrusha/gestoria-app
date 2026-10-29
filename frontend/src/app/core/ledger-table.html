@@ -1,0 +1,72 @@
+<div class="page-header">
+  <h1>{{ title() }}</h1>
+  <button mat-flat-button type="button" (click)="add.emit()">Add {{ singular() }}</button>
+</div>
+
+@switch (view()) {
+  @case ('loading') {
+    <div class="state"><mat-spinner diameter="40" /></div>
+  }
+  @case ('not-found') {
+    <div class="state">
+      <p role="alert">This legal entity could not be found.</p>
+      <button mat-flat-button type="button" (click)="reloadEntities()">Reload my entities</button>
+    </div>
+  }
+  @case ('error') {
+    <div class="state">
+      <p role="alert">Your {{ plural() }} could not be loaded.</p>
+      <button mat-flat-button type="button" (click)="retry()">Retry</button>
+    </div>
+  }
+  @case ('empty') {
+    <div class="state">
+      <p>No {{ plural() }} yet.</p>
+      <button mat-flat-button type="button" (click)="add.emit()">Add your first {{ singular() }}</button>
+    </div>
+  }
+  @default {
+    <mat-form-field appearance="outline" class="filter">
+      <mat-label>Filter</mat-label>
+      <input matInput [placeholder]="filterPlaceholder()" [value]="filter()" (input)="onFilter($event)" />
+    </mat-form-field>
+
+    @if (rows().length === 0) {
+      <p class="no-match">No {{ plural() }} match the filter.</p>
+    }
+
+    <table
+      mat-table
+      matSort
+      [dataSource]="rows()"
+      [matSortActive]="sort().active"
+      [matSortDirection]="sort().direction"
+      (matSortChange)="onSort($event)"
+      [hidden]="rows().length === 0"
+    >
+      @for (column of columns(); track column.key) {
+        <ng-container [matColumnDef]="column.key">
+          <th mat-header-cell *matHeaderCellDef mat-sort-header [class.amount]="column.kind === 'money'">{{ column.header }}</th>
+          <td mat-cell *matCellDef="let row" [class.amount]="column.kind === 'money'">
+            @if (column.kind === 'money') {
+              {{ column.value(row) | money }}
+            } @else {
+              {{ column.value(row) }}
+            }
+          </td>
+        </ng-container>
+      }
+
+      <ng-container matColumnDef="actions">
+        <th mat-header-cell *matHeaderCellDef class="actions"><span class="visually-hidden">Actions</span></th>
+        <td mat-cell *matCellDef="let row" class="actions">
+          <button mat-button type="button" (click)="edit.emit(row)" [attr.aria-label]="'Edit ' + rowLabel()(row)">Edit</button>
+          <button mat-button type="button" (click)="confirmDelete(row)" [attr.aria-label]="'Delete ' + rowLabel()(row)">Delete</button>
+        </td>
+      </ng-container>
+
+      <tr mat-header-row *matHeaderRowDef="displayedColumns()"></tr>
+      <tr mat-row *matRowDef="let row; columns: displayedColumns()"></tr>
+    </table>
+  }
+}

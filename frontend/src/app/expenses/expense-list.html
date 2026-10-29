@@ -1,0 +1,15 @@
+<app-ledger-table
+  [list]="list"
+  [columns]="columns"
+  [searchText]="searchText"
+  [defaultSort]="defaultSort"
+  [remove]="remove"
+  title="Gastos"
+  singular="gasto"
+  plural="gastos"
+  filterPlaceholder="Provider, category, description"
+  [rowLabel]="rowLabel"
+  [deleteMessage]="deleteMessage"
+  (add)="edit()"
+  (edit)="edit($event)"
+/>
