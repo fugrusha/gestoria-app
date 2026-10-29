@@ -4,11 +4,16 @@
 
 Goal: something genuinely useful standalone, before any AI or bot work.
 
-**Status: backend scaffolded.** See `backend/` — data model, auth, CRUD for
-all three ledgers, and the Modelo 130/303 computation service are in place
-and covered by passing tests (verified against both SQLite-backed tests and
-a real Alembic autogenerate/upgrade/downgrade cycle). Still missing: the
-Angular frontend, and real deployment to a VPS. Two implementation notes
+**Status: backend hardened, frontend slice in place.** See `backend/` — data model, auth, CRUD for
+all three ledgers, and the cumulative Modelo 130, rate-broken-down Modelo
+303 and Modelo 390 computation are in place, covered by tests for CRUD,
+cross-tenant isolation and report figures (SQLite-backed), with a single
+initial Alembic migration verified by an upgrade/downgrade/upgrade cycle
+and `alembic check` against Postgres 16. The Angular frontend (`frontend/`)
+has a first slice: sign-in/registration, legal-entity switcher and
+creation, the gastos and ingresos ledgers (list, add, edit, delete) and the
+Modelo 130 view with a year/quarter selector. Still missing: the assets
+screen, the Modelo 303/390 views, and real deployment to a VPS. Two implementation notes
 worth keeping in mind: the scaffold needs Python 3.12+ (not yet the
 system default where this was built — see `backend/README.md`), and
 password hashing uses the `bcrypt` library directly rather than `passlib`,

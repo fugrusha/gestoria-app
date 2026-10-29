@@ -1,0 +1,146 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+## Project
+
+Gestoria App replaces ContaSimple for managing a Spanish autónomo's accounting
+(invoices, gastos, AEAT quarterly/annual filing prep). It's an invite-only
+personal tool, not a public product — per-user and per-legal-entity data
+isolation is a hard requirement, not a nice-to-have. Full context (problem,
+users, non-goals, learning goals) is in `ai-docs/mission.md`; stack rationale
+in `ai-docs/tech-stack.md`; phased plan and current status in
+`ai-docs/roadmap.md`.
+
+The Phase 1 FastAPI backend (`backend/`) and a first slice of the Angular
+frontend (`frontend/`: sign-in, legal-entity switcher, gastos, ingresos,
+Modelo 130) exist so far. The remaining frontend screens (assets, Modelo
+303/390), the LangChain/Claude RAG assistant, and the Telegram ingestion bot
+described in the tech stack and roadmap docs are later phases — don't assume
+their code exists.
+
+## Commands
+
+### Backend (run from `backend/`)
+
+- Install deps: `pip install -e ".[dev]"` (requires Python 3.12+ — check
+  `python3 --version`, it may not be the system default)
+- Start Postgres: `docker compose up -d`
+- Apply migrations: `alembic upgrade head`
+- Create a migration after model changes: `alembic revision --autogenerate -m "..."`
+- Run the API: `uvicorn app.main:app --reload`
+- Run all tests: `pytest`
+- Run a single test: `pytest tests/test_entities.py::test_entity_isolation_between_users`
+
+Tests run against an in-memory SQLite engine with `get_db` overridden
+(`tests/conftest.py`), not the Postgres container — the container is only
+needed for manual dev work and real Alembic migrations.
+
+### Frontend (run from `frontend/`)
+
+- Install deps: `npm ci`
+- Run the app: `npm start` (serves `http://localhost:4200`; the backend must
+  be running on `:8000` — `/api` is proxied there)
+- Build: `npm run build`
+- Run all tests: `npm test -- --watch=false` (Vitest; HTTP is mocked, no
+  backend needed)
+- Regenerate API types: `npm run gen:api` (backend must be running; commit
+  the updated `src/app/api/schema.ts`)
+
+## Architecture
+
+**Multi-tenant shape**: `User` → owns many `LegalEntity` → each entity owns
+its `Income`, `Expense`, `Asset` rows (the three AEAT ledgers: Libro de
+Ingresos, Libro de Gastos, Libro de Bienes de Inversión). Every entity-scoped
+route is nested under `/entities/{entity_id}/...` and depends on
+`get_owned_entity` (`app/api/deps.py`) — the single chokepoint for tenant
+isolation. It 404s (not 403) when the entity doesn't belong to the current
+user, so a caller can't even confirm another tenant's entity exists.
+Isolation is enforced at this application layer, not via Postgres RLS.
+
+**Auth**: minimal JWT bearer flow (`app/core/security.py`,
+`OAuth2PasswordBearer` in `deps.py`), no password reset/email verification —
+sufficient for an invite-only tool. Password hashing uses `bcrypt` directly,
+deliberately not `passlib` (unmaintained, its calibration code breaks against
+modern `bcrypt` releases).
+
+**Reports** (`app/services/reports.py`): computes Modelo 130 (IRPF pago
+fraccionado), Modelo 303 (IVA) and Modelo 390 (annual rollup of four 303
+quarters) from `Income`/`Expense` rows for manual entry into AEAT's Sede
+Electrónica. Modelo 130 is cumulative year-to-date like the AEAT form: 20%
+of net income after the 5% gastos de difícil justificación deduction
+(capped at EUR 2,000/year), minus YTD retenciones and the amounts to pay
+recomputed for earlier quarters (not what was actually filed). Modelo 303
+groups IVA by rate, applies each expense's `deductible_percentage` to IVA
+soportado, and reports exempt / non-subject / reverse-charge bases
+separately, driven by `operation_type` on incomes and expenses. Not
+modeled: the 130 low-income reduction (casilla 13), negative-result
+carry-forward (casilla 15), and reduced rates for Ceuta/Melilla/La Palma.
+It is built for a single-activity autónomo in estimación directa
+simplificada; treat output as a draft to check before filing.
+
+**Expense categories** (`app/core/categories.py`): a fixed `StrEnum`
+mirroring ContaSimple's own picklist, mapped informally to AEAT's deductible
+boxes — deliberately not freeform text, so don't add arbitrary categories.
+
+**Layering**: `app/models` (SQLAlchemy) → `app/schemas` (Pydantic, request/
+response) → `app/api/v1/endpoints` (one module per resource) → `app/services`
+(cross-model computation, currently just reports). `app/models/base.py`'s
+`TimestampMixin` provides `created_at`/`updated_at` on every model.
+
+### Frontend (`frontend/`)
+
+Angular SPA with standalone components, signals, Signal Forms and Angular
+Material, in feature folders (`auth`, `entities`, `expenses`, `incomes`,
+`reports`) over a `core/` of shared pieces (token store, HTTP interceptor,
+entity context, money helpers). Versions are pinned exactly in `package.json`.
+
+**Ledger screens are config over shared pieces**: `core/ledger-table.ts`
+(`LedgerTable`) is the list screen every ledger shares — header with add
+button, loading / error / not-found / empty / table states, filter, sortable
+columns, and confirm-then-delete — driven by a column config (`text` or
+`money` columns; money sorts numerically and is shown as the backend's
+string). `core/crud-data.ts` (`CrudData`) is the `/entities/{id}/<path>` CRUD
+service a ledger extends with its path and types. A new ledger is a data
+service, a column config and wording, and its own create/edit dialog — the
+dialogs are deliberately not abstracted. The page opens the dialog and
+reloads its list when it saves; `LedgerTable` only emits `add` / `edit`.
+
+**Same origin, no CORS**: the browser only talks to its own origin.
+`proxy.conf.json` forwards `/api` to the backend in dev, and production is
+expected to serve SPA and API from one origin behind a reverse proxy — so the
+backend deliberately has no CORS middleware. Don't add one to make a dev
+setup work.
+
+**Generated API types**: `src/app/api/schema.ts` comes from the backend's
+`/openapi.json` via `npm run gen:api` and is committed, so builds don't need
+a running backend. It also exports the enum value lists
+(`expenseCategoryValues`, `operationTypeValues`) the dropdowns use — there are
+no hand-maintained copies of the backend's categories. The generator runs via
+`npx` (it needs TypeScript 5; Angular needs 6) with `--default-non-nullable
+false`, which makes defaulted request fields optional but also makes the same
+fields optional in response types; the services narrow those.
+
+**Money is a string end to end**: the backend returns amounts as decimal
+strings and rounds to the cent itself, so the UI never does arithmetic on
+money and always sends strings (the generated request types allow
+`number | string` — don't use `number`). Typed input goes through
+`core/money.ts` (comma or dot accepted, digits kept as typed). Display uses
+the backend's strings as returned.
+
+**Session and tenancy**: the bearer token lives in `localStorage` behind an
+interceptor; a 401 on any non-auth call clears it and returns to `/login`.
+`/auth/login` is form-encoded, and Angular labels a `URLSearchParams` body
+`application/json`, so the content type is set explicitly in `core/auth.ts`.
+Every entity screen sits under `EntityGate`, which only renders them once the
+user's entity list has loaded and is non-empty; data is fetched with
+`httpResource` keyed on the selected entity, which cancels a superseded
+request. Isolation is still enforced by the backend (`get_owned_entity`);
+the UI hides nothing it relies on.
+
+**Testing gotcha**: `fixture.whenStable()` waits for pending HTTP, so a test
+that awaits it (or a Material harness call, which stabilises implicitly)
+while a request is outstanding hangs. Flush first, or settle with a
+`setTimeout` plus `TestBed.tick()`, or wrap the harness call in
+`manualChangeDetection`. Material animations are disabled in dialog tests
+via `MATERIAL_ANIMATIONS`.
