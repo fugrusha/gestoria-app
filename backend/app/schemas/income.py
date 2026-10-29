@@ -4,6 +4,8 @@ from decimal import Decimal
 
 from pydantic import BaseModel, ConfigDict
 
+from app.core.operations import OperationType
+
 
 class IncomeBase(BaseModel):
     invoice_number: str
@@ -14,6 +16,7 @@ class IncomeBase(BaseModel):
     base_amount: Decimal
     iva_rate: Decimal = Decimal("21.00")
     irpf_withholding_rate: Decimal = Decimal("15.00")
+    operation_type: OperationType = OperationType.TAXABLE
 
 
 class IncomeCreate(IncomeBase):
@@ -29,6 +32,7 @@ class IncomeUpdate(BaseModel):
     base_amount: Decimal | None = None
     iva_rate: Decimal | None = None
     irpf_withholding_rate: Decimal | None = None
+    operation_type: OperationType | None = None
 
 
 class IncomeRead(IncomeBase):

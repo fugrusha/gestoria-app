@@ -25,21 +25,25 @@ scaffold follows.
   the single chokepoint enforcing multi-tenant data isolation: every
   entity-scoped route depends on it, and it 404s if the entity doesn't
   belong to the current user
-- `app/services/reports.py` — Modelo 130 / Modelo 303 quarterly computation
+- `app/services/reports.py` — Modelo 130 / 303 quarterly and Modelo 390 annual computation
 - `app/core/categories.py` — the fixed, AEAT-aligned expense category list
 
 ## Known simplifications (Phase 1 scope)
 
-- `services/reports.py` implements a simplified Modelo 130 pago fraccionado
-  (20% of rendimiento neto, minus retenciones soportadas) and Modelo 303
-  (IVA repercutido − IVA soportado) calculation. This covers the common
-  case for a single-activity professional autónomo but hasn't been
-  verified against every edge case — treat the output as a draft to check
-  before filing, not a filed-and-forget number.
+- `services/reports.py` computes Modelo 130 cumulatively year-to-date (20%
+  of net income after the 5% difficult-to-justify deduction capped at EUR
+  2,000, minus YTD retenciones and the recomputed payments of earlier
+  quarters), Modelo 303 by IVA rate with partial deductibility and separate
+  exempt / non-subject / reverse-charge bases, and Modelo 390 as the sum of
+  the four 303 quarters. Not modeled: the 130 low-income reduction, negative
+  result carry-forward, and Ceuta/Melilla/La Palma rates. Earlier-quarter
+  130 payments are recomputed from the ledger, not read from what was
+  actually filed. Treat the output as a draft to check before filing, not a
+  filed-and-forget number.
 - Tenant isolation is enforced at the application layer (`get_owned_entity`),
   not via Postgres row-level security. Fine for Phase 1; RLS could be
   layered on later as defense-in-depth.
 - Auth is a minimal email/password + JWT bearer flow — no password reset or
   email verification. Sufficient for an invite-only personal tool.
-- No Modelo 390 (annual IVA summary) endpoint yet — it's largely a rollup
-  of the four Modelo 303 quarters, left for when quarterly data exists.
+- Prior-quarter Modelo 130 payments are not stored; if you filed a figure
+  that differs from the app's draft, later quarters will not match the form.

@@ -2,9 +2,11 @@ import uuid
 from datetime import date
 from decimal import Decimal
 
-from sqlalchemy import ForeignKey, Numeric, String
+from sqlalchemy import Enum, ForeignKey, Numeric, String
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
+from app.core.money import money
+from app.core.operations import NO_IVA_OPERATIONS, OperationType
 from app.database import Base
 from app.models.base import TimestampMixin
 
@@ -22,16 +24,21 @@ class Income(Base, TimestampMixin):
     base_amount: Mapped[Decimal] = mapped_column(Numeric(12, 2))
     iva_rate: Mapped[Decimal] = mapped_column(Numeric(5, 2), default=Decimal("21.00"))
     irpf_withholding_rate: Mapped[Decimal] = mapped_column(Numeric(5, 2), default=Decimal("15.00"))
+    operation_type: Mapped[OperationType] = mapped_column(
+        Enum(OperationType, native_enum=False, length=20), default=OperationType.TAXABLE
+    )
 
     entity: Mapped["LegalEntity"] = relationship(back_populates="incomes")
 
     @property
     def iva_amount(self) -> Decimal:
-        return (self.base_amount * self.iva_rate / 100).quantize(Decimal("0.01"))
+        if self.operation_type in NO_IVA_OPERATIONS:
+            return Decimal("0.00")
+        return money(self.base_amount * self.iva_rate / 100)
 
     @property
     def irpf_withholding_amount(self) -> Decimal:
-        return (self.base_amount * self.irpf_withholding_rate / 100).quantize(Decimal("0.01"))
+        return money(self.base_amount * self.irpf_withholding_rate / 100)
 
     @property
     def total_amount(self) -> Decimal:

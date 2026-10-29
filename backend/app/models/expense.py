@@ -6,6 +6,8 @@ from sqlalchemy import Enum, ForeignKey, Numeric, String
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.core.categories import ExpenseCategory
+from app.core.money import money
+from app.core.operations import NO_IVA_OPERATIONS, OperationType
 from app.database import Base
 from app.models.base import TimestampMixin
 
@@ -23,16 +25,25 @@ class Expense(Base, TimestampMixin):
     base_amount: Mapped[Decimal] = mapped_column(Numeric(12, 2))
     iva_rate: Mapped[Decimal] = mapped_column(Numeric(5, 2), default=Decimal("21.00"))
     deductible_percentage: Mapped[Decimal] = mapped_column(Numeric(5, 2), default=Decimal("100.00"))
+    operation_type: Mapped[OperationType] = mapped_column(
+        Enum(OperationType, native_enum=False, length=20), default=OperationType.TAXABLE
+    )
 
     entity: Mapped["LegalEntity"] = relationship(back_populates="expenses")
 
     @property
     def iva_amount(self) -> Decimal:
-        return (self.base_amount * self.iva_rate / 100).quantize(Decimal("0.01"))
+        if self.operation_type in NO_IVA_OPERATIONS:
+            return Decimal("0.00")
+        return money(self.base_amount * self.iva_rate / 100)
+
+    @property
+    def deductible_iva_amount(self) -> Decimal:
+        return money(self.iva_amount * self.deductible_percentage / 100)
 
     @property
     def deductible_base_amount(self) -> Decimal:
-        return (self.base_amount * self.deductible_percentage / 100).quantize(Decimal("0.01"))
+        return money(self.base_amount * self.deductible_percentage / 100)
 
     @property
     def total_amount(self) -> Decimal:

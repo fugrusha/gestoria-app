@@ -5,6 +5,7 @@ from decimal import Decimal
 from pydantic import BaseModel, ConfigDict
 
 from app.core.categories import ExpenseCategory
+from app.core.operations import OperationType
 
 
 class ExpenseBase(BaseModel):
@@ -16,6 +17,7 @@ class ExpenseBase(BaseModel):
     base_amount: Decimal
     iva_rate: Decimal = Decimal("21.00")
     deductible_percentage: Decimal = Decimal("100.00")
+    operation_type: OperationType = OperationType.TAXABLE
 
 
 class ExpenseCreate(ExpenseBase):
@@ -31,6 +33,7 @@ class ExpenseUpdate(BaseModel):
     base_amount: Decimal | None = None
     iva_rate: Decimal | None = None
     deductible_percentage: Decimal | None = None
+    operation_type: OperationType | None = None
 
 
 class ExpenseRead(ExpenseBase):
