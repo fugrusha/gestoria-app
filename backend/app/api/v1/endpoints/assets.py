@@ -54,7 +54,18 @@ def update_asset(
     if asset is None or asset.entity_id != entity.id:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Asset not found")
 
-    for field, value in payload.model_dump(exclude_unset=True).items():
+    changes = payload.model_dump(exclude_unset=True)
+    # The cost/amortization ordering is judged on the values the asset would have afterwards,
+    # which needs the stored value of whichever of the two the patch leaves out.
+    if "acquisition_cost" in changes or "annual_amortization_amount" in changes:
+        cost = changes.get("acquisition_cost", asset.acquisition_cost)
+        amortization = changes.get("annual_amortization_amount", asset.annual_amortization_amount)
+        if amortization > cost:
+            raise HTTPException(
+                status.HTTP_422_UNPROCESSABLE_CONTENT, "annual_amortization_amount cannot exceed acquisition_cost"
+            )
+
+    for field, value in changes.items():
         setattr(asset, field, value)
     db.commit()
     db.refresh(asset)

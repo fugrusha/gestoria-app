@@ -24,6 +24,7 @@ const FIXTURE: Modelo130 = {
   period: '2026-T2',
   ingresos_computables: '2000.00',
   gastos_deducibles: '200.00',
+  amortizaciones: '75.07',
   rendimiento_neto: '1111.11',
   deduccion_dificil_justificacion: '90.01',
   base_pago_fraccionado: '1710.02',
@@ -90,12 +91,13 @@ describe('Modelo130View', () => {
     await flush(req, FIXTURE);
   });
 
-  it('shows all nine figures in AEAT order, exactly as the backend returned them', async () => {
+  it('shows all ten figures in AEAT order, exactly as the backend returned them', async () => {
     await flush(await open(), FIXTURE);
 
     expect(rowsText()).toEqual([
       ['Ingresos computables', '2000.00'],
       ['Gastos deducibles', '200.00'],
+      ['De los cuales, amortizaciones', '75.07'],
       ['Rendimiento neto', '1111.11'],
       ['Gastos de difícil justificación (5 %)', '90.01'],
       ['Base del pago fraccionado', '1710.02'],
@@ -104,6 +106,19 @@ describe('Modelo130View', () => {
       ['Pagos de trimestres anteriores', '21.05'],
       ['A ingresar', '21.06'],
     ]);
+  });
+
+  it('shows amortizaciones as a breakdown of gastos deducibles, not as an extra deduction', async () => {
+    await flush(await open(), FIXTURE);
+
+    const rows = [...root.querySelectorAll('table.figures tr')];
+    const gastos = rows.findIndex((row) => row.querySelector('th')!.textContent!.trim() === 'Gastos deducibles');
+    expect(rows[gastos].classList).not.toContain('nested');
+    expect(rows[gastos + 1].querySelector('th')!.textContent!.trim()).toBe('De los cuales, amortizaciones');
+    expect(rows[gastos + 1].classList).toContain('nested');
+    // gastos deducibles is the backend's total (it already includes the amortization), never gastos + amortizaciones
+    expect(root.textContent).toContain('200.00');
+    expect(root.textContent).not.toContain('275.07');
   });
 
   it('does not derive or adjust any figure in the browser', async () => {
@@ -151,7 +166,7 @@ describe('Modelo130View', () => {
     await settle();
     await flush(backend.expectOne((r) => r.url.endsWith('/reports/modelo-130')), FIXTURE);
     expect(root.querySelector('[role=alert]')).toBeNull();
-    expect(rowsText().length).toBe(9);
+    expect(rowsText().length).toBe(10);
   });
 
   it('never shows the previous period\'s figures under the new quarter', async () => {

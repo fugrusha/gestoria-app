@@ -36,3 +36,25 @@ export function formatMoney(value: string): string {
   const [, whole, fraction = ''] = match;
   return `${whole}.${fraction.padEnd(2, '0')}`;
 }
+
+/**
+ * Orders two amounts exactly, as integer cents, so no floating point is involved.
+ * `undefined` when either is not a valid amount (see {@link parseDecimalInput}).
+ */
+export function compareMoney(a: string, b: string): -1 | 0 | 1 | undefined {
+  const left = toCents(a);
+  const right = toCents(b);
+  if (left === undefined || right === undefined) {
+    return undefined;
+  }
+  return left < right ? -1 : left > right ? 1 : 0;
+}
+
+function toCents(text: string): bigint | undefined {
+  const parsed = parseDecimalInput(text);
+  if (parsed === undefined) {
+    return undefined;
+  }
+  const [whole, fraction = ''] = parsed.split('.');
+  return BigInt(whole) * 100n + BigInt(fraction.padEnd(2, '0'));
+}

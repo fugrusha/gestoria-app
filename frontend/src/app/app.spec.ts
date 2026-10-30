@@ -23,6 +23,7 @@ describe('App shell', () => {
           { path: 'login', component: Page },
           { path: 'gastos', component: Page, canActivate: [authGuard] },
           { path: 'ingresos', component: Page, canActivate: [authGuard] },
+          { path: 'bienes', component: Page, canActivate: [authGuard] },
           { path: 'modelo-130', component: Page, canActivate: [authGuard] },
         ]),
         provideHttpClient(),
@@ -62,13 +63,14 @@ describe('App shell', () => {
     expect(toolbar.textContent).not.toContain('Sign out');
   });
 
-  it('links Gastos, Ingresos and Modelo 130 and offers sign-out when signed in', async () => {
+  it('links Gastos, Ingresos, Bienes and Modelo 130 and offers sign-out when signed in', async () => {
     const fixture = await signedInApp();
 
     const links = [...(fixture.nativeElement as HTMLElement).querySelectorAll('nav a')].map((a) => [a.textContent?.trim(), a.getAttribute('href')]);
     expect(links).toEqual([
       ['Gastos', '/gastos'],
       ['Ingresos', '/ingresos'],
+      ['Bienes', '/bienes'],
       ['Modelo 130', '/modelo-130'],
     ]);
     expect((fixture.nativeElement as HTMLElement).textContent).toContain('Sign out');
@@ -94,11 +96,23 @@ describe('App shell', () => {
     expect(current?.textContent?.trim()).toBe('Ingresos');
   });
 
+  it('marks the Bienes link when that screen is current', async () => {
+    const fixture = await signedInApp();
+    const harness = await RouterTestingHarness.create();
+    await harness.navigateByUrl('/bienes');
+    await fixture.whenStable();
+
+    const current = (fixture.nativeElement as HTMLElement).querySelector('nav a[aria-current=page]');
+    expect(current?.textContent?.trim()).toBe('Bienes');
+  });
+
   it('keeps visitors without a session out of every screen', async () => {
     const harness = await RouterTestingHarness.create();
     await harness.navigateByUrl('/gastos');
     expect(TestBed.inject(Router).url).toBe('/login');
     await harness.navigateByUrl('/ingresos');
+    expect(TestBed.inject(Router).url).toBe('/login');
+    await harness.navigateByUrl('/bienes');
     expect(TestBed.inject(Router).url).toBe('/login');
     await harness.navigateByUrl('/modelo-130');
     expect(TestBed.inject(Router).url).toBe('/login');

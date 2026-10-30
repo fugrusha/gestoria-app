@@ -1,5 +1,5 @@
 import { PathKind, SchemaPath, SchemaPathRules, validate } from '@angular/forms/signals';
-import { parseDecimalInput, parsePercentageInput } from './money';
+import { compareMoney, parseDecimalInput, parsePercentageInput } from './money';
 
 type StringPath<K extends PathKind> = SchemaPath<string, SchemaPathRules.Supported, K>;
 
@@ -13,6 +13,23 @@ export function validateMoney<K extends PathKind>(path: StringPath<K>, message =
 
 export function validatePercentage<K extends PathKind>(path: StringPath<K>, message = 'Enter a percentage from 0 to 100'): void {
   validate(path, ({ value }) => (isValid(value(), parsePercentageInput) ? undefined : { kind: 'percentage', message }));
+}
+
+/** The amount must be above zero. Malformed text is left to {@link validateMoney}. */
+export function validatePositiveMoney<K extends PathKind>(path: StringPath<K>, message = 'Enter an amount above zero'): void {
+  validate(path, ({ value }) => (compareMoney(value(), '0') === 0 ? { kind: 'positive', message } : undefined));
+}
+
+/**
+ * The amount must not be above the one in `limit`. Empty or malformed text, in either field,
+ * is left to {@link validateMoney} and `required`.
+ */
+export function validateNotAbove<K extends PathKind>(
+  path: StringPath<K>,
+  limit: StringPath<PathKind>,
+  message: string,
+): void {
+  validate(path, ({ value, valueOf }) => (compareMoney(value(), valueOf(limit)) === 1 ? { kind: 'above-limit', message } : undefined));
 }
 
 function isValid(text: string, parse: (text: string) => string | undefined): boolean {

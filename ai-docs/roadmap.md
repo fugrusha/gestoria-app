@@ -11,9 +11,11 @@ cross-tenant isolation and report figures (SQLite-backed), with a single
 initial Alembic migration verified by an upgrade/downgrade/upgrade cycle
 and `alembic check` against Postgres 16. The Angular frontend (`frontend/`)
 has a first slice: sign-in/registration, legal-entity switcher and
-creation, the gastos and ingresos ledgers (list, add, edit, delete) and the
-Modelo 130 view with a year/quarter selector. Still missing: the assets
-screen, the Modelo 303/390 views, and real deployment to a VPS. Two implementation notes
+creation, the gastos, ingresos and bienes (assets) ledgers (list, add, edit,
+delete) and the Modelo 130 view with a year/quarter selector. Asset
+amortization feeds Modelo 130 (per-asset method: monthly, quarterly or full
+year in the acquisition year, capped at cost). Still missing: the Modelo
+303/390 views, and real deployment to a VPS. Two implementation notes
 worth keeping in mind: the scaffold needs Python 3.12+ (not yet the
 system default where this was built — see `backend/README.md`), and
 password hashing uses the `bcrypt` library directly rather than `passlib`,
@@ -27,7 +29,8 @@ against modern `bcrypt` releases.
 - Fixed, AEAT-aligned expense-category picklist (mirroring ContaSimple's
   categories) from day one — not freeform text to be re-bucketed later.
 - Asset entries with a manually-entered annual amortization amount (no
-  automated AEAT coefficient tables yet).
+  automated AEAT coefficient tables yet), spread per asset by a chosen
+  method and counted as a deductible expense in Modelo 130.
 - Compute quarterly/annual totals matching AEAT's actual Modelo 130/303/390
   web-form boxes, displayed for manual entry into AEAT's Sede Electrónica.
 - Built on FastAPI (Python) + Angular + PostgreSQL.

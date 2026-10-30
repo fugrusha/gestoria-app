@@ -13,6 +13,7 @@ export const routes: Routes = [
       { path: '', pathMatch: 'full', redirectTo: 'gastos' },
       { path: 'gastos', loadComponent: () => import('./expenses/expense-list').then((m) => m.ExpenseList) },
       { path: 'ingresos', loadComponent: () => import('./incomes/income-list').then((m) => m.IncomeList) },
+      { path: 'bienes', loadComponent: () => import('./assets/asset-list').then((m) => m.AssetList) },
       { path: 'modelo-130', loadComponent: () => import('./reports/modelo-130-view').then((m) => m.Modelo130View) },
       { path: 'entities/new', loadComponent: () => import('./entities/create-entity').then((m) => m.CreateEntity) },
     ],

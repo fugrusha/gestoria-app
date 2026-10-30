@@ -11,12 +11,15 @@ interface Figure {
   label: string;
   value: string;
   total: boolean;
+  /** A breakdown of the figure above it, not an additional one. */
+  nested: boolean;
 }
 
 /** The figures in the order of AEAT's Modelo 130, each labelled with the backend field that feeds it. */
-const FIGURES: ReadonlyArray<{ label: string; field: keyof Modelo130; total?: boolean }> = [
+const FIGURES: ReadonlyArray<{ label: string; field: keyof Modelo130; total?: boolean; nested?: boolean }> = [
   { label: 'Ingresos computables', field: 'ingresos_computables' },
   { label: 'Gastos deducibles', field: 'gastos_deducibles' },
+  { label: 'De los cuales, amortizaciones', field: 'amortizaciones', nested: true },
   { label: 'Rendimiento neto', field: 'rendimiento_neto' },
   { label: 'Gastos de difícil justificación (5 %)', field: 'deduccion_dificil_justificacion' },
   { label: 'Base del pago fraccionado', field: 'base_pago_fraccionado' },
@@ -48,7 +51,12 @@ export class Modelo130View {
       return undefined;
     }
     const summary = this.report.value();
-    return FIGURES.map(({ label, field, total }) => ({ label, value: summary[field], total: total ?? false }));
+    return FIGURES.map(({ label, field, total, nested }) => ({
+      label,
+      value: summary[field],
+      total: total ?? false,
+      nested: nested ?? false,
+    }));
   });
 
   protected readonly failed = computed(() => this.report.status() === 'error');

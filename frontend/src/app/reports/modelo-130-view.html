@@ -18,7 +18,7 @@
   <table class="figures" aria-label="Modelo 130 figures">
     <tbody>
       @for (row of rows; track row.label) {
-        <tr [class.total]="row.total">
+        <tr [class.total]="row.total" [class.nested]="row.nested">
           <th scope="row">{{ row.label }}</th>
           <td class="amount">{{ row.value | money }}</td>
         </tr>

@@ -2,9 +2,10 @@ import uuid
 from datetime import date
 from decimal import Decimal
 
-from sqlalchemy import ForeignKey, Numeric, String
+from sqlalchemy import Enum, ForeignKey, Numeric, String
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
+from app.core.amortization import AmortizationMethod
 from app.database import Base
 from app.models.base import TimestampMixin
 
@@ -18,5 +19,11 @@ class Asset(Base, TimestampMixin):
     acquisition_date: Mapped[date]
     acquisition_cost: Mapped[Decimal] = mapped_column(Numeric(12, 2))
     annual_amortization_amount: Mapped[Decimal] = mapped_column(Numeric(12, 2))
+    # The server default (the member name, which is what gets stored) lets the column be added to rows that already exist.
+    amortization_method: Mapped[AmortizationMethod] = mapped_column(
+        Enum(AmortizationMethod, native_enum=False, length=20),
+        default=AmortizationMethod.MONTHLY,
+        server_default=AmortizationMethod.MONTHLY.name,
+    )
 
     entity: Mapped["LegalEntity"] = relationship(back_populates="assets")

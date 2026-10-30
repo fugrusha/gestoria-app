@@ -1,4 +1,4 @@
-import { formatMoney, parseDecimalInput, parsePercentageInput } from './money';
+import { compareMoney, formatMoney, parseDecimalInput, parsePercentageInput } from './money';
 
 describe('parseDecimalInput', () => {
   it('keeps a valid dot-decimal amount unchanged', () => {
@@ -78,5 +78,26 @@ describe('formatMoney', () => {
 
   it('returns non-decimal input as is', () => {
     expect(formatMoney('n/a')).toBe('n/a');
+  });
+});
+
+describe('compareMoney', () => {
+  it('orders amounts exactly', () => {
+    expect(compareMoney('200.01', '200.00')).toBe(1);
+    expect(compareMoney('200', '200.00')).toBe(0);
+    expect(compareMoney('199.99', '200')).toBe(-1);
+    expect(compareMoney('0.1', '0.10')).toBe(0);
+  });
+
+  it('accepts a comma and compares beyond float precision', () => {
+    expect(compareMoney('1234,50', '1234.50')).toBe(0);
+    expect(compareMoney('9007199254740993.01', '9007199254740993.00')).toBe(1);
+  });
+
+  it('is undefined when either side is not a valid amount', () => {
+    expect(compareMoney('', '1')).toBeUndefined();
+    expect(compareMoney('1', 'abc')).toBeUndefined();
+    expect(compareMoney('-1', '1')).toBeUndefined();
+    expect(compareMoney('1.234', '1')).toBeUndefined();
   });
 });

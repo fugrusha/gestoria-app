@@ -1,0 +1,62 @@
+<h2 mat-dialog-title>{{ editing ? 'Edit bien' : 'New bien' }}</h2>
+
+<form (submit)="onSubmit($event)" novalidate>
+  <mat-dialog-content>
+    <div class="grid">
+      <mat-form-field appearance="outline" class="wide">
+        <mat-label>Description</mat-label>
+        <input matInput [formField]="assetForm.description" />
+        @if (assetForm.description().touched() && assetForm.description().errors().length) {
+          <mat-error>{{ assetForm.description().errors()[0].message }}</mat-error>
+        }
+      </mat-form-field>
+
+      <mat-form-field appearance="outline">
+        <mat-label>Acquisition date</mat-label>
+        <input matInput type="date" [formField]="assetForm.acquisitionDate" />
+        @if (assetForm.acquisitionDate().touched() && assetForm.acquisitionDate().errors().length) {
+          <mat-error>{{ assetForm.acquisitionDate().errors()[0].message }}</mat-error>
+        }
+      </mat-form-field>
+
+      <mat-form-field appearance="outline">
+        <mat-label>Acquisition cost</mat-label>
+        <input matInput inputmode="decimal" [formField]="assetForm.acquisitionCost" />
+        @if (assetForm.acquisitionCost().touched() && assetForm.acquisitionCost().errors().length) {
+          <mat-error>{{ assetForm.acquisitionCost().errors()[0].message }}</mat-error>
+        }
+      </mat-form-field>
+
+      <mat-form-field appearance="outline">
+        <mat-label>Annual amortization</mat-label>
+        <input matInput inputmode="decimal" [formField]="assetForm.annualAmortization" />
+        @if (assetForm.annualAmortization().touched() && assetForm.annualAmortization().errors().length) {
+          <mat-error>{{ assetForm.annualAmortization().errors()[0].message }}</mat-error>
+        }
+      </mat-form-field>
+
+      <mat-form-field appearance="outline">
+        <mat-label>Amortization method</mat-label>
+        <mat-select [formField]="assetForm.amortizationMethod">
+          @for (method of methods; track method) {
+            <mat-option [value]="method">{{ methodLabels[method] }}</mat-option>
+          }
+        </mat-select>
+      </mat-form-field>
+
+      <p class="method-hint wide">
+        {{ methodDescriptions[assetForm.amortizationMethod().value()] }}
+        Later years count a quarter of the annual amount per quarter.
+      </p>
+    </div>
+
+    @if (error()) {
+      <p class="form-error" role="alert">{{ error() }}</p>
+    }
+  </mat-dialog-content>
+
+  <mat-dialog-actions align="end">
+    <button mat-button type="button" [mat-dialog-close]="undefined">Cancel</button>
+    <button mat-flat-button type="submit" [disabled]="submitting()">Save</button>
+  </mat-dialog-actions>
+</form>

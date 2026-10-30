@@ -7,9 +7,11 @@ from sqlalchemy.orm import Session
 
 from app.core.money import money
 from app.core.operations import OperationType
+from app.models.asset import Asset
 from app.models.expense import Expense
 from app.models.income import Income
 from app.schemas.report import IvaRateLine, Modelo130Summary, Modelo303Summary, Modelo390Summary
+from app.services.amortization import year_to_date_amortization
 
 QUARTER_MONTHS = {1: (1, 3), 2: (4, 6), 3: (7, 9), 4: (10, 12)}
 PAGO_FRACCIONADO_RATE = Decimal("0.20")
@@ -48,6 +50,25 @@ def _load_period(db: Session, entity_id: uuid.UUID, start: date, end: date) -> t
     return incomes, expenses
 
 
+def _asset_amortization(db: Session, entity_id: uuid.UUID, year: int, quarter: int, end: date) -> Decimal:
+    """Year-to-date amortization of the entity's assets acquired before `end` (exclusive)."""
+    assets = db.scalars(select(Asset).where(Asset.entity_id == entity_id, Asset.acquisition_date < end))
+    return sum(
+        (
+            year_to_date_amortization(
+                acquired=asset.acquisition_date,
+                cost=asset.acquisition_cost,
+                annual_amount=asset.annual_amortization_amount,
+                method=asset.amortization_method,
+                year=year,
+                quarter=quarter,
+            )
+            for asset in assets
+        ),
+        Decimal("0.00"),
+    )
+
+
 def _difficult_to_justify_deduction(rendimiento_neto: Decimal) -> Decimal:
     return money(min(max(rendimiento_neto, Decimal("0.00")) * DIFFICULT_TO_JUSTIFY_RATE, DIFFICULT_TO_JUSTIFY_CAP))
 
@@ -59,7 +80,8 @@ def _modelo_130_year_to_date(
     incomes, expenses = _load_period(db, entity_id, date(year, 1, 1), end)
 
     ingresos_computables = sum((income.base_amount for income in incomes), Decimal("0.00"))
-    gastos_deducibles = sum((expense.deductible_base_amount for expense in expenses), Decimal("0.00"))
+    amortizaciones = _asset_amortization(db, entity_id, year, quarter, end)
+    gastos_deducibles = sum((expense.deductible_base_amount for expense in expenses), Decimal("0.00")) + amortizaciones
     retenciones_soportadas = sum((income.irpf_withholding_amount for income in incomes), Decimal("0.00"))
 
     rendimiento_neto = ingresos_computables - gastos_deducibles
@@ -72,6 +94,7 @@ def _modelo_130_year_to_date(
         period=f"{year}-T{quarter}",
         ingresos_computables=money(ingresos_computables),
         gastos_deducibles=money(gastos_deducibles),
+        amortizaciones=money(amortizaciones),
         rendimiento_neto=money(rendimiento_neto),
         deduccion_dificil_justificacion=deduccion,
         base_pago_fraccionado=money(base_pago_fraccionado),

@@ -22,11 +22,15 @@ The system SHALL let the user choose a calendar year and a quarter from 1 to 4 a
 - **THEN** the same period is shown for the newly selected entity
 
 ### Requirement: Backend figures are displayed in AEAT order
-The system SHALL display ingresos computables, gastos deducibles, rendimiento neto, deducción por gastos de difícil justificación, base del pago fraccionado, pago fraccionado, retenciones soportadas, pagos de trimestres anteriores and the amount to pay, exactly as the backend returns them.
+The system SHALL display ingresos computables, gastos deducibles with the amortizaciones included in them shown as a separate line, rendimiento neto, deducción por gastos de difícil justificación, base del pago fraccionado, pago fraccionado, retenciones soportadas, pagos de trimestres anteriores and the amount to pay, exactly as the backend returns them.
 
 #### Scenario: All figures shown
 - **WHEN** the backend returns a Modelo 130 summary
-- **THEN** every one of its nine monetary figures is shown with a label and to the cent
+- **THEN** every one of its ten monetary figures is shown with a label and to the cent
+
+#### Scenario: Amortization shown as part of gastos
+- **WHEN** the backend returns amortizaciones of 75.00 within gastos deducibles of 175.00
+- **THEN** the view shows gastos deducibles 175.00 and a line labelled as amortizaciones included in it showing 75.00, without presenting 75.00 as an additional deduction
 
 #### Scenario: No client-side recomputation
 - **WHEN** figures are displayed

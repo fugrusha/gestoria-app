@@ -9,6 +9,7 @@ const summary = (period: string): Modelo130 => ({
   period,
   ingresos_computables: '1000.00',
   gastos_deducibles: '100.00',
+  amortizaciones: '0.00',
   rendimiento_neto: '900.00',
   deduccion_dificil_justificacion: '45.00',
   base_pago_fraccionado: '855.00',

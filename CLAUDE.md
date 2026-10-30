@@ -14,7 +14,7 @@ in `ai-docs/tech-stack.md`; phased plan and current status in
 
 The Phase 1 FastAPI backend (`backend/`) and a first slice of the Angular
 frontend (`frontend/`: sign-in, legal-entity switcher, gastos, ingresos,
-Modelo 130) exist so far. The remaining frontend screens (assets, Modelo
+bienes, Modelo 130) exist so far. The remaining frontend screens (Modelo
 303/390), the LangChain/Claude RAG assistant, and the Telegram ingestion bot
 described in the tech stack and roadmap docs are later phases — don't assume
 their code exists.
@@ -66,22 +66,33 @@ modern `bcrypt` releases).
 
 **Reports** (`app/services/reports.py`): computes Modelo 130 (IRPF pago
 fraccionado), Modelo 303 (IVA) and Modelo 390 (annual rollup of four 303
-quarters) from `Income`/`Expense` rows for manual entry into AEAT's Sede
-Electrónica. Modelo 130 is cumulative year-to-date like the AEAT form: 20%
-of net income after the 5% gastos de difícil justificación deduction
-(capped at EUR 2,000/year), minus YTD retenciones and the amounts to pay
-recomputed for earlier quarters (not what was actually filed). Modelo 303
-groups IVA by rate, applies each expense's `deductible_percentage` to IVA
-soportado, and reports exempt / non-subject / reverse-charge bases
-separately, driven by `operation_type` on incomes and expenses. Not
-modeled: the 130 low-income reduction (casilla 13), negative-result
-carry-forward (casilla 15), and reduced rates for Ceuta/Melilla/La Palma.
-It is built for a single-activity autónomo in estimación directa
-simplificada; treat output as a draft to check before filing.
+quarters) from `Income`/`Expense` rows (and, for 130, `Asset` rows) for
+manual entry into AEAT's Sede Electrónica. Modelo 130 is cumulative
+year-to-date like the AEAT form: 20% of net income after the 5% gastos de
+difícil justificación deduction (capped at EUR 2,000/year), minus YTD
+retenciones and the amounts to pay recomputed for earlier quarters (not what
+was actually filed). Asset amortization is part of gastos deducibles and also
+reported on its own line (`amortizaciones`). It comes from
+`app/services/amortization.py`, a pure function: each asset's
+`amortization_method` (`monthly` default, `quarterly`, `full_year`) only
+decides how much of the manual annual amount counts in the acquisition year;
+later years count a quarter per quarter, and the total never exceeds the
+acquisition cost. There is no disposal date, so editing or deleting an asset
+rewrites past quarters. Modelo 303 groups IVA by rate, applies each expense's
+`deductible_percentage` to IVA soportado, and reports exempt / non-subject /
+reverse-charge bases separately, driven by `operation_type` on incomes and
+expenses; 303 and 390 ignore assets. Not modeled: the 130 low-income
+reduction (casilla 13), negative-result carry-forward (casilla 15), and
+reduced rates for Ceuta/Melilla/La Palma. It is built for a single-activity
+autónomo in estimación directa simplificada; treat output as a draft to check
+before filing.
 
 **Expense categories** (`app/core/categories.py`): a fixed `StrEnum`
 mirroring ContaSimple's own picklist, mapped informally to AEAT's deductible
 boxes — deliberately not freeform text, so don't add arbitrary categories.
+The `amortizaciones` category overlaps with assets: Modelo 130 already deducts
+asset amortization, so the same depreciation must not also be entered as a
+gasto (the assets screen says so).
 
 **Layering**: `app/models` (SQLAlchemy) → `app/schemas` (Pydantic, request/
 response) → `app/api/v1/endpoints` (one module per resource) → `app/services`
@@ -92,7 +103,7 @@ response) → `app/api/v1/endpoints` (one module per resource) → `app/services
 
 Angular SPA with standalone components, signals, Signal Forms and Angular
 Material, in feature folders (`auth`, `entities`, `expenses`, `incomes`,
-`reports`) over a `core/` of shared pieces (token store, HTTP interceptor,
+`assets`, `reports`) over a `core/` of shared pieces (token store, HTTP interceptor,
 entity context, money helpers). Versions are pinned exactly in `package.json`.
 
 **Ledger screens are config over shared pieces**: `core/ledger-table.ts`
@@ -123,7 +134,9 @@ fields optional in response types; the services narrow those.
 
 **Money is a string end to end**: the backend returns amounts as decimal
 strings and rounds to the cent itself, so the UI never does arithmetic on
-money and always sends strings (the generated request types allow
+money (the one allowed operation is ordering two amounts exactly, via
+`compareMoney` in `core/money.ts`, e.g. amortization not above cost) and always
+sends strings (the generated request types allow
 `number | string` — don't use `number`). Typed input goes through
 `core/money.ts` (comma or dot accepted, digits kept as typed). Display uses
 the backend's strings as returned.

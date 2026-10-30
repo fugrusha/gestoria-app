@@ -1,0 +1,105 @@
+import { Component, inject, signal } from '@angular/core';
+import { form, FormField, required, submit } from '@angular/forms/signals';
+import { MatButtonModule } from '@angular/material/button';
+import { MAT_DIALOG_DATA, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
+import { MatFormFieldModule } from '@angular/material/form-field';
+import { MatInputModule } from '@angular/material/input';
+import { MatSelectModule } from '@angular/material/select';
+import { amortizationMethodValues } from '../api/schema';
+import { httpErrorMessage } from '../core/http-error';
+import { AMORTIZATION_DESCRIPTIONS, AMORTIZATION_LABELS } from '../core/labels';
+import { parseDecimalInput } from '../core/money';
+import { validateMoney, validateNotAbove, validatePositiveMoney } from '../core/money-validation';
+import { Asset, AssetInput, AssetsData } from './assets-data';
+
+export interface AssetDialogData {
+  entityId: string;
+  /** Present when editing; absent when creating. */
+  asset?: Asset;
+}
+
+type AmortizationMethod = AssetInput['amortization_method'] & string;
+
+/** Closes with the saved asset, or with nothing when cancelled. */
+@Component({
+  selector: 'app-asset-dialog',
+  imports: [FormField, MatButtonModule, MatDialogModule, MatFormFieldModule, MatInputModule, MatSelectModule],
+  templateUrl: './asset-dialog.html',
+  styleUrl: './asset-dialog.scss',
+})
+export class AssetDialog {
+  private readonly data = inject<AssetDialogData>(MAT_DIALOG_DATA);
+  private readonly dialogRef = inject<MatDialogRef<AssetDialog, Asset>>(MatDialogRef);
+  private readonly assets = inject(AssetsData);
+
+  protected readonly editing = this.data.asset !== undefined;
+  protected readonly methods = amortizationMethodValues;
+  protected readonly methodLabels = AMORTIZATION_LABELS;
+  protected readonly methodDescriptions = AMORTIZATION_DESCRIPTIONS;
+
+  // The model holds what the user typed; money stays text until it is sent.
+  private readonly model = signal(this.initial());
+  protected readonly assetForm = form(this.model, (path) => {
+    required(path.description, { message: 'Description is required' });
+    required(path.acquisitionDate, { message: 'Date is required' });
+    required(path.acquisitionCost, { message: 'Acquisition cost is required' });
+    validateMoney(path.acquisitionCost);
+    validatePositiveMoney(path.acquisitionCost, 'Acquisition cost must be above zero');
+    required(path.annualAmortization, { message: 'Annual amortization is required' });
+    validateMoney(path.annualAmortization);
+    validateNotAbove(path.annualAmortization, path.acquisitionCost, 'Annual amortization cannot exceed the acquisition cost');
+  });
+
+  protected readonly error = signal('');
+  protected readonly submitting = signal(false);
+
+  protected onSubmit(event: Event): void {
+    event.preventDefault();
+    void submit(this.assetForm, async () => {
+      this.error.set('');
+      this.submitting.set(true);
+      try {
+        const saved = this.data.asset
+          ? await this.assets.update(this.data.entityId, this.data.asset.id, this.input())
+          : await this.assets.create(this.data.entityId, this.input());
+        this.dialogRef.close(saved);
+      } catch (failure) {
+        // stay open with the user's input intact
+        this.error.set(httpErrorMessage(failure));
+      } finally {
+        this.submitting.set(false);
+      }
+    });
+  }
+
+  private initial() {
+    const asset = this.data.asset;
+    return {
+      description: asset?.description ?? '',
+      acquisitionDate: asset?.acquisition_date ?? '',
+      acquisitionCost: asset?.acquisition_cost ?? '',
+      annualAmortization: asset?.annual_amortization_amount ?? '',
+      amortizationMethod: (asset?.amortization_method ?? 'monthly') as AmortizationMethod,
+    };
+  }
+
+  /** Every field is sent, on create and on edit: none of them is optional or clearable. */
+  private input(): AssetInput {
+    const form = this.model();
+    return {
+      description: form.description.trim(),
+      acquisition_date: form.acquisitionDate,
+      acquisition_cost: decimal(parseDecimalInput(form.acquisitionCost)),
+      annual_amortization_amount: decimal(parseDecimalInput(form.annualAmortization)),
+      amortization_method: form.amortizationMethod,
+    };
+  }
+}
+
+/** Amounts reaching here passed validation, so a missing value is a programming error, not user input. */
+function decimal(value: string | undefined): string {
+  if (value === undefined) {
+    throw new Error('Expected a validated decimal');
+  }
+  return value;
+}

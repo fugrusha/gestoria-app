@@ -212,3 +212,25 @@ def test_390_only_counts_requested_year(setup):
     _income(client, headers, entity_id, base="1000.00", on="2027-01-01")
 
     assert _modelo_390(client, headers, entity_id)["total_devengado"] == "0.00"
+
+
+def test_303_and_390_ignore_assets(client):
+    headers = auth_headers(client)
+    with_asset = create_entity(client, headers)
+    without_asset = create_entity(client, headers, name="Otra", nif="87654321X")
+    for entity_id in (with_asset, without_asset):
+        _income(client, headers, entity_id)
+        _expense(client, headers, entity_id)
+    asset = {
+        "description": "MacBook Pro",
+        "acquisition_date": "2025-08-15",
+        "acquisition_cost": "1200.00",
+        "annual_amortization_amount": "300.00",
+    }
+    assert client.post(f"/api/v1/entities/{with_asset}/assets", json=asset, headers=headers).status_code == 201
+
+    for quarter in (1, 2, 3, 4):
+        assert _modelo_303(client, headers, with_asset, quarter=quarter) == _modelo_303(
+            client, headers, without_asset, quarter=quarter
+        )
+    assert _modelo_390(client, headers, with_asset) == _modelo_390(client, headers, without_asset)

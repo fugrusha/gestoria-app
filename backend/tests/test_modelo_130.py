@@ -19,6 +19,18 @@ def _expense(client, headers, entity_id, base="100.00", on="2026-02-10", **extra
     assert client.post(f"/api/v1/entities/{entity_id}/expenses", json=payload, headers=headers).status_code == 201
 
 
+def _asset(client, headers, entity_id, on="2025-08-15", cost="1200.00", annual="300.00", **extra):
+    payload = {
+        "description": "MacBook Pro",
+        "acquisition_date": on,
+        "acquisition_cost": cost,
+        "annual_amortization_amount": annual,
+        **extra,
+    }
+    response = client.post(f"/api/v1/entities/{entity_id}/assets", json=payload, headers=headers)
+    assert response.status_code == 201, response.text
+
+
 def _modelo_130(client, headers, entity_id, quarter, year=2026):
     response = client.get(
         f"/api/v1/entities/{entity_id}/reports/modelo-130", params={"year": year, "quarter": quarter}, headers=headers
@@ -151,3 +163,96 @@ def test_empty_quarter_is_all_zero(setup):
 
     assert report["a_ingresar"] == "0.00"
     assert report["pagos_trimestres_anteriores"] == "0.00"
+
+
+def test_amortization_is_added_to_gastos_and_reported_separately(setup):
+    client, headers, entity_id = setup
+    _income(client, headers, entity_id)
+    _expense(client, headers, entity_id)
+    _asset(client, headers, entity_id)  # acquired the year before: 75.00 by the end of Q1
+
+    report = _modelo_130(client, headers, entity_id, quarter=1)
+
+    assert report["amortizaciones"] == "75.00"
+    assert report["gastos_deducibles"] == "175.00"
+    assert report["rendimiento_neto"] == "825.00"
+    assert report["deduccion_dificil_justificacion"] == "41.25"
+    assert report["pago_fraccionado"] == "156.75"
+    assert report["a_ingresar"] == "6.75"
+
+
+def test_without_assets_amortization_is_zero_and_nothing_else_moves(setup):
+    client, headers, entity_id = setup
+    _income(client, headers, entity_id)
+    _expense(client, headers, entity_id)
+
+    report = _modelo_130(client, headers, entity_id, quarter=1)
+
+    assert report["amortizaciones"] == "0.00"
+    assert report["gastos_deducibles"] == "100.00"
+    assert report["a_ingresar"] == "21.00"
+
+
+def test_other_entities_assets_are_excluded(client):
+    headers = auth_headers(client)
+    with_asset = create_entity(client, headers)
+    without_asset = create_entity(client, headers, name="Otra", nif="87654321X")
+    _asset(client, headers, with_asset)
+
+    assert _modelo_130(client, headers, with_asset, quarter=1)["amortizaciones"] == "75.00"
+    assert _modelo_130(client, headers, without_asset, quarter=1)["amortizaciones"] == "0.00"
+
+
+def test_amortization_of_several_assets_is_summed(setup):
+    client, headers, entity_id = setup
+    _asset(client, headers, entity_id)
+    _asset(client, headers, entity_id, on="2024-03-01", cost="3000.00", annual="400.00", amortization_method="quarterly")
+
+    report = _modelo_130(client, headers, entity_id, quarter=2)
+
+    assert report["amortizaciones"] == "350.00"  # 150.00 + 200.00
+    assert report["gastos_deducibles"] == "350.00"
+
+
+def test_second_quarter_nets_earlier_quarters_that_included_amortization(setup):
+    client, headers, entity_id = setup
+    _income(client, headers, entity_id, on="2026-02-01")
+    _expense(client, headers, entity_id, on="2026-02-10")
+    _income(client, headers, entity_id, on="2026-05-01")
+    _expense(client, headers, entity_id, on="2026-05-10")
+    _asset(client, headers, entity_id)
+
+    first = _modelo_130(client, headers, entity_id, quarter=1)
+    second = _modelo_130(client, headers, entity_id, quarter=2)
+
+    assert first["a_ingresar"] == "6.75"
+    assert second["amortizaciones"] == "150.00"
+    assert second["gastos_deducibles"] == "350.00"
+    assert second["pago_fraccionado"] == "313.50"
+    assert second["pagos_trimestres_anteriores"] == "6.75"
+    assert second["a_ingresar"] == "6.75"
+
+
+def test_asset_acquired_after_the_period_is_not_counted_yet(setup):
+    client, headers, entity_id = setup
+    _asset(client, headers, entity_id, on="2026-05-01")
+
+    assert _modelo_130(client, headers, entity_id, quarter=1)["amortizaciones"] == "0.00"
+    assert _modelo_130(client, headers, entity_id, quarter=2)["amortizaciones"] == "50.00"  # May and June
+
+
+def test_method_changes_the_figure(setup):
+    client, headers, entity_id = setup
+    _asset(client, headers, entity_id, on="2026-08-15", amortization_method="full_year")
+
+    assert _modelo_130(client, headers, entity_id, quarter=3)["amortizaciones"] == "300.00"
+
+
+def test_deleting_an_asset_removes_its_amortization(setup):
+    client, headers, entity_id = setup
+    _asset(client, headers, entity_id)
+    asset_id = client.get(f"/api/v1/entities/{entity_id}/assets", headers=headers).json()[0]["id"]
+
+    client.delete(f"/api/v1/entities/{entity_id}/assets/{asset_id}", headers=headers)
+
+    assert _modelo_130(client, headers, entity_id, quarter=1)["amortizaciones"] == "0.00"

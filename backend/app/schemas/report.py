@@ -7,6 +7,8 @@ class Modelo130Summary(BaseModel):
     period: str
     ingresos_computables: Decimal
     gastos_deducibles: Decimal
+    # The part of gastos_deducibles that comes from asset amortization.
+    amortizaciones: Decimal
     rendimiento_neto: Decimal
     deduccion_dificil_justificacion: Decimal
     base_pago_fraccionado: Decimal

@@ -258,6 +258,13 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /**
+         * AmortizationMethod
+         * @description How an asset's annual amortization is spread over the year it was acquired.
+         *     Every later year counts a quarter of the annual amount per quarter elapsed.
+         * @enum {string}
+         */
+        AmortizationMethod: "monthly" | "quarterly" | "full_year";
         /** AssetCreate */
         AssetCreate: {
             /** Description */
@@ -271,6 +278,8 @@ export interface components {
             acquisition_cost: number | string;
             /** Annual Amortization Amount */
             annual_amortization_amount: number | string;
+            /** @default monthly */
+            amortization_method?: components["schemas"]["AmortizationMethod"];
         };
         /** AssetRead */
         AssetRead: {
@@ -285,6 +294,8 @@ export interface components {
             acquisition_cost: string;
             /** Annual Amortization Amount */
             annual_amortization_amount: string;
+            /** @default monthly */
+            amortization_method?: components["schemas"]["AmortizationMethod"];
             /**
              * Id
              * Format: uuid
@@ -306,6 +317,7 @@ export interface components {
             acquisition_cost?: number | string | null;
             /** Annual Amortization Amount */
             annual_amortization_amount?: number | string | null;
+            amortization_method?: components["schemas"]["AmortizationMethod"] | null;
         };
         /** Body_login_api_v1_auth_login_post */
         Body_login_api_v1_auth_login_post: {
@@ -614,6 +626,8 @@ export interface components {
             ingresos_computables: string;
             /** Gastos Deducibles */
             gastos_deducibles: string;
+            /** Amortizaciones */
+            amortizaciones: string;
             /** Rendimiento Neto */
             rendimiento_neto: string;
             /** Deduccion Dificil Justificacion */
@@ -1575,5 +1589,6 @@ type ReadonlyArray<T> = [
 ] extends [
     unknown[]
 ] ? Readonly<Exclude<T, undefined>> : Readonly<Exclude<T, undefined>[]>;
+export const amortizationMethodValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["AmortizationMethod"]> = ["monthly", "quarterly", "full_year"];
 export const expenseCategoryValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ExpenseCategory"]> = ["alquiler", "suministros", "material_oficina", "cuota_autonomos", "servicios_profesionales", "dietas_y_manutencion", "desplazamientos", "seguros", "publicidad_y_marketing", "software_y_suscripciones", "formacion", "amortizaciones", "otros_gastos"];
 export const operationTypeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["OperationType"]> = ["taxable", "exempt", "non_subject", "reverse_charge"];
