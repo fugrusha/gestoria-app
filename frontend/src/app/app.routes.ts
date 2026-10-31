@@ -15,6 +15,8 @@ export const routes: Routes = [
       { path: 'ingresos', loadComponent: () => import('./incomes/income-list').then((m) => m.IncomeList) },
       { path: 'bienes', loadComponent: () => import('./assets/asset-list').then((m) => m.AssetList) },
       { path: 'modelo-130', loadComponent: () => import('./reports/modelo-130-view').then((m) => m.Modelo130View) },
+      { path: 'modelo-303', loadComponent: () => import('./reports/modelo-303-view').then((m) => m.Modelo303View) },
+      { path: 'modelo-390', loadComponent: () => import('./reports/modelo-390-view').then((m) => m.Modelo390View) },
       { path: 'entities/new', loadComponent: () => import('./entities/create-entity').then((m) => m.CreateEntity) },
     ],
   },

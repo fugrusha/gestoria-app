@@ -12,10 +12,15 @@ initial Alembic migration verified by an upgrade/downgrade/upgrade cycle
 and `alembic check` against Postgres 16. The Angular frontend (`frontend/`)
 has a first slice: sign-in/registration, legal-entity switcher and
 creation, the gastos, ingresos and bienes (assets) ledgers (list, add, edit,
-delete) and the Modelo 130 view with a year/quarter selector. Asset
-amortization feeds Modelo 130 (per-asset method: monthly, quarterly or full
-year in the acquisition year, capped at cost). Still missing: the Modelo
-303/390 views, and real deployment to a VPS. Two implementation notes
+delete), the Modelo 130 view with a year/quarter selector, the Modelo 303
+view (same selector; devengado in fixed 4/10/21 % rows, soportado as one
+base and cuota) and the Modelo 390 annual view with each quarter's result.
+Asset amortization feeds Modelo 130 (per-asset method: monthly, quarterly or full
+year in the acquisition year, capped at cost). Still missing: real
+deployment to a VPS. Known gaps behind the IVA views: the 303 does not carry
+negative results forward and ignores IVA on investment goods, and the
+full-vs-proportional soportado base for partially deductible expenses is
+unverified against AEAT. Two implementation notes
 worth keeping in mind: the scaffold needs Python 3.12+ (not yet the
 system default where this was built — see `backend/README.md`), and
 password hashing uses the `bcrypt` library directly rather than `passlib`,

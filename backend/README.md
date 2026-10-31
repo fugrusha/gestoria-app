@@ -34,7 +34,8 @@ scaffold follows.
   of net income after the 5% difficult-to-justify deduction capped at EUR
   2,000, minus YTD retenciones and the recomputed payments of earlier
   quarters), Modelo 303 by IVA rate with partial deductibility and separate
-  exempt / non-subject / reverse-charge bases, and Modelo 390 as the sum of
+  exempt / non-subject / reverse-charge bases (plus the total soportado base,
+  the full base of taxable expenses), and Modelo 390 as the sum of
   the four 303 quarters. Not modeled: the 130 low-income reduction, negative
   result carry-forward, and Ceuta/Melilla/La Palma rates. Earlier-quarter
   130 payments are recomputed from the ledger, not read from what was

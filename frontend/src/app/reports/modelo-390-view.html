@@ -1,0 +1,35 @@
+<div class="page-header">
+  <h1>Modelo 390</h1>
+</div>
+
+<app-period-selector [(period)]="period" [showQuarter]="false" />
+
+<p class="note">
+  Annual summary for {{ period().year }}: the sum of the year's four quarterly Modelo 303.
+  Boxes that are not derived from the ledgers are not covered.
+  These figures are a draft to check before filing, not a filed return.
+</p>
+
+@if (failed()) {
+  <div class="state">
+    <p role="alert">The Modelo 390 could not be loaded.</p>
+    <button mat-flat-button type="button" (click)="retry()">Retry</button>
+  </div>
+} @else if (summary(); as figures) {
+  <app-iva-summary [figures]="figures" [labelResult]="false" />
+
+  <h2>Resultado by quarter</h2>
+  <table class="quarters" aria-label="Modelo 303 resultado by quarter">
+    <tbody>
+      @for (quarter of figures.trimestres; track $index) {
+        <tr>
+          <th scope="row">Q{{ $index + 1 }}</th>
+          <td class="amount">{{ quarter.resultado | money }}</td>
+        </tr>
+      }
+    </tbody>
+  </table>
+  <p class="note">The annual resultado above is the sum of these four quarters.</p>
+} @else {
+  <div class="state"><mat-spinner diameter="40" /></div>
+}

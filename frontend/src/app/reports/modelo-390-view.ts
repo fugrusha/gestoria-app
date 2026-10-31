@@ -1,0 +1,36 @@
+import { Component, computed, inject, signal } from '@angular/core';
+import { MatButtonModule } from '@angular/material/button';
+import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
+import { EntityContext } from '../core/entity-context';
+import { MoneyPipe } from '../core/money.pipe';
+import { IvaSummary } from './iva-summary';
+import { PeriodSelector } from './period-selector';
+import { defaultPeriod } from './period';
+import { ReportsData } from './reports-data';
+
+@Component({
+  selector: 'app-modelo-390-view',
+  imports: [MatButtonModule, MatProgressSpinnerModule, IvaSummary, MoneyPipe, PeriodSelector],
+  templateUrl: './modelo-390-view.html',
+  styleUrl: './modelo-390-view.scss',
+})
+export class Modelo390View {
+  private readonly entities = inject(EntityContext);
+  private readonly reports = inject(ReportsData);
+
+  /** The selector edits a period; only its year matters here, the quarter control is hidden. */
+  protected readonly period = signal(defaultPeriod());
+  private readonly year = computed(() => this.period().year);
+
+  /** Re-requested when the entity or year changes; the previous request is cancelled. */
+  protected readonly report = this.reports.modelo390(() => this.entities.selected()?.id, this.year);
+
+  /** Shown only once the figures have arrived for the current selection; never zeros as a placeholder. */
+  protected readonly summary = computed(() => (this.report.hasValue() ? this.report.value() : undefined));
+
+  protected readonly failed = computed(() => this.report.status() === 'error');
+
+  protected retry(): void {
+    this.report.reload();
+  }
+}

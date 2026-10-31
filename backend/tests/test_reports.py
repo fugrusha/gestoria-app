@@ -132,6 +132,41 @@ def test_303_other_rates_get_their_own_line(setup):
     assert [line[0] for line in _lines(report["devengado"])] == [Decimal("4"), Decimal("7")]
 
 
+def test_303_total_soportado_base_sums_across_rates(setup):
+    client, headers, entity_id = setup
+    _expense(client, headers, entity_id, base="400.00", iva_rate="21.00")
+    _expense(client, headers, entity_id, base="200.00", iva_rate="10.00")
+
+    assert _modelo_303(client, headers, entity_id)["total_soportado_base"] == "600.00"
+
+
+def test_303_total_soportado_base_counts_the_full_base_of_a_partially_deductible_expense(setup):
+    client, headers, entity_id = setup
+    _expense(client, headers, entity_id, base="100.00", iva_rate="21.00", deductible_percentage="50.00")
+
+    report = _modelo_303(client, headers, entity_id)
+
+    assert report["total_soportado_base"] == "100.00"
+    assert report["total_soportado_deducible"] == "10.50"
+
+
+def test_303_total_soportado_base_excludes_non_taxable_expenses(setup):
+    client, headers, entity_id = setup
+    _expense(client, headers, entity_id, base="100.00")
+    _expense(client, headers, entity_id, base="300.00", operation_type="reverse_charge")
+    _expense(client, headers, entity_id, base="50.00", operation_type="exempt")
+    _expense(client, headers, entity_id, base="70.00", operation_type="non_subject")
+
+    assert _modelo_303(client, headers, entity_id)["total_soportado_base"] == "100.00"
+
+
+def test_303_total_soportado_base_is_zero_without_expenses(setup):
+    client, headers, entity_id = setup
+    _income(client, headers, entity_id)
+
+    assert _modelo_303(client, headers, entity_id)["total_soportado_base"] == "0.00"
+
+
 def test_303_quarter_boundaries(setup):
     client, headers, entity_id = setup
     _income(client, headers, entity_id, base="100.00", on="2026-03-31")
@@ -178,6 +213,18 @@ def test_390_sums_four_quarters(setup):
     assert report["total_soportado_deducible"] == "20.00"
     assert _lines(report["devengado"]) == [(Decimal("10"), "2200.00", "220.00")]
     assert _lines(report["soportado"]) == [(Decimal("10"), "200.00", "20.00")]
+
+
+def test_390_total_soportado_base_sums_four_quarters(setup):
+    client, headers, entity_id = setup
+    _expense(client, headers, entity_id, base="100.00", on="2026-02-01")
+    _expense(client, headers, entity_id, base="250.00", on="2026-08-01")
+    _expense(client, headers, entity_id, base="50.00", on="2026-11-01")
+
+    report = _modelo_390(client, headers, entity_id)
+
+    assert [t["total_soportado_base"] for t in report["trimestres"]] == ["100.00", "0.00", "250.00", "50.00"]
+    assert report["total_soportado_base"] == "400.00"
 
 
 def test_390_empty_year_still_succeeds(setup):

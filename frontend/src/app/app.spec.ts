@@ -63,7 +63,7 @@ describe('App shell', () => {
     expect(toolbar.textContent).not.toContain('Sign out');
   });
 
-  it('links Gastos, Ingresos, Bienes and Modelo 130 and offers sign-out when signed in', async () => {
+  it('links Gastos, Ingresos, Bienes and the Modelo screens and offers sign-out when signed in', async () => {
     const fixture = await signedInApp();
 
     const links = [...(fixture.nativeElement as HTMLElement).querySelectorAll('nav a')].map((a) => [a.textContent?.trim(), a.getAttribute('href')]);
@@ -72,6 +72,8 @@ describe('App shell', () => {
       ['Ingresos', '/ingresos'],
       ['Bienes', '/bienes'],
       ['Modelo 130', '/modelo-130'],
+      ['Modelo 303', '/modelo-303'],
+      ['Modelo 390', '/modelo-390'],
     ]);
     expect((fixture.nativeElement as HTMLElement).textContent).toContain('Sign out');
   });

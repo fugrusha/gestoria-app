@@ -29,6 +29,8 @@ class Modelo303Summary(BaseModel):
     devengado: list[IvaRateLine]
     soportado: list[IvaRateLine]
     total_devengado: Decimal
+    # Full base of the taxable expenses, before deductible_percentage is applied to the cuota.
+    total_soportado_base: Decimal
     total_soportado_deducible: Decimal
     resultado: Decimal
     operaciones_exentas: Decimal
@@ -42,6 +44,7 @@ class Modelo390Summary(BaseModel):
     devengado: list[IvaRateLine]
     soportado: list[IvaRateLine]
     total_devengado: Decimal
+    total_soportado_base: Decimal
     total_soportado_deducible: Decimal
     resultado: Decimal
     operaciones_exentas: Decimal

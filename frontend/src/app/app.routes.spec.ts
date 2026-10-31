@@ -7,6 +7,8 @@ import { routes } from './app.routes';
 import { authGuard } from './core/auth-guard';
 import { AssetList } from './assets/asset-list';
 import { IncomeList } from './incomes/income-list';
+import { Modelo303View } from './reports/modelo-303-view';
+import { Modelo390View } from './reports/modelo-390-view';
 
 describe('app routes', () => {
   beforeEach(() => {
@@ -30,6 +32,23 @@ describe('app routes', () => {
 
     const bienes = gate.children!.find((route) => route.path === 'bienes')!;
     expect(await bienes.loadComponent!()).toBe(AssetList);
+  });
+
+  it('serves the Modelo 303 and Modelo 390 screens behind the same gate as the other entity screens', async () => {
+    const gate = routes.find((route) => route.children)!;
+    expect(gate.canActivate).toContain(authGuard);
+    expect(gate.loadComponent).toBeDefined();
+
+    const modelo303 = gate.children!.find((route) => route.path === 'modelo-303')!;
+    expect(await modelo303.loadComponent!()).toBe(Modelo303View);
+    const modelo390 = gate.children!.find((route) => route.path === 'modelo-390')!;
+    expect(await modelo390.loadComponent!()).toBe(Modelo390View);
+  });
+
+  it.each(['/modelo-303', '/modelo-390'])('sends a visitor without a session who opens %s to sign-in', async (url) => {
+    const harness = await RouterTestingHarness.create();
+    await harness.navigateByUrl(url);
+    expect(TestBed.inject(Router).url).toBe('/login');
   });
 
   it('sends a visitor without a session who opens /ingresos to sign-in', async () => {

@@ -1,0 +1,22 @@
+<div class="page-header">
+  <h1>Modelo 303</h1>
+</div>
+
+<app-period-selector [(period)]="period" />
+
+<p class="note">
+  This quarter only: {{ quarterStart() }} to {{ quarterEnd() }} {{ period().year }}, not the year to date.
+  Amounts to offset from earlier quarters are not applied.
+  These figures are a draft to check before filing, not a filed return.
+</p>
+
+@if (failed()) {
+  <div class="state">
+    <p role="alert">The Modelo 303 could not be loaded.</p>
+    <button mat-flat-button type="button" (click)="retry()">Retry</button>
+  </div>
+} @else if (summary(); as figures) {
+  <app-iva-summary [figures]="figures" />
+} @else {
+  <div class="state"><mat-spinner diameter="40" /></div>
+}

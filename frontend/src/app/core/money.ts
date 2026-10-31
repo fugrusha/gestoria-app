@@ -38,6 +38,14 @@ export function formatMoney(value: string): string {
 }
 
 /**
+ * Whether a backend amount is below zero, read from its sign. `compareMoney` only takes
+ * unsigned input, so this is how a signed report figure is told apart; "-0.00" is zero.
+ */
+export function isNegative(value: string): boolean {
+  return /^-[\d.]*[1-9]/.test(value);
+}
+
+/**
  * Orders two amounts exactly, as integer cents, so no floating point is involved.
  * `undefined` when either is not a valid amount (see {@link parseDecimalInput}).
  */

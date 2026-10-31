@@ -14,10 +14,9 @@ in `ai-docs/tech-stack.md`; phased plan and current status in
 
 The Phase 1 FastAPI backend (`backend/`) and a first slice of the Angular
 frontend (`frontend/`: sign-in, legal-entity switcher, gastos, ingresos,
-bienes, Modelo 130) exist so far. The remaining frontend screens (Modelo
-303/390), the LangChain/Claude RAG assistant, and the Telegram ingestion bot
-described in the tech stack and roadmap docs are later phases — don't assume
-their code exists.
+bienes, Modelo 130/303/390) exist so far. The LangChain/Claude RAG assistant
+and the Telegram ingestion bot described in the tech stack and roadmap docs
+are later phases — don't assume their code exists.
 
 ## Commands
 
@@ -81,7 +80,11 @@ acquisition cost. There is no disposal date, so editing or deleting an asset
 rewrites past quarters. Modelo 303 groups IVA by rate, applies each expense's
 `deductible_percentage` to IVA soportado, and reports exempt / non-subject /
 reverse-charge bases separately, driven by `operation_type` on incomes and
-expenses; 303 and 390 ignore assets. Not modeled: the 130 low-income
+expenses; 303 and 390 ignore assets. `total_soportado_base` is the full base
+of the taxable expenses (the deductible percentage only reduces the cuota),
+so the form's one soportado base and cuota pair needs no summing in the
+browser; whether the form wants the full or the proportional base for a
+partially deductible expense is not verified against AEAT's instructions. Not modeled: the 130 low-income
 reduction (casilla 13), negative-result carry-forward (casilla 15), and
 reduced rates for Ceuta/Melilla/La Palma. It is built for a single-activity
 autónomo in estimación directa simplificada; treat output as a draft to check
@@ -116,6 +119,18 @@ service a ledger extends with its path and types. A new ledger is a data
 service, a column config and wording, and its own create/edit dialog — the
 dialogs are deliberately not abstracted. The page opens the dialog and
 reloads its list when it saves; `LedgerTable` only emits `add` / `edit`.
+
+**Report views**: `reports/` has one view per model over `ReportsData`
+(`httpResource`, keyed on entity and period) and a `PeriodSelector`
+(`[showQuarter]="false"` for the year-only 390). The 303 and 390 share
+`IvaSummary`: devengado always shows fixed 4 %, 10 % and 21 % rows (0.00 /
+0.00 when the backend returned no line, matched by value so `"21.00"` is the
+21 % row) plus a row per other rate; soportado is one base and cuota pair,
+not by rate, as on the form. These zeros exist only once the report has
+loaded; while loading or failed no table is rendered. The resultado's "to pay" /
+"to offset" label comes from its sign (`isNegative`, since `compareMoney`
+takes unsigned input); the value shown is always the backend's string. The
+303 does not carry negative results forward, and the views say so.
 
 **Same origin, no CORS**: the browser only talks to its own origin.
 `proxy.conf.json` forwards `/api` to the backend in dev, and production is

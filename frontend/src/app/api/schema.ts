@@ -653,6 +653,8 @@ export interface components {
             soportado: components["schemas"]["IvaRateLine"][];
             /** Total Devengado */
             total_devengado: string;
+            /** Total Soportado Base */
+            total_soportado_base: string;
             /** Total Soportado Deducible */
             total_soportado_deducible: string;
             /** Resultado */
@@ -676,6 +678,8 @@ export interface components {
             soportado: components["schemas"]["IvaRateLine"][];
             /** Total Devengado */
             total_devengado: string;
+            /** Total Soportado Base */
+            total_soportado_base: string;
             /** Total Soportado Deducible */
             total_soportado_deducible: string;
             /** Resultado */

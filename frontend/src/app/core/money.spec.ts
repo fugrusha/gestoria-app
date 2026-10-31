@@ -1,4 +1,20 @@
-import { compareMoney, formatMoney, parseDecimalInput, parsePercentageInput } from './money';
+import { compareMoney, formatMoney, isNegative, parseDecimalInput, parsePercentageInput } from './money';
+
+describe('isNegative', () => {
+  it('is true for a negative amount', () => {
+    expect(isNegative('-40.00')).toBe(true);
+    expect(isNegative('-0.05')).toBe(true);
+  });
+
+  it('is false for zero, including a negative zero', () => {
+    expect(isNegative('0.00')).toBe(false);
+    expect(isNegative('-0.00')).toBe(false);
+  });
+
+  it('is false for a positive amount', () => {
+    expect(isNegative('160.00')).toBe(false);
+  });
+});
 
 describe('parseDecimalInput', () => {
   it('keeps a valid dot-decimal amount unchanged', () => {
