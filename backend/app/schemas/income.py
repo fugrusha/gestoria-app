@@ -2,9 +2,12 @@ import uuid
 from datetime import date
 from decimal import Decimal
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
+from app.core.eu import vat_matches_country
 from app.core.operations import OperationType
+
+COUNTRY_PATTERN = r"^[A-Z]{2}$"
 
 
 class IncomeBase(BaseModel):
@@ -12,6 +15,7 @@ class IncomeBase(BaseModel):
     issue_date: date
     client_name: str
     client_tax_id: str | None = None
+    client_country: str | None = Field(default=None, pattern=COUNTRY_PATTERN)
     description: str | None = None
     base_amount: Decimal
     iva_rate: Decimal = Decimal("21.00")
@@ -20,7 +24,11 @@ class IncomeBase(BaseModel):
 
 
 class IncomeCreate(IncomeBase):
-    pass
+    @model_validator(mode="after")
+    def vat_prefix_matches_country(self) -> "IncomeCreate":
+        if not vat_matches_country(self.client_country, self.client_tax_id):
+            raise ValueError("client_tax_id must start with the VAT prefix of client_country")
+        return self
 
 
 class IncomeUpdate(BaseModel):
@@ -28,6 +36,7 @@ class IncomeUpdate(BaseModel):
     issue_date: date | None = None
     client_name: str | None = None
     client_tax_id: str | None = None
+    client_country: str | None = Field(default=None, pattern=COUNTRY_PATTERN)
     description: str | None = None
     base_amount: Decimal | None = None
     iva_rate: Decimal | None = None

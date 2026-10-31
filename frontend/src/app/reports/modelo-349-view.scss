@@ -1,0 +1,57 @@
+.operators {
+  .country-name {
+    margin-inline-start: 8px;
+    color: var(--gs-text-2);
+  }
+
+  .flagged {
+    background: var(--gs-warning-container);
+  }
+
+  .row-warning {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    margin-top: 4px;
+    font-size: 0.8125rem;
+    color: var(--gs-text-2);
+
+    mat-icon {
+      width: 18px;
+      height: 18px;
+      font-size: 18px;
+      color: var(--gs-warning);
+    }
+  }
+
+  .copy-cell {
+    white-space: nowrap;
+    text-align: end;
+  }
+
+  .none {
+    color: var(--gs-text-2);
+  }
+
+  .total > * {
+    font-weight: 600;
+    border-top: 2px solid var(--gs-outline);
+    background: var(--gs-surface-2);
+  }
+}
+
+.copied {
+  min-height: 1.25rem;
+  margin: 8px 0 0;
+  color: var(--gs-success);
+  font-size: 0.875rem;
+}
+
+.review {
+  margin-top: 24px;
+
+  h2 {
+    margin: 0 0 8px;
+    font-size: 1rem;
+  }
+}

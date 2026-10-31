@@ -1,0 +1,405 @@
+import pytest
+
+from app.core.operations import OperationType
+from app.models.income import Income
+from app.schemas.report import Modelo349ReviewReason
+from app.services.reports import _classify_349
+from tests.helpers import auth_headers, create_entity
+
+
+def _income(client, headers, entity_id, base="1000.00", on="2026-02-01", **extra):
+    """A non-subject income to a German client unless told otherwise."""
+    payload = {
+        "invoice_number": "N",
+        "issue_date": on,
+        "client_name": "Acme GmbH",
+        "client_country": "DE",
+        "client_tax_id": "DE123456789",
+        "operation_type": "non_subject",
+        "base_amount": base,
+        **extra,
+    }
+    response = client.post(f"/api/v1/entities/{entity_id}/incomes", json=payload, headers=headers)
+    assert response.status_code == 201, response.text
+    return response.json()
+
+
+def _modelo_349(client, headers, entity_id, year=2026, quarter=1):
+    response = client.get(
+        f"/api/v1/entities/{entity_id}/reports/modelo-349", params={"year": year, "quarter": quarter}, headers=headers
+    )
+    assert response.status_code == 200, response.text
+    return response.json()
+
+
+def _modelo_303(client, headers, entity_id, year=2026, quarter=1):
+    response = client.get(
+        f"/api/v1/entities/{entity_id}/reports/modelo-303", params={"year": year, "quarter": quarter}, headers=headers
+    )
+    assert response.status_code == 200, response.text
+    return response.json()
+
+
+@pytest.fixture
+def setup(client):
+    headers = auth_headers(client)
+    return client, headers, create_entity(client, headers)
+
+
+def _operators(report):
+    return [(o["country"], o["vat_number"], o["base"]) for o in report["operadores"]]
+
+
+# --- grouping and totals ---
+
+
+def test_one_client_with_two_incomes_is_one_operator(setup):
+    client, headers, entity_id = setup
+    _income(client, headers, entity_id, base="1000.00", invoice_number="A")
+    _income(client, headers, entity_id, base="500.00", invoice_number="B", on="2026-03-01")
+
+    report = _modelo_349(client, headers, entity_id)
+
+    assert report["period"] == "2026-T1"
+    assert _operators(report) == [("DE", "DE123456789", "1500.00")]
+    assert report["operadores"][0]["clave"] == "S"
+    assert report["operadores"][0]["operaciones"] == 2
+    assert report["total_base"] == "1500.00"
+    assert report["total_operadores"] == 1
+
+
+def test_two_clients_are_two_operators_ordered_by_country_then_vat(setup):
+    client, headers, entity_id = setup
+    _income(client, headers, entity_id, base="800.00", client_name="Acme Ltd", client_country="IE", client_tax_id="IE6388047V")
+    _income(client, headers, entity_id, base="300.00", client_name="Zeta SAS", client_country="FR", client_tax_id="FR12345678901")
+    _income(client, headers, entity_id, base="100.00")
+
+    report = _modelo_349(client, headers, entity_id)
+
+    assert _operators(report) == [
+        ("DE", "DE123456789", "100.00"),
+        ("FR", "FR12345678901", "300.00"),
+        ("IE", "IE6388047V", "800.00"),
+    ]
+    assert report["total_operadores"] == 3
+    assert report["total_base"] == "1200.00"
+
+
+def test_operator_is_named_after_the_latest_income(setup):
+    client, headers, entity_id = setup
+    _income(client, headers, entity_id, client_name="Old Name GmbH", on="2026-01-10")
+    _income(client, headers, entity_id, client_name="New Name GmbH", on="2026-03-10")
+    _income(client, headers, entity_id, client_name="Middle GmbH", on="2026-02-10")
+
+    report = _modelo_349(client, headers, entity_id)
+
+    assert [o["name"] for o in report["operadores"]] == ["New Name GmbH"]
+
+
+def test_empty_quarter_succeeds_with_nothing(setup):
+    client, headers, entity_id = setup
+
+    report = _modelo_349(client, headers, entity_id)
+
+    assert report == {"period": "2026-T1", "operadores": [], "total_base": "0.00", "total_operadores": 0, "revisar": []}
+
+
+# --- eligibility ---
+
+
+@pytest.mark.parametrize(
+    "extra",
+    [
+        {"operation_type": "taxable"},
+        {"operation_type": "exempt"},
+        {"operation_type": "reverse_charge"},
+        {"client_country": "ES", "client_tax_id": "B12345678"},
+        {"client_country": "US", "client_tax_id": "12-3456789"},
+        {"client_country": "GB", "client_tax_id": "GB123456789"},
+        {"client_country": "XI", "client_tax_id": "XI123456789"},
+        {"client_country": "CH", "client_tax_id": None},
+    ],
+)
+def test_other_incomes_are_neither_reported_nor_reviewed(setup, extra):
+    client, headers, entity_id = setup
+    _income(client, headers, entity_id, **extra)
+
+    report = _modelo_349(client, headers, entity_id)
+
+    assert report["operadores"] == []
+    assert report["revisar"] == []
+
+
+def test_taxable_income_without_country_is_not_reviewed(setup):
+    client, headers, entity_id = setup
+    _income(client, headers, entity_id, operation_type="taxable", client_country=None, client_tax_id=None)
+
+    assert _modelo_349(client, headers, entity_id)["revisar"] == []
+
+
+def test_greek_client_qualifies_with_the_el_prefix(setup):
+    client, headers, entity_id = setup
+    _income(client, headers, entity_id, client_country="GR", client_tax_id="EL123456789")
+
+    assert _operators(_modelo_349(client, headers, entity_id)) == [("GR", "EL123456789", "1000.00")]
+
+
+def test_vat_numbers_are_normalised_into_one_operator(setup):
+    client, headers, entity_id = setup
+    _income(client, headers, entity_id, base="1000.00", client_tax_id="de 123 456 789")
+    _income(client, headers, entity_id, base="500.00", client_tax_id="DE123456789")
+    _income(client, headers, entity_id, base="1.00", client_tax_id="de.123-456.789")
+
+    assert _operators(_modelo_349(client, headers, entity_id)) == [("DE", "DE123456789", "1501.00")]
+
+
+# --- review list ---
+
+
+def test_income_without_country_is_reviewed_not_counted(setup):
+    client, headers, entity_id = setup
+    income = _income(client, headers, entity_id, base="200.00", client_country=None, invoice_number="X-1", client_name="Mystery")
+
+    report = _modelo_349(client, headers, entity_id)
+
+    assert report["operadores"] == []
+    assert report["total_base"] == "0.00"
+    assert report["revisar"] == [
+        {
+            "income_id": income["id"],
+            "invoice_number": "X-1",
+            "issue_date": "2026-02-01",
+            "client_name": "Mystery",
+            "reason": "missing_country",
+        }
+    ]
+
+
+@pytest.mark.parametrize("tax_id", [None, "", "  ", "-"])
+def test_eu_client_without_vat_number_is_reviewed(setup, tax_id):
+    client, headers, entity_id = setup
+    _income(client, headers, entity_id, client_tax_id=tax_id)
+
+    report = _modelo_349(client, headers, entity_id)
+
+    assert [item["reason"] for item in report["revisar"]] == ["missing_vat_number"]
+    assert report["operadores"] == []
+
+
+def test_vat_number_without_a_prefix_is_a_prefix_mismatch(setup):
+    client, headers, entity_id = setup
+    _income(client, headers, entity_id, client_tax_id="123456789")
+
+    assert [item["reason"] for item in _modelo_349(client, headers, entity_id)["revisar"]] == ["vat_prefix_mismatch"]
+
+
+@pytest.mark.parametrize(
+    ("country", "tax_id"),
+    [("DE", "FR12345678901"), ("GR", "GR123456789"), ("DE", "123456789")],
+)
+def test_a_mismatching_prefix_is_reviewed(country, tax_id):
+    """The API refuses to store a mismatching prefix, so a row like this can only be legacy
+    data; the report still has to place it, which is checked on the classification itself."""
+    income = Income(operation_type=OperationType.NON_SUBJECT, client_country=country, client_tax_id=tax_id)
+
+    assert _classify_349(income) == Modelo349ReviewReason.VAT_PREFIX_MISMATCH
+
+
+def test_a_matching_prefix_is_placed_with_its_normalised_number():
+    income = Income(operation_type=OperationType.NON_SUBJECT, client_country="GR", client_tax_id="el 123 456 789")
+
+    assert _classify_349(income) == ("GR", "EL123456789")
+
+
+def test_review_does_not_change_totals(setup):
+    client, headers, entity_id = setup
+    _income(client, headers, entity_id, base="800.00")
+    _income(client, headers, entity_id, base="200.00", client_country=None)
+
+    report = _modelo_349(client, headers, entity_id)
+
+    assert report["total_base"] == "800.00"
+    assert report["total_operadores"] == 1
+    assert len(report["revisar"]) == 1
+
+
+def test_review_items_are_ordered_by_date_then_invoice_number(setup):
+    client, headers, entity_id = setup
+    _income(client, headers, entity_id, client_country=None, invoice_number="B", on="2026-02-01")
+    _income(client, headers, entity_id, client_country=None, invoice_number="C", on="2026-01-01")
+    _income(client, headers, entity_id, client_country=None, invoice_number="A", on="2026-02-01")
+
+    assert [i["invoice_number"] for i in _modelo_349(client, headers, entity_id)["revisar"]] == ["C", "A", "B"]
+
+
+# --- operators whose total is not positive ---
+
+
+def test_credit_note_that_cancels_the_invoice_flags_the_operator(setup):
+    client, headers, entity_id = setup
+    _income(client, headers, entity_id, base="1000.00", invoice_number="INV")
+    _income(client, headers, entity_id, base="-1000.00", invoice_number="CN")
+
+    operator = _modelo_349(client, headers, entity_id)["operadores"][0]
+
+    assert operator["base"] == "0.00"
+    assert operator["revisar"] is True
+
+
+def test_credit_note_beyond_the_invoice_is_negative_and_flagged(setup):
+    client, headers, entity_id = setup
+    _income(client, headers, entity_id, base="100.00")
+    _income(client, headers, entity_id, base="-150.00")
+
+    operator = _modelo_349(client, headers, entity_id)["operadores"][0]
+
+    assert (operator["base"], operator["revisar"]) == ("-50.00", True)
+
+
+def test_smaller_credit_note_leaves_a_positive_operator(setup):
+    client, headers, entity_id = setup
+    _income(client, headers, entity_id, base="1000.00")
+    _income(client, headers, entity_id, base="-300.00")
+
+    operator = _modelo_349(client, headers, entity_id)["operadores"][0]
+
+    assert (operator["base"], operator["revisar"]) == ("700.00", False)
+
+
+# --- period and entity ---
+
+
+def test_quarter_boundaries(setup):
+    client, headers, entity_id = setup
+    _income(client, headers, entity_id, base="1.00", on="2026-03-31")
+    _income(client, headers, entity_id, base="2.00", on="2026-04-01")
+    _income(client, headers, entity_id, base="4.00", on="2026-12-31")
+
+    assert _operators(_modelo_349(client, headers, entity_id, quarter=1)) == [("DE", "DE123456789", "1.00")]
+    assert _operators(_modelo_349(client, headers, entity_id, quarter=2)) == [("DE", "DE123456789", "2.00")]
+    assert _operators(_modelo_349(client, headers, entity_id, quarter=4)) == [("DE", "DE123456789", "4.00")]
+    assert _modelo_349(client, headers, entity_id, quarter=3)["operadores"] == []
+
+
+def test_other_years_are_excluded(setup):
+    client, headers, entity_id = setup
+    _income(client, headers, entity_id, on="2025-02-01")
+
+    assert _modelo_349(client, headers, entity_id)["operadores"] == []
+    assert len(_modelo_349(client, headers, entity_id, year=2025)["operadores"]) == 1
+
+
+def test_other_entities_are_excluded(setup):
+    client, headers, entity_id = setup
+    other_entity_id = create_entity(client, headers, name="Otra", nif="87654321X")
+    other_headers = auth_headers(client, email="someone.else@example.com")
+    stranger_entity_id = create_entity(client, other_headers, name="Ajena", nif="11111111H")
+    _income(client, headers, entity_id, base="10.00")
+    _income(client, headers, other_entity_id, base="20.00")
+    _income(client, other_headers, stranger_entity_id, base="40.00")
+
+    report = _modelo_349(client, headers, entity_id)
+
+    assert report["total_base"] == "10.00"
+
+
+def test_entity_owned_by_someone_else_is_404(setup):
+    client, headers, entity_id = setup
+    other_headers = auth_headers(client, email="someone.else@example.com")
+
+    response = client.get(
+        f"/api/v1/entities/{entity_id}/reports/modelo-349", params={"year": 2026, "quarter": 1}, headers=other_headers
+    )
+
+    assert response.status_code == 404
+    missing = client.get(
+        "/api/v1/entities/00000000-0000-0000-0000-000000000000/reports/modelo-349",
+        params={"year": 2026, "quarter": 1},
+        headers=other_headers,
+    )
+    assert missing.status_code == 404
+
+
+def test_unauthenticated_request_is_401(setup):
+    client, _, entity_id = setup
+
+    response = client.get(f"/api/v1/entities/{entity_id}/reports/modelo-349", params={"year": 2026, "quarter": 1})
+
+    assert response.status_code == 401
+
+
+@pytest.mark.parametrize("quarter", [0, 5, -1])
+def test_invalid_quarter_is_422(setup, quarter):
+    client, headers, entity_id = setup
+
+    response = client.get(
+        f"/api/v1/entities/{entity_id}/reports/modelo-349", params={"year": 2026, "quarter": quarter}, headers=headers
+    )
+
+    assert response.status_code == 422
+
+
+def test_quarter_and_year_are_required(setup):
+    client, headers, entity_id = setup
+
+    assert client.get(f"/api/v1/entities/{entity_id}/reports/modelo-349", params={"year": 2026}, headers=headers).status_code == 422
+    assert client.get(f"/api/v1/entities/{entity_id}/reports/modelo-349", params={"quarter": 1}, headers=headers).status_code == 422
+
+
+# --- consistency with Modelo 303 ---
+
+
+def test_total_equals_the_303_non_subject_figure_when_every_such_income_is_an_eu_service(setup):
+    client, headers, entity_id = setup
+    _income(client, headers, entity_id, base="1000.00")
+    _income(client, headers, entity_id, base="250.50", client_country="FR", client_tax_id="FR12345678901")
+
+    assert _modelo_349(client, headers, entity_id)["total_base"] == _modelo_303(client, headers, entity_id)["operaciones_no_sujetas"]
+
+
+def test_total_is_lower_by_the_base_of_non_eu_non_subject_incomes(setup):
+    client, headers, entity_id = setup
+    _income(client, headers, entity_id, base="1000.00")
+    _income(client, headers, entity_id, base="300.00", client_country="US", client_tax_id=None)
+
+    assert _modelo_349(client, headers, entity_id)["total_base"] == "1000.00"
+    assert _modelo_303(client, headers, entity_id)["operaciones_no_sujetas"] == "1300.00"
+
+
+def test_incomes_in_review_are_still_in_the_303_non_subject_figure(setup):
+    client, headers, entity_id = setup
+    _income(client, headers, entity_id, base="1000.00")
+    _income(client, headers, entity_id, base="200.00", client_country=None)
+
+    assert _modelo_349(client, headers, entity_id)["total_base"] == "1000.00"
+    assert _modelo_303(client, headers, entity_id)["operaciones_no_sujetas"] == "1200.00"
+
+
+# --- the other models do not notice client countries ---
+
+
+def test_303_and_390_are_identical_with_and_without_client_countries(setup):
+    client, headers, with_countries = setup
+    without_countries = create_entity(client, headers, name="Sin paises", nif="87654321X")
+    entries = [
+        dict(base="1000.00", operation_type="non_subject", client_name="Acme GmbH", on="2026-02-01"),
+        dict(base="400.00", operation_type="taxable", client_name="Local SL", on="2026-02-02"),
+        dict(base="300.00", operation_type="exempt", client_name="Exempt SL", on="2026-05-03"),
+        dict(base="150.00", operation_type="non_subject", client_name="US Inc", on="2026-08-04"),
+    ]
+    countries = {"Acme GmbH": ("DE", "DE123456789"), "Local SL": ("ES", "B12345678"), "US Inc": ("US", None)}
+    for entry in entries:
+        base, on, operation_type, name = entry["base"], entry["on"], entry["operation_type"], entry["client_name"]
+        common = dict(base=base, on=on, operation_type=operation_type, client_name=name)
+        country, tax_id = countries.get(name, (None, None))
+        _income(client, headers, with_countries, client_country=country, client_tax_id=tax_id, **common)
+        _income(client, headers, without_countries, client_country=None, client_tax_id=None, **common)
+
+    for quarter in (1, 2, 3, 4):
+        assert _modelo_303(client, headers, with_countries, quarter=quarter) == _modelo_303(
+            client, headers, without_countries, quarter=quarter
+        )
+    first = client.get(f"/api/v1/entities/{with_countries}/reports/modelo-390", params={"year": 2026}, headers=headers)
+    second = client.get(f"/api/v1/entities/{without_countries}/reports/modelo-390", params={"year": 2026}, headers=headers)
+    assert first.status_code == second.status_code == 200
+    assert first.json() == second.json()

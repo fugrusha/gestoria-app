@@ -220,6 +220,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/entities/{entity_id}/reports/modelo-349": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Modelo 349 */
+        get: operations["get_modelo_349_api_v1_entities__entity_id__reports_modelo_349_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/entities/{entity_id}/reports/modelo-390": {
         parameters: {
             query?: never;
@@ -461,6 +478,8 @@ export interface components {
             client_name: string;
             /** Client Tax Id */
             client_tax_id?: string | null;
+            /** Client Country */
+            client_country?: string | null;
             /** Description */
             description?: string | null;
             /** Base Amount */
@@ -491,6 +510,8 @@ export interface components {
             client_name: string;
             /** Client Tax Id */
             client_tax_id?: string | null;
+            /** Client Country */
+            client_country?: string | null;
             /** Description */
             description?: string | null;
             /** Base Amount */
@@ -534,6 +555,8 @@ export interface components {
             client_name?: string | null;
             /** Client Tax Id */
             client_tax_id?: string | null;
+            /** Client Country */
+            client_country?: string | null;
             /** Description */
             description?: string | null;
             /** Base Amount */
@@ -667,6 +690,63 @@ export interface components {
             inversion_sujeto_pasivo_ingresos: string;
             /** Inversion Sujeto Pasivo Gastos */
             inversion_sujeto_pasivo_gastos: string;
+        };
+        /** Modelo349Operator */
+        Modelo349Operator: {
+            /** Country */
+            country: string;
+            /** Vat Number */
+            vat_number: string;
+            /** Name */
+            name: string;
+            /**
+             * Clave
+             * @constant
+             */
+            clave: "S";
+            /** Base */
+            base: string;
+            /** Operaciones */
+            operaciones: number;
+            /** Revisar */
+            revisar: boolean;
+        };
+        /** Modelo349ReviewItem */
+        Modelo349ReviewItem: {
+            /**
+             * Income Id
+             * Format: uuid
+             */
+            income_id: string;
+            /** Invoice Number */
+            invoice_number: string;
+            /**
+             * Issue Date
+             * Format: date
+             */
+            issue_date: string;
+            /** Client Name */
+            client_name: string;
+            reason: components["schemas"]["Modelo349ReviewReason"];
+        };
+        /**
+         * Modelo349ReviewReason
+         * @description Why a non-subject income could not be placed on Modelo 349 without the user's help.
+         * @enum {string}
+         */
+        Modelo349ReviewReason: "missing_country" | "missing_vat_number" | "vat_prefix_mismatch";
+        /** Modelo349Summary */
+        Modelo349Summary: {
+            /** Period */
+            period: string;
+            /** Operadores */
+            operadores: components["schemas"]["Modelo349Operator"][];
+            /** Total Base */
+            total_base: string;
+            /** Total Operadores */
+            total_operadores: number;
+            /** Revisar */
+            revisar: components["schemas"]["Modelo349ReviewItem"][];
         };
         /** Modelo390Summary */
         Modelo390Summary: {
@@ -1529,6 +1609,40 @@ export interface operations {
             };
         };
     };
+    get_modelo_349_api_v1_entities__entity_id__reports_modelo_349_get: {
+        parameters: {
+            query: {
+                year: number;
+                quarter: number;
+            };
+            header?: never;
+            path: {
+                entity_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Modelo349Summary"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     get_modelo_390_api_v1_entities__entity_id__reports_modelo_390_get: {
         parameters: {
             query: {
@@ -1595,4 +1709,5 @@ type ReadonlyArray<T> = [
 ] ? Readonly<Exclude<T, undefined>> : Readonly<Exclude<T, undefined>[]>;
 export const amortizationMethodValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["AmortizationMethod"]> = ["monthly", "quarterly", "full_year"];
 export const expenseCategoryValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ExpenseCategory"]> = ["alquiler", "suministros", "material_oficina", "cuota_autonomos", "servicios_profesionales", "dietas_y_manutencion", "desplazamientos", "seguros", "publicidad_y_marketing", "software_y_suscripciones", "formacion", "amortizaciones", "otros_gastos"];
+export const modelo349ReviewReasonValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["Modelo349ReviewReason"]> = ["missing_country", "missing_vat_number", "vat_prefix_mismatch"];
 export const operationTypeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["OperationType"]> = ["taxable", "exempt", "non_subject", "reverse_charge"];

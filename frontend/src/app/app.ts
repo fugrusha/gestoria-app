@@ -33,6 +33,7 @@ const NAV: ReadonlyArray<{ heading: string; links: NavLink[] }> = [
     links: [
       { path: '/modelo-130', label: 'nav.modelo130', icon: 'description' },
       { path: '/modelo-303', label: 'nav.modelo303', icon: 'description' },
+      { path: '/modelo-349', label: 'nav.modelo349', icon: 'description' },
       { path: '/modelo-390', label: 'nav.modelo390', icon: 'description' },
     ],
   },

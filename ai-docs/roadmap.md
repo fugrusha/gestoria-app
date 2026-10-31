@@ -15,6 +15,10 @@ creation, the gastos, ingresos and bienes (assets) ledgers (list, add, edit,
 delete), the Modelo 130 view with a year/quarter selector, the Modelo 303
 view (same selector; devengado in fixed 4/10/21 % rows, soportado as one
 base and cuota) and the Modelo 390 annual view with each quarter's result.
+The Modelo 349 (EU operations summary) covers the services the entity provides to
+EU businesses: incomes record an optional client country, and the quarter's
+operators are listed with a "to review" list for incomes that cannot be placed
+(see `openspec/changes/add-modelo-349/`).
 Asset amortization feeds Modelo 130 (per-asset method: monthly, quarterly or full
 year in the acquisition year, capped at cost). Still missing: real
 deployment to a VPS. Known gaps behind the IVA views: the 303 does not carry
@@ -63,6 +67,19 @@ Two independent tracks, same phase:
 - Extracted data becomes a draft ledger entry, pending user confirmation.
 
 ## Deferred / explicitly out of scope for now
+
+- Modelo 100 (annual IRPF return). The activity figures already exist in the
+  year-end Modelo 130; a first step would be an annual summary of the economic
+  activity laid out for Renta WEB, which needs a record of the Modelo 130
+  payments actually filed (today they are recomputed). A full IRPF calculation
+  (personal circumstances, regional scales, deductions) stays out of scope.
+- Modelo 349 beyond services provided: purchases of services (key I), goods,
+  rectifications of earlier periods, monthly returns with a warning when the
+  EUR 50,000 quarterly threshold is crossed (Spain counts services in it; there
+  is no annual option any more), a service/accrual date on incomes so the period
+  follows AEAT's devengo rule, the AEAT upload file, and VIES validation of VAT
+  numbers. Facts and open questions: `ai-docs/modelo-349-research.md`. Modelo 347 shares the
+  per-counterparty aggregation and is a natural follow-up.
 
 - Automated AEAT amortization-coefficient tables (manual entry is enough
   for Phase 1; revisit once the core ledgers are solid).

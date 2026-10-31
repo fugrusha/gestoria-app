@@ -1,0 +1,113 @@
+<div class="page-header">
+  <h1>Modelo 349</h1>
+  <p class="lede">{{ 'm349.lede' | t }}</p>
+</div>
+
+<app-period-selector [(period)]="period" (periodChange)="copied.set('')" />
+
+<div class="notice info">
+  <p class="num">{{ 'm349.scope' | t: scope() }}</p>
+  <p>{{ 'm349.quarterNote' | t }}</p>
+  <p>{{ 'report.draft' | t }}</p>
+</div>
+
+@if (failed()) {
+  <div class="state">
+    <p role="alert">{{ 'report.loadError' | t: { model: 'Modelo 349' } }}</p>
+    <button mat-flat-button type="button" (click)="retry()">{{ 'common.retry' | t }}</button>
+  </div>
+} @else if (summary(); as figures) {
+  <table class="figures operators" [attr.aria-label]="'m349.figures' | t">
+    <thead>
+      <tr>
+        <th scope="col">{{ 'm349.col.country' | t }}</th>
+        <th scope="col">{{ 'm349.col.vat' | t }}</th>
+        <th scope="col">{{ 'm349.col.name' | t }}</th>
+        <th scope="col">{{ 'm349.col.key' | t }}</th>
+        <th scope="col" class="amount">{{ 'm349.col.base' | t }}</th>
+        <th scope="col"><span class="visually-hidden">{{ 'm349.col.copy' | t }}</span></th>
+      </tr>
+    </thead>
+    <tbody>
+      @for (operator of figures.operadores; track operator.country + operator.vat_number) {
+        <tr [class.flagged]="operator.revisar">
+          <td>
+            <span class="mono">{{ operator.country }}</span>&ngsp;<span class="country-name">{{ country(operator.country) }}</span>
+          </td>
+          <td class="mono">{{ operator.vat_number }}</td>
+          <td>
+            {{ operator.name }}
+            @if (operator.revisar) {
+              <span class="row-warning">
+                <mat-icon aria-hidden="true">warning</mat-icon>{{ 'm349.nonPositive' | t }}
+              </span>
+            }
+          </td>
+          <td class="mono">{{ operator.clave }}</td>
+          <td class="amount num">{{ operator.base | money }}</td>
+          <td class="copy-cell">
+            <button
+              mat-icon-button
+              type="button"
+              [attr.aria-label]="'m349.copyVat' | t: { name: operator.name }"
+              (click)="copy(operator.vat_number)"
+            >
+              <mat-icon>badge</mat-icon>
+            </button>
+            <button
+              mat-icon-button
+              type="button"
+              [attr.aria-label]="'m349.copyBase' | t: { name: operator.name }"
+              (click)="copyBase(operator.base)"
+            >
+              <mat-icon>content_copy</mat-icon>
+            </button>
+          </td>
+        </tr>
+      } @empty {
+        <tr>
+          <td colspan="6" class="none">{{ 'm349.none' | t }}</td>
+        </tr>
+      }
+    </tbody>
+    <tfoot>
+      <tr class="total">
+        <th scope="row" colspan="4">
+          {{ 'm349.total' | t }} · <span class="num">{{ 'm349.operators' | t: { count: figures.total_operadores } }}</span>
+        </th>
+        <td class="amount num">{{ figures.total_base | money: true }}</td>
+        <td></td>
+      </tr>
+    </tfoot>
+  </table>
+  <p class="copied" role="status">{{ copied() }}</p>
+
+  @if (figures.revisar.length) {
+    <section class="notice warning review" aria-labelledby="review-heading">
+      <h2 id="review-heading">{{ 'm349.review.title' | t }}</h2>
+      <p>{{ 'm349.review.lede' | t }}</p>
+      <table class="figures" [attr.aria-label]="'m349.review.title' | t">
+        <thead>
+          <tr>
+            <th scope="col">{{ 'incomes.col.invoice' | t }}</th>
+            <th scope="col">{{ 'field.date' | t }}</th>
+            <th scope="col">{{ 'incomes.col.client' | t }}</th>
+            <th scope="col">{{ 'm349.review.reason' | t }}</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (item of figures.revisar; track item.income_id) {
+            <tr>
+              <th scope="row" class="mono">{{ item.invoice_number }}</th>
+              <td class="num">{{ formatDate(item.issue_date) }}</td>
+              <td>{{ item.client_name }}</td>
+              <td>{{ 'm349.reason.' + item.reason | t }}</td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </section>
+  }
+} @else {
+  <div class="state"><mat-spinner diameter="40" /></div>
+}

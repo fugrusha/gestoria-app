@@ -25,7 +25,8 @@ is strictly isolated — no cross-user sharing, no shared "team" views.
    estimación directa must keep: Libro de Ingresos, Libro de Gastos, Libro de
    Bienes de Inversión. A user can switch between multiple legal entities.
 2. **AEAT quarterly/annual support** — compute the totals needed for Modelo
-   130 (IRPF) and Modelo 303/390 (IVA), laid out for manual entry into AEAT's
+   130 (IRPF), Modelo 303/390 (IVA) and Modelo 349 (EU operations, for services
+   provided to EU businesses), laid out for manual entry into AEAT's
    Sede Electrónica, with a later upgrade to generate AEAT's own normalized
    Libro Registro Excel template for the Pre303/Pre130 import assistant.
 3. **Frictionless capture** — send a photo or PDF of an invoice/receipt via

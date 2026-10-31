@@ -5,6 +5,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_owned_entity
+from app.core.eu import vat_matches_country
 from app.database import get_db
 from app.models.entity import LegalEntity
 from app.models.income import Income
@@ -54,7 +55,18 @@ def update_income(
     if income is None or income.entity_id != entity.id:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Income not found")
 
-    for field, value in payload.model_dump(exclude_unset=True).items():
+    changes = payload.model_dump(exclude_unset=True)
+    # The prefix rule is judged on the values the income would have afterwards, which needs the
+    # stored value of whichever of country and tax id the patch leaves out.
+    if "client_country" in changes or "client_tax_id" in changes:
+        country = changes.get("client_country", income.client_country)
+        tax_id = changes.get("client_tax_id", income.client_tax_id)
+        if not vat_matches_country(country, tax_id):
+            raise HTTPException(
+                status.HTTP_422_UNPROCESSABLE_CONTENT, "client_tax_id must start with the VAT prefix of client_country"
+            )
+
+    for field, value in changes.items():
         setattr(income, field, value)
     db.commit()
     db.refresh(income)

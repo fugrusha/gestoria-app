@@ -20,6 +20,8 @@ class Income(Base, TimestampMixin):
     issue_date: Mapped[date]
     client_name: Mapped[str] = mapped_column(String(255))
     client_tax_id: Mapped[str | None] = mapped_column(String(32), default=None)
+    # ISO 3166-1 alpha-2, e.g. "DE"; decides whether the income belongs on Modelo 349.
+    client_country: Mapped[str | None] = mapped_column(String(2), default=None)
     description: Mapped[str | None] = mapped_column(String(500), default=None)
     base_amount: Mapped[Decimal] = mapped_column(Numeric(12, 2))
     iva_rate: Mapped[Decimal] = mapped_column(Numeric(5, 2), default=Decimal("21.00"))

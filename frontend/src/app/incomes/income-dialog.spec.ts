@@ -239,6 +239,7 @@ describe('IncomeDialog', () => {
         issue_date: '2026-03-31',
         client_name: 'Acme SL',
         client_tax_id: 'B12345678',
+        client_country: null,
         description: 'March retainer',
         base_amount: '99.90',
         iva_rate: '21.00',
@@ -280,6 +281,156 @@ describe('IncomeDialog', () => {
 
       backend.expectNone(() => true);
       expect(close).toHaveBeenCalledWith(undefined);
+    });
+  });
+
+  describe('client country', () => {
+    const country = (label = /^Client country/) => select(label);
+    const choose = async (name: string) => {
+      const field = await country();
+      await field.open();
+      await field.clickOptions({ text: name });
+    };
+
+    describe('creating', () => {
+      beforeEach(() => open({ entityId: 'e1' }));
+
+      it('sends the chosen country with the tax id', async () => {
+        await fillRequired();
+        await choose('Germany');
+        await (await input(/^Client tax id/)).setValue('DE123456789');
+        await save();
+
+        const req = backend.expectOne({ method: 'POST', url: '/api/v1/entities/e1/incomes' });
+        expect(req.request.body.client_country).toBe('DE');
+        expect(req.request.body.client_tax_id).toBe('DE123456789');
+        req.flush(saved, { status: 201, statusText: 'Created' });
+        await settle();
+      });
+
+      it('sends no country when it is left empty', async () => {
+        await fillRequired();
+        await save();
+
+        const req = backend.expectOne({ method: 'POST', url: '/api/v1/entities/e1/incomes' });
+        expect('client_country' in req.request.body).toBe(false);
+        req.flush(saved, { status: 201, statusText: 'Created' });
+        await settle();
+      });
+
+      it('lists the EU member states first, then the other countries, by name, with an empty choice', async () => {
+        const field = await country();
+        await field.open();
+
+        const groups = await field.getOptionGroups();
+        expect(await Promise.all(groups.map((group) => group.getLabelText()))).toEqual(['European Union', 'Other countries']);
+        const eu = await Promise.all((await groups[0].getOptions()).map((option) => option.getText()));
+        const rest = await Promise.all((await groups[1].getOptions()).map((option) => option.getText()));
+        expect(eu.length).toBe(27);
+        expect(eu).toContain('Germany');
+        expect(eu).toContain('Spain');
+        expect(eu).not.toContain('United States');
+        expect(rest).toContain('United States');
+        expect(rest).not.toContain('Germany');
+        // the empty choice comes first, then every country
+        const all = await field.getOptions();
+        expect(all.length).toBe(250);
+        expect(await all[0].getText()).toBe('No country');
+      });
+
+      it('hints at the VAT prefix of an EU country other than Spain, using EL for Greece', async () => {
+        const hints = async () => (await formField(/^Client tax id/)).getTextHints();
+        expect(await hints()).toEqual([]);
+
+        await choose('Germany');
+        expect(await hints()).toEqual(['Starts with DE']);
+
+        await choose('Greece');
+        expect(await hints()).toEqual(['Starts with EL']);
+
+        await choose('Spain');
+        expect(await hints()).toEqual([]);
+
+        await choose('United States');
+        expect(await hints()).toEqual([]);
+      });
+
+      it('stays open with the input intact and shows the rejection when the prefix does not match', async () => {
+        await fillRequired();
+        await choose('Germany');
+        await (await input(/^Client tax id/)).setValue('FR12345678901');
+        await save();
+
+        backend
+          .expectOne({ method: 'POST', url: '/api/v1/entities/e1/incomes' })
+          .flush(
+            { detail: [{ loc: ['body'], msg: 'Value error, client_tax_id must start with the VAT prefix of client_country' }] },
+            { status: 422, statusText: 'Unprocessable' },
+          );
+        await settle();
+        await fixture.whenStable();
+
+        expect((fixture.nativeElement as HTMLElement).querySelector('[role=alert]')?.textContent).toContain('VAT prefix');
+        expect(close).not.toHaveBeenCalled();
+        expect(await (await country()).getValueText()).toBe('Germany');
+        expect(await (await input(/^Client tax id/)).getValue()).toBe('FR12345678901');
+      });
+    });
+
+    describe('editing', () => {
+      const withCountry = { ...saved, client_country: 'FR', client_tax_id: 'FR12345678901' };
+      beforeEach(() => open({ entityId: 'e1', income: withCountry }));
+
+      it('shows the stored country and its prefix hint', async () => {
+        expect(await (await country()).getValueText()).toBe('France');
+        expect(await (await formField(/^Client tax id/)).getTextHints()).toEqual(['Starts with FR']);
+      });
+
+      it('sends the stored country unchanged when it is not touched', async () => {
+        await save();
+
+        const req = backend.expectOne({ method: 'PATCH', url: '/api/v1/entities/e1/incomes/i1' });
+        expect(req.request.body.client_country).toBe('FR');
+        req.flush(withCountry);
+        await settle();
+      });
+
+      it('sends null when the country is cleared', async () => {
+        await choose('No country');
+        await save();
+
+        const req = backend.expectOne({ method: 'PATCH', url: '/api/v1/entities/e1/incomes/i1' });
+        expect(req.request.body.client_country).toBeNull();
+        req.flush({ ...withCountry, client_country: null });
+        await settle();
+      });
+    });
+
+    describe('in Spanish', () => {
+      beforeEach(() => {
+        localStorage.removeItem(LOCALE_KEY);
+        return open({ entityId: 'e1' });
+      });
+
+      it('names the field, the groups and the countries in Spanish', async () => {
+        const field = await country(/^País del cliente/);
+        await field.open();
+
+        const groups = await field.getOptionGroups();
+        expect(await Promise.all(groups.map((group) => group.getLabelText()))).toEqual(['Unión Europea', 'Otros países']);
+        const eu = await Promise.all((await groups[0].getOptions()).map((option) => option.getText()));
+        expect(eu).toContain('Alemania');
+        expect(eu[0]).toBe('Alemania');
+        expect(await (await field.getOptions()).at(0)?.getText()).toBe('Sin país');
+      });
+
+      it('hints at the prefix in Spanish', async () => {
+        const field = await country(/^País del cliente/);
+        await field.open();
+        await field.clickOptions({ text: 'Grecia' });
+
+        expect(await (await formField(/^NIF del cliente/)).getTextHints()).toEqual(['Empieza por EL']);
+      });
     });
   });
 });

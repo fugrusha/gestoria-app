@@ -7,6 +7,7 @@ import { Period } from './period';
 /** Every figure is a decimal string, exactly as the backend computed it. */
 export type Modelo130 = components['schemas']['Modelo130Summary'];
 export type Modelo303 = components['schemas']['Modelo303Summary'];
+export type Modelo349 = components['schemas']['Modelo349Summary'];
 export type Modelo390 = components['schemas']['Modelo390Summary'];
 
 /** Reports of one legal entity. The figures are computed server-side; nothing is derived here. */
@@ -24,6 +25,11 @@ export class ReportsData {
   /** Modelo 303 for the entity and period, with the same request handling as {@link modelo130}. */
   modelo303(entityId: () => string | undefined, period: () => Period) {
     return this.quarterly<Modelo303>('modelo-303', entityId, period);
+  }
+
+  /** Modelo 349 (EU services provided) for the entity and period, with the same request handling as {@link modelo130}. */
+  modelo349(entityId: () => string | undefined, period: () => Period) {
+    return this.quarterly<Modelo349>('modelo-349', entityId, period);
   }
 
   /** Modelo 390 for the entity and calendar year, with the same request handling as {@link modelo130}. */

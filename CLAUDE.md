@@ -14,7 +14,7 @@ in `ai-docs/tech-stack.md`; phased plan and current status in
 
 The Phase 1 FastAPI backend (`backend/`) and a first slice of the Angular
 frontend (`frontend/`: sign-in, legal-entity switcher, gastos, ingresos,
-bienes, Modelo 130/303/390) exist so far. The LangChain/Claude RAG assistant
+bienes, Modelo 130/303/349/390) exist so far. The LangChain/Claude RAG assistant
 and the Telegram ingestion bot described in the tech stack and roadmap docs
 are later phases — don't assume their code exists.
 
@@ -90,6 +90,28 @@ reduced rates for Ceuta/Melilla/La Palma. It is built for a single-activity
 autónomo in estimación directa simplificada; treat output as a draft to check
 before filing.
 
+**Modelo 349** (`compute_modelo_349` in the same module; recapitulative
+statement of intra-EU operations) covers only services the entity *provides*
+(operator key S), by quarter of the income's issue date. There is no operation
+type for it: an income is on the 349 when it is `non_subject`, its
+`client_country` (ISO alpha-2, optional, `Income.client_country`) is an EU
+member other than ES, and its `client_tax_id` carries that country's VAT
+prefix (`app/core/eu.py`; Greece is `GR` but its prefix is `EL`; the UK and
+Northern Ireland are not EU for services). Incomes are grouped by country and
+normalised VAT number (upper case, no spaces/dots/hyphens). A non-subject
+income that might belong but can't be placed (no country, no VAT number,
+prefix mismatch) goes in `revisar` and is never counted or silently dropped;
+an operator whose net is zero or negative is shown with `revisar: true`,
+since a correction should be a rectification. The API refuses a
+`client_tax_id` whose leading letters disagree with `client_country`, judged
+on the merged values on PATCH; a tax id with no letters is kept as given.
+Not modeled: purchases of services (key I), goods, rectifications of earlier
+periods, monthly returns and the EUR 50,000 threshold that forces them (the
+annual option no longer exists), a separate accrual date (the period is by
+issue date; AEAT uses the date the IVA accrues), the AEAT upload file, VIES
+checks. See `openspec/changes/add-modelo-349/` and
+`ai-docs/modelo-349-research.md` for what is and isn't verified against AEAT.
+
 **Expense categories** (`app/core/categories.py`): a fixed `StrEnum`
 mirroring ContaSimple's own picklist, mapped informally to AEAT's deductible
 boxes — deliberately not freeform text, so don't add arbitrary categories.
@@ -146,6 +168,18 @@ loaded; while loading or failed no table is rendered. The resultado's "to pay" /
 takes unsigned input); the value shown is always the backend's amount, only formatted. The
 303 does not carry negative results forward, and the views say so.
 
+The 349 view (`modelo-349-view`) is a table of operators from the backend
+(country code and name, VAT number in `.mono`, name, key S, base) with the
+backend's total and operator count; each row has copy buttons for the VAT
+number and the base (`formatAeat`, so `1500,00`). Incomes the backend could not
+place appear in a separate "to review" notice with a sentence per reason
+(`m349.reason.<reason>`), and an operator with `revisar: true` keeps its row with
+a warning. The income dialog has an optional client-country select (EU members
+first, then the rest, names from `Intl.DisplayNames` via `core/countries.ts`) and
+hints the VAT prefix of an EU country other than Spain; `EU_VAT_PREFIX` in
+`core/countries.ts` mirrors `app/core/eu.py`, and both are tested against the same
+explicit 27-row table, so change them together.
+
 **Same origin, no CORS**: the browser only talks to its own origin.
 `proxy.conf.json` forwards `/api` to the backend in dev, and production is
 expected to serve SPA and API from one origin behind a reverse proxy — so the
@@ -190,11 +224,13 @@ the UI hides nothing it relies on.
 `localStorage.clear()`), so assertions read the English copy and formats
 (`1,234.50`, `31/03/2026`). A Spanish test removes that key (or calls
 `TestBed.inject(I18n).use('es')`) and asserts the Spanish copy and formats
-(expenses, assets, sign-in, the three Modelo views and the period selector
-have one; add one when you add a screen). `core/i18n-keys.spec.ts` reads the sources and
+(expenses, assets, sign-in, the four Modelo views, the period selector and the
+income dialog's country field have one; add one when you add a screen). `core/i18n-keys.spec.ts` reads the sources and
 fails on a key used but absent from the catalogue (a typo would otherwise
 render as the raw key), on a catalogue key nothing uses, and on a plural
-without both forms; build keys with a literal prefix (`'m303.result.' + x`,
+without both forms (so never end a key in `.one` or `.other` unless it is a plural,
+and don't name a key namespace after a template variable such as `country`, whose
+`"country.code"` would read as a key); build keys with a literal prefix (`'m303.result.' + x`,
 `` `m130.${field}` ``) so it can see them. Keep non-breaking spaces in mind
 when matching Spanish text (`21 %`, `1.618,51 €`).
 

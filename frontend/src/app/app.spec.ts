@@ -27,6 +27,7 @@ describe('App shell', () => {
           { path: 'ingresos', component: Page, canActivate: [authGuard] },
           { path: 'bienes', component: Page, canActivate: [authGuard] },
           { path: 'modelo-130', component: Page, canActivate: [authGuard] },
+          { path: 'modelo-349', component: Page, canActivate: [authGuard] },
         ]),
         provideHttpClient(),
         provideHttpClientTesting(),
@@ -78,6 +79,7 @@ describe('App shell', () => {
       ['Investment assets', '/bienes'],
       ['Modelo 130', '/modelo-130'],
       ['Modelo 303', '/modelo-303'],
+      ['Modelo 349', '/modelo-349'],
       ['Modelo 390', '/modelo-390'],
     ]);
     expect((fixture.nativeElement as HTMLElement).textContent).toContain('Sign out');
@@ -91,6 +93,30 @@ describe('App shell', () => {
 
     const current = (fixture.nativeElement as HTMLElement).querySelector('nav a[aria-current=page]');
     expect(label(current)).toBe('Modelo 130');
+  });
+
+  it('marks the Modelo 349 link when that screen is current', async () => {
+    const fixture = await signedInApp();
+    const harness = await RouterTestingHarness.create();
+    await harness.navigateByUrl('/modelo-349');
+    await fixture.whenStable();
+
+    const current = (fixture.nativeElement as HTMLElement).querySelector('nav a[aria-current=page]');
+    expect(label(current)).toBe('Modelo 349');
+  });
+
+  it('groups the Modelo 349 link with the other Modelos AEAT', async () => {
+    localStorage.removeItem(LOCALE_KEY);
+    const fixture = await signedInApp();
+
+    const headings = [...(fixture.nativeElement as HTMLElement).querySelectorAll('nav .nav-heading')];
+    const returns = headings.find((heading) => heading.textContent?.trim() === 'Modelos AEAT')!;
+    expect([...returns.nextElementSibling!.querySelectorAll('a')].map((a) => a.getAttribute('href'))).toEqual([
+      '/modelo-130',
+      '/modelo-303',
+      '/modelo-349',
+      '/modelo-390',
+    ]);
   });
 
   it('marks the Ingresos link when that screen is current', async () => {
@@ -122,6 +148,8 @@ describe('App shell', () => {
     await harness.navigateByUrl('/bienes');
     expect(TestBed.inject(Router).url).toBe('/login');
     await harness.navigateByUrl('/modelo-130');
+    expect(TestBed.inject(Router).url).toBe('/login');
+    await harness.navigateByUrl('/modelo-349');
     expect(TestBed.inject(Router).url).toBe('/login');
   });
 

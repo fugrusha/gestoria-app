@@ -28,7 +28,27 @@
       </mat-form-field>
 
       <mat-form-field appearance="outline">
+        <mat-label>{{ 'incomes.field.clientCountry' | t }}</mat-label>
+        <mat-select [formField]="incomeForm.clientCountry">
+          <mat-option value="">{{ 'incomes.field.clientCountry.none' | t }}</mat-option>
+          <mat-optgroup [label]="'countryGroup.eu' | t">
+            @for (country of euCountries(); track country.code) {
+              <mat-option [value]="country.code">{{ country.name }}</mat-option>
+            }
+          </mat-optgroup>
+          <mat-optgroup [label]="'countryGroup.rest' | t">
+            @for (country of otherCountries(); track country.code) {
+              <mat-option [value]="country.code">{{ country.name }}</mat-option>
+            }
+          </mat-optgroup>
+        </mat-select>
+      </mat-form-field>
+
+      <mat-form-field appearance="outline">
         <mat-label>{{ 'incomes.field.clientTaxId' | t }}</mat-label>
+        @if (taxIdPrefix(); as prefix) {
+          <mat-hint>{{ 'incomes.field.clientTaxId.prefix' | t: { prefix } }}</mat-hint>
+        }
         <input matInput [formField]="incomeForm.clientTaxId" />
       </mat-form-field>
 

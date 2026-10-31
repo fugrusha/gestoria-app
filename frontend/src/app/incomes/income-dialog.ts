@@ -1,4 +1,4 @@
-import { Component, inject, signal } from '@angular/core';
+import { Component, computed, inject, signal } from '@angular/core';
 import { form, FormField, required, submit } from '@angular/forms/signals';
 import { MatButtonModule } from '@angular/material/button';
 import { MAT_DIALOG_DATA, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
@@ -6,6 +6,7 @@ import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
 import { operationTypeValues } from '../api/schema';
+import { countryOptions, vatPrefix } from '../core/countries';
 import { httpErrorMessage } from '../core/http-error';
 import { I18n } from '../core/i18n';
 import { OPERATION_LABELS } from '../core/labels';
@@ -39,6 +40,11 @@ export class IncomeDialog {
   protected readonly operationTypes = operationTypeValues;
   protected readonly operationLabels = OPERATION_LABELS;
 
+  /** Countries in the current language, EU members apart from the rest. */
+  private readonly countries = computed(() => countryOptions(this.i18n.locale()));
+  protected readonly euCountries = computed(() => this.countries().filter((country) => country.eu));
+  protected readonly otherCountries = computed(() => this.countries().filter((country) => !country.eu));
+
   // The model holds what the user typed; money and percentages stay text until they are sent.
   private readonly model = signal(this.initial());
   protected readonly incomeForm = form(this.model, (path) => {
@@ -54,6 +60,9 @@ export class IncomeDialog {
     validatePercentage(path.irpfWithholdingRate);
     required(path.operationType, { message: 'field.error.operationType', when: () => this.editing });
   });
+
+  /** The VAT prefix to hint at while an EU country other than Spain is chosen. */
+  protected readonly taxIdPrefix = computed(() => vatPrefix(this.model().clientCountry || undefined));
 
   protected readonly error = signal('');
   protected readonly submitting = signal(false);
@@ -84,6 +93,7 @@ export class IncomeDialog {
       issueDate: income?.issue_date ?? '',
       clientName: income?.client_name ?? '',
       clientTaxId: income?.client_tax_id ?? '',
+      clientCountry: income?.client_country ?? '',
       description: income?.description ?? '',
       baseAmount: income?.base_amount ?? '',
       ivaRate: income?.iva_rate ?? '',
@@ -101,6 +111,7 @@ export class IncomeDialog {
       client_name: form.clientName.trim(),
       base_amount: decimal(parseDecimalInput(form.baseAmount)),
       ...(form.clientTaxId.trim() && { client_tax_id: form.clientTaxId.trim() }),
+      ...(form.clientCountry && { client_country: form.clientCountry }),
       ...(form.description.trim() && { description: form.description.trim() }),
       ...(form.ivaRate.trim() && { iva_rate: decimal(parsePercentageInput(form.ivaRate)) }),
       ...(form.irpfWithholdingRate.trim() && { irpf_withholding_rate: decimal(parsePercentageInput(form.irpfWithholdingRate)) }),
@@ -116,6 +127,7 @@ export class IncomeDialog {
       issue_date: form.issueDate,
       client_name: form.clientName.trim(),
       client_tax_id: form.clientTaxId.trim() || null,
+      client_country: form.clientCountry || null,
       description: form.description.trim() || null,
       base_amount: decimal(parseDecimalInput(form.baseAmount)),
       iva_rate: decimal(parsePercentageInput(form.ivaRate)),

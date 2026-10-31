@@ -3,7 +3,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Period } from './period';
-import { Modelo130, Modelo303, Modelo390, ReportsData } from './reports-data';
+import { Modelo130, Modelo303, Modelo349, Modelo390, ReportsData } from './reports-data';
 
 const summary = (period: string): Modelo130 => ({
   period,
@@ -31,6 +31,16 @@ const iva303 = (period: string): Modelo303 => ({
   operaciones_no_sujetas: '0.00',
   inversion_sujeto_pasivo_ingresos: '0.00',
   inversion_sujeto_pasivo_gastos: '0.00',
+});
+
+const eu349 = (period: string): Modelo349 => ({
+  period,
+  operadores: [
+    { country: 'DE', vat_number: 'DE123456789', name: 'Acme GmbH', clave: 'S', base: '1500.00', operaciones: 2, revisar: false },
+  ],
+  total_base: '1500.00',
+  total_operadores: 1,
+  revisar: [],
 });
 
 const iva390 = (year: number): Modelo390 => ({
@@ -161,6 +171,66 @@ describe('ReportsData.modelo303', () => {
 
   it('makes no request while there is no entity', () => {
     const report = TestBed.runInInjectionContext(() => reports.modelo303(() => undefined, () => ({ year: 2026, quarter: 1 })));
+    TestBed.tick();
+    backend.expectNone(() => true);
+    expect(report.status()).toBe('idle');
+  });
+});
+
+describe('ReportsData.modelo349', () => {
+  let backend: HttpTestingController;
+  let reports: ReportsData;
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting()] });
+    backend = TestBed.inject(HttpTestingController);
+    reports = TestBed.inject(ReportsData);
+  });
+
+  afterEach(() => backend.verify());
+
+  const query = (id: string, year: string, quarter: string) =>
+    backend.expectOne(
+      (req) =>
+        req.url === `/api/v1/entities/${id}/reports/modelo-349` &&
+        req.params.get('year') === year &&
+        req.params.get('quarter') === quarter,
+    );
+
+  it('requests the entity\'s report with year and quarter as query parameters', async () => {
+    const report = TestBed.runInInjectionContext(() => reports.modelo349(() => 'e1', () => ({ year: 2026, quarter: 2 })));
+    TestBed.tick();
+
+    const req = query('e1', '2026', '2');
+    expect(req.request.method).toBe('GET');
+    expect(req.request.urlWithParams).toBe('/api/v1/entities/e1/reports/modelo-349?year=2026&quarter=2');
+    req.flush(eu349('2026-T2'));
+    await settle();
+    expect(report.value()).toEqual(eu349('2026-T2'));
+  });
+
+  it('requests again for another quarter, year or entity and cancels the superseded request', async () => {
+    const entityId = signal('e1');
+    const period = signal<Period>({ year: 2026, quarter: 1 });
+    const report = TestBed.runInInjectionContext(() => reports.modelo349(entityId, period));
+    TestBed.tick();
+    const first = query('e1', '2026', '1');
+
+    period.set({ year: 2026, quarter: 2 });
+    TestBed.tick();
+    expect(first.cancelled).toBe(true);
+    query('e1', '2026', '2').flush(eu349('2026-T2'));
+    await settle();
+    expect(report.value()?.period).toBe('2026-T2');
+
+    entityId.set('e2');
+    TestBed.tick();
+    query('e2', '2026', '2').flush(eu349('2026-T2'));
+    await settle();
+  });
+
+  it('makes no request while there is no entity', () => {
+    const report = TestBed.runInInjectionContext(() => reports.modelo349(() => undefined, () => ({ year: 2026, quarter: 1 })));
     TestBed.tick();
     backend.expectNone(() => true);
     expect(report.status()).toBe('idle');
