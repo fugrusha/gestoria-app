@@ -7,6 +7,7 @@ import { RouterTestingHarness } from '@angular/router/testing';
 import { LegalEntity } from '../core/entity-context';
 import { TokenStore } from '../core/token-store';
 import { EntityGate } from './entity-gate';
+import { LOCALE_KEY } from '../core/storage-keys';
 
 const alpha: LegalEntity = {
   id: 'a',
@@ -36,6 +37,7 @@ describe('EntityGate', () => {
 
   beforeEach(async () => {
     localStorage.clear();
+    localStorage.setItem(LOCALE_KEY, 'en');
     TestBed.configureTestingModule({
       providers: [
         provideRouter([{ path: '', component: EntityGate, children: [{ path: '', component: Probe }] }]),

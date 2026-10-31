@@ -7,9 +7,11 @@ import { MatInputModule } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
 import { operationTypeValues } from '../api/schema';
 import { httpErrorMessage } from '../core/http-error';
+import { I18n } from '../core/i18n';
 import { OPERATION_LABELS } from '../core/labels';
 import { parseDecimalInput, parsePercentageInput } from '../core/money';
 import { validateMoney, validatePercentage } from '../core/money-validation';
+import { TranslatePipe } from '../core/translate.pipe';
 import { Income, IncomeChanges, IncomeInput, IncomesData } from './incomes-data';
 
 export interface IncomeDialogData {
@@ -23,7 +25,7 @@ type OperationType = NonNullable<IncomeInput['operation_type']>;
 /** Closes with the saved income, or with nothing when cancelled. */
 @Component({
   selector: 'app-income-dialog',
-  imports: [FormField, MatButtonModule, MatDialogModule, MatFormFieldModule, MatInputModule, MatSelectModule],
+  imports: [FormField, MatButtonModule, MatDialogModule, MatFormFieldModule, MatInputModule, MatSelectModule, TranslatePipe],
   templateUrl: './income-dialog.html',
   styleUrl: './income-dialog.scss',
 })
@@ -31,6 +33,7 @@ export class IncomeDialog {
   private readonly data = inject<IncomeDialogData>(MAT_DIALOG_DATA);
   private readonly dialogRef = inject<MatDialogRef<IncomeDialog, Income>>(MatDialogRef);
   private readonly incomes = inject(IncomesData);
+  private readonly i18n = inject(I18n);
 
   protected readonly editing = this.data.income !== undefined;
   protected readonly operationTypes = operationTypeValues;
@@ -39,17 +42,17 @@ export class IncomeDialog {
   // The model holds what the user typed; money and percentages stay text until they are sent.
   private readonly model = signal(this.initial());
   protected readonly incomeForm = form(this.model, (path) => {
-    required(path.invoiceNumber, { message: 'Invoice number is required' });
-    required(path.issueDate, { message: 'Date is required' });
-    required(path.clientName, { message: 'Client is required' });
-    required(path.baseAmount, { message: 'Base amount is required' });
+    required(path.invoiceNumber, { message: 'incomes.error.invoiceNumber' });
+    required(path.issueDate, { message: 'field.error.date' });
+    required(path.clientName, { message: 'incomes.error.client' });
+    required(path.baseAmount, { message: 'field.error.baseAmount' });
     validateMoney(path.baseAmount);
     // Left empty when creating, the backend's defaults apply; when editing they are always sent.
-    required(path.ivaRate, { message: 'IVA rate is required', when: () => this.editing });
+    required(path.ivaRate, { message: 'field.error.ivaRate', when: () => this.editing });
     validatePercentage(path.ivaRate);
-    required(path.irpfWithholdingRate, { message: 'Withholding rate is required', when: () => this.editing });
+    required(path.irpfWithholdingRate, { message: 'incomes.error.irpf', when: () => this.editing });
     validatePercentage(path.irpfWithholdingRate);
-    required(path.operationType, { message: 'Operation type is required', when: () => this.editing });
+    required(path.operationType, { message: 'field.error.operationType', when: () => this.editing });
   });
 
   protected readonly error = signal('');
@@ -67,7 +70,7 @@ export class IncomeDialog {
         this.dialogRef.close(saved);
       } catch (failure) {
         // stay open with the user's input intact
-        this.error.set(httpErrorMessage(failure));
+        this.error.set(httpErrorMessage(failure, this.i18n.t));
       } finally {
         this.submitting.set(false);
       }

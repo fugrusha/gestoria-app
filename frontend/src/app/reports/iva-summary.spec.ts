@@ -1,6 +1,10 @@
 import { Component, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { IvaFigures, IvaSummary } from './iva-summary';
+import { LOCALE_KEY } from '../core/storage-keys';
+
+// The specs read the English copy; Spanish, the default, is covered where it matters.
+beforeEach(() => localStorage.setItem(LOCALE_KEY, 'en'));
 
 @Component({
   imports: [IvaSummary],
@@ -56,27 +60,27 @@ describe('IvaSummary', () => {
 
   it('shows the 4 %, 10 % and 21 % rows in that order with the backend\'s base and cuota', () => {
     const labels = rows().map(label);
-    expect(labels.indexOf('4 %')).toBeLessThan(labels.indexOf('10 %'));
-    expect(labels.indexOf('10 %')).toBeLessThan(labels.indexOf('21 %'));
-    expect(cells(row('10 %'))).toEqual(['500.00', '50.00']);
-    expect(cells(row('21 %'))).toEqual(['1000.00', '210.00']);
+    expect(labels.indexOf('4%')).toBeLessThan(labels.indexOf('10%'));
+    expect(labels.indexOf('10%')).toBeLessThan(labels.indexOf('21%'));
+    expect(cells(row('10%'))).toEqual(['500.00', '50.00']);
+    expect(cells(row('21%'))).toEqual(['1,000.00', '210.00']);
   });
 
   it('shows a fixed rate the backend returned no line for as 0.00 and 0.00', () => {
-    expect(cells(row('4 %'))).toEqual(['0.00', '0.00']);
+    expect(cells(row('4%'))).toEqual(['0.00', '0.00']);
   });
 
   it('shows all three fixed rows as zero when there are no devengado lines', async () => {
     await show({ ...FIXTURE, devengado: [] });
-    for (const rate of ['4 %', '10 %', '21 %']) {
+    for (const rate of ['4%', '10%', '21%']) {
       expect(cells(row(rate))).toEqual(['0.00', '0.00']);
     }
   });
 
   it('matches a rate by value, whether the backend writes 21.00 or 21', async () => {
     await show({ ...FIXTURE, devengado: [{ rate: '21', base: '10.00', cuota: '2.10' }] });
-    expect(cells(row('21 %'))).toEqual(['10.00', '2.10']);
-    expect(rows().map(label).filter((name) => name.startsWith('21'))).toEqual(['21 %']);
+    expect(cells(row('21%'))).toEqual(['10.00', '2.10']);
+    expect(rows().map(label).filter((name) => name.startsWith('21'))).toEqual(['21%']);
   });
 
   it('shows any other rate as its own row after the fixed ones, with the backend\'s values', async () => {
@@ -90,15 +94,15 @@ describe('IvaSummary', () => {
     });
 
     const labels = rows().map(label);
-    expect(labels.indexOf('0.00 %')).toBeGreaterThan(labels.indexOf('21 %'));
-    expect(labels.indexOf('7.00 %')).toBeGreaterThan(labels.indexOf('0.00 %'));
-    expect(cells(row('0.00 %'))).toEqual(['300.00', '0.00']);
-    expect(cells(row('7.00 %'))).toEqual(['100.00', '7.00']);
+    expect(labels.indexOf('0%')).toBeGreaterThan(labels.indexOf('21%'));
+    expect(labels.indexOf('7%')).toBeGreaterThan(labels.indexOf('0%'));
+    expect(cells(row('0%'))).toEqual(['300.00', '0.00']);
+    expect(cells(row('7%'))).toEqual(['100.00', '7.00']);
   });
 
   it('does not count a 0 % taxable line as an exempt operation', async () => {
     await show({ ...FIXTURE, devengado: [{ rate: '0.00', base: '300.00', cuota: '0.00' }], operaciones_exentas: '0.00' });
-    expect(cells(row('0.00 %'))).toEqual(['300.00', '0.00']);
+    expect(cells(row('0%'))).toEqual(['300.00', '0.00']);
     expect(cells(row('Exentas'))).toEqual(['0.00', '']);
   });
 
@@ -142,7 +146,7 @@ describe('IvaSummary', () => {
     it('is shown as negative and labelled as an amount to offset', async () => {
       await show({ ...FIXTURE, resultado: '-40.00' });
       expect(label(row('Resultado'))).toBe('Resultado (to offset)');
-      expect(cells(row('Resultado'))).toEqual(['', '-40.00']);
+      expect(cells(row('Resultado'))).toEqual(['', '\u221240.00']);
     });
 
     it('is shown unlabelled when zero', async () => {

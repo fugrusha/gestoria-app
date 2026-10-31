@@ -16,6 +16,7 @@ import { EntityContext, LegalEntity } from '../core/entity-context';
 import { TokenStore } from '../core/token-store';
 import { ExpenseList } from './expense-list';
 import { Expense } from './expenses-data';
+import { LOCALE_KEY } from '../core/storage-keys';
 
 const entity = (id: string): LegalEntity => ({
   id,
@@ -78,6 +79,7 @@ describe('ExpenseList', () => {
 
   beforeEach(() => {
     localStorage.clear();
+    localStorage.setItem(LOCALE_KEY, 'en');
     TestBed.configureTestingModule({
       providers: [
         provideHttpClient(),
@@ -94,7 +96,7 @@ describe('ExpenseList', () => {
   it('shows a spinner, not an empty list, while loading', async () => {
     const req = await open();
     expect(root.querySelector('mat-spinner')).not.toBeNull();
-    expect(root.textContent).not.toContain('No gastos yet');
+    expect(root.textContent).not.toContain('No expenses yet');
     expect(root.querySelector('table')).toBeNull();
     await flushRows(req, []);
   });
@@ -105,13 +107,13 @@ describe('ExpenseList', () => {
 
     const table = await loader.getHarness(MatTableHarness);
     const rows = await table.getCellTextByIndex();
-    expect(rows.map((cells) => cells.slice(0, 6))).toEqual([['2026-03-31', 'Landlord SL', 'Alquiler', '1234.50', '259.25', '1493.75']]);
+    expect(rows.map((cells) => cells.slice(0, 6))).toEqual([['31/03/2026', 'Landlord SL', 'Rent', '1,234.50', '259.25', '1,493.75']]);
   });
 
   it('shows an empty state when the entity has no gastos', async () => {
     const req = await open();
     await flushRows(req, []);
-    expect(root.textContent).toContain('No gastos yet');
+    expect(root.textContent).toContain('No expenses yet');
     expect(root.querySelector('table')).toBeNull();
   });
 
@@ -122,7 +124,7 @@ describe('ExpenseList', () => {
     await fixture.whenStable();
 
     expect(root.querySelector('[role=alert]')?.textContent).toContain('could not be loaded');
-    expect(root.textContent).not.toContain('No gastos yet');
+    expect(root.textContent).not.toContain('No expenses yet');
 
     [...root.querySelectorAll('button')].find((b) => b.textContent?.trim() === 'Retry')!.click();
     await settle();
@@ -152,14 +154,14 @@ describe('ExpenseList', () => {
     const table = await loader.getHarness(MatTableHarness);
     const providers = async () => (await table.getCellTextByColumnName())['provider_name'].text;
 
-    await filter.setValue('seguros');
+    await filter.setValue('insurance');
     expect(await providers()).toEqual(['Mutua']);
     await filter.setValue('lunch');
     expect(await providers()).toEqual(['Cafe']);
     await filter.setValue('');
     expect((await providers()).length).toBe(3);
     await filter.setValue('zzz');
-    expect(root.textContent).toContain('No gastos match the filter');
+    expect(root.textContent).toContain('No expense matches the search');
   });
 
   it('sorts newest first by default and re-sorts amounts numerically, not as text', async () => {
@@ -175,7 +177,7 @@ describe('ExpenseList', () => {
 
     expect(await providers()).toEqual(['B', 'C', 'A']);
 
-    const base = await loader.getHarness(MatSortHeaderHarness.with({ label: 'Base' }));
+    const base = await loader.getHarness(MatSortHeaderHarness.with({ label: 'Tax base (€)' }));
     await base.click();
     expect(await providers()).toEqual(['C', 'B', 'A']);
     await base.click();
@@ -192,7 +194,7 @@ describe('ExpenseList', () => {
     // a's request is cancelled, so its reply can never replace b's data; b is loading, not empty
     expect(pendingForA.cancelled).toBe(true);
     expect(root.querySelector('mat-spinner')).not.toBeNull();
-    expect(root.textContent).not.toContain('No gastos yet');
+    expect(root.textContent).not.toContain('No expenses yet');
 
     await flushRows(backend.expectOne('/api/v1/entities/b/expenses'), [expense('9', { entity_id: 'b', provider_name: 'Entity B supplier' })]);
     const table = await loader.getHarness(MatTableHarness);
@@ -217,9 +219,9 @@ describe('ExpenseList', () => {
     it('opens an empty dialog from "Add gasto" and does not reload if it is cancelled', async () => {
       await flushRows(await open(), [expense('1')]);
 
-      await (await loader.getHarness(MatButtonHarness.with({ text: 'Add gasto' }))).click();
+      await (await loader.getHarness(MatButtonHarness.with({ text: /Add expense$/ }))).click();
       const dialog = await overlay().getHarness(MatDialogHarness);
-      expect(await dialog.getText()).toContain('New gasto');
+      expect(await dialog.getText()).toContain('New expense');
 
       await (await overlay().getHarness(MatButtonHarness.with({ text: 'Cancel' }))).click();
       await settle();
@@ -229,20 +231,20 @@ describe('ExpenseList', () => {
     it('offers to add the first gasto from the empty state', async () => {
       await flushRows(await open(), []);
 
-      await (await loader.getHarness(MatButtonHarness.with({ text: 'Add your first gasto' }))).click();
-      expect(await (await overlay().getHarness(MatDialogHarness)).getText()).toContain('New gasto');
+      await (await loader.getHarness(MatButtonHarness.with({ text: 'Add your first expense' }))).click();
+      expect(await (await overlay().getHarness(MatDialogHarness)).getText()).toContain('New expense');
       await (await overlay().getHarness(MatButtonHarness.with({ text: 'Cancel' }))).click();
     });
 
     it('reloads the list with the backend\'s computed amounts after a gasto is saved', async () => {
       await flushRows(await open(), []);
-      await (await loader.getHarness(MatButtonHarness.with({ text: 'Add your first gasto' }))).click();
+      await (await loader.getHarness(MatButtonHarness.with({ text: 'Add your first expense' }))).click();
 
       const field = async (label: RegExp) =>
         (await (await overlay().getHarness(MatFormFieldHarness.with({ floatingLabelText: label }))).getControl()) as MatInputHarness;
       const category = (await (await overlay().getHarness(MatFormFieldHarness.with({ floatingLabelText: /^Category/ }))).getControl()) as MatSelectHarness;
       await category.open();
-      await category.clickOptions({ text: 'Seguros' });
+      await category.clickOptions({ text: 'Insurance' });
       await (await field(/^Provider$/)).setValue('Mutua');
       await (await field(/^Date/)).setValue('2026-02-01');
       await (await field(/^Base amount/)).setValue('100');
@@ -262,7 +264,7 @@ describe('ExpenseList', () => {
     it('asks for confirmation before deleting and leaves the gasto alone if cancelled', async () => {
       await flushRows(await open(), [expense('1', { provider_name: 'Landlord SL' })]);
 
-      await (await loader.getHarness(MatButtonHarness.with({ selector: '[aria-label="Delete gasto from Landlord SL"]' }))).click();
+      await (await loader.getHarness(MatButtonHarness.with({ selector: '[aria-label="Delete expense from Landlord SL"]' }))).click();
       expect(await (await overlay().getHarness(MatDialogHarness)).getText()).toContain('Landlord SL');
 
       await (await overlay().getHarness(MatButtonHarness.with({ text: 'Cancel' }))).click();
@@ -276,7 +278,7 @@ describe('ExpenseList', () => {
     it('deletes after confirmation and the gasto disappears once the list is reloaded', async () => {
       await flushRows(await open(), [expense('1', { provider_name: 'Landlord SL' })]);
 
-      await (await loader.getHarness(MatButtonHarness.with({ selector: '[aria-label="Delete gasto from Landlord SL"]' }))).click();
+      await (await loader.getHarness(MatButtonHarness.with({ selector: '[aria-label="Delete expense from Landlord SL"]' }))).click();
       await (await (await overlay().getHarness(MatDialogHarness)).getHarness(MatButtonHarness.with({ text: 'Delete' }))).click();
       await settle();
 
@@ -284,14 +286,14 @@ describe('ExpenseList', () => {
       await settle();
       await flushRows(backend.expectOne('/api/v1/entities/a/expenses'), []);
 
-      expect(root.textContent).toContain('No gastos yet');
+      expect(root.textContent).toContain('No expenses yet');
       expect(root.querySelector('table')).toBeNull();
     });
 
     it('keeps the gasto and shows why when deleting fails', async () => {
       await flushRows(await open(), [expense('1', { provider_name: 'Landlord SL' })]);
 
-      await (await loader.getHarness(MatButtonHarness.with({ selector: '[aria-label="Delete gasto from Landlord SL"]' }))).click();
+      await (await loader.getHarness(MatButtonHarness.with({ selector: '[aria-label="Delete expense from Landlord SL"]' }))).click();
       await (await (await overlay().getHarness(MatDialogHarness)).getHarness(MatButtonHarness.with({ text: 'Delete' }))).click();
       await settle();
       backend.expectOne({ method: 'DELETE', url: '/api/v1/entities/a/expenses/1' }).flush({ detail: 'Expense not found' }, { status: 404, statusText: 'Not Found' });
@@ -301,6 +303,32 @@ describe('ExpenseList', () => {
       backend.expectNone(() => true);
       const table = await loader.getHarness(MatTableHarness);
       expect((await table.getCellTextByColumnName())['provider_name'].text).toEqual(['Landlord SL']);
+    });
+  });
+
+  describe('in Spanish', () => {
+    beforeEach(() => localStorage.removeItem(LOCALE_KEY));
+
+    it('words the heading, columns, rows, count and row actions in Spanish', async () => {
+      const req = await open();
+      await flushRows(req, [expense('1', { base_amount: '1234.50', iva_amount: '259.25', total_amount: '1493.75' })]);
+
+      expect(root.querySelector('h1')?.textContent).toBe('Gastos');
+      const table = await loader.getHarness(MatTableHarness);
+      expect((await table.getCellTextByIndex()).map((cells) => cells.slice(0, 6))).toEqual([
+        ['31/03/2026', 'Landlord SL', 'Alquiler', '1.234,50', '259,25', '1.493,75'],
+      ]);
+      expect(await (await loader.getHarness(MatSortHeaderHarness.with({ label: 'Base imponible (€)' }))).getLabel()).toBe('Base imponible (€)');
+      expect(root.querySelector('[aria-label="Editar gasto de Landlord SL"]')).not.toBeNull();
+      expect(root.querySelector('[aria-label="Eliminar gasto de Landlord SL"]')).not.toBeNull();
+      expect(root.textContent).toContain('1 gasto');
+    });
+
+    it('words the empty and no-match states in Spanish', async () => {
+      const req = await open();
+      await flushRows(req, []);
+      expect(root.textContent).toContain('Aún no hay gastos.');
+      expect(root.textContent).toContain('Añade tu primer gasto');
     });
   });
 });

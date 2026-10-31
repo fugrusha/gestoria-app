@@ -3,12 +3,16 @@ import { HttpTestingController, TestRequest, provideHttpClientTesting } from '@a
 import { HarnessLoader, manualChangeDetection } from '@angular/cdk/testing';
 import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { MatSelectHarness } from '@angular/material/select/testing';
+import { Clipboard } from '@angular/cdk/clipboard';
+import { vi } from 'vitest';
+import { MatButtonToggleGroupHarness } from '@angular/material/button-toggle/testing';
+import { MatSnackBarHarness } from '@angular/material/snack-bar/testing';
 import { EntityContext, LegalEntity } from '../core/entity-context';
 import { TokenStore } from '../core/token-store';
 import { Modelo303View } from './modelo-303-view';
 import { defaultPeriod } from './period';
 import { Modelo303 } from './reports-data';
+import { LOCALE_KEY } from '../core/storage-keys';
 
 const entity = (id: string): LegalEntity => ({
   id,
@@ -80,15 +84,18 @@ describe('Modelo303View', () => {
     expect(row, `row "${name}"`).toBeDefined();
     return [...row!.querySelectorAll('td')].map((cell) => cell.textContent!.trim());
   };
-  const resultLabel = () =>
-    [...root.querySelectorAll('tbody tr')]
-      .find((r) => r.querySelector('th')!.textContent!.trim().startsWith('Resultado'))!
-      .querySelector('th')!
-      .textContent!.replace(/\s+/g, ' ')
-      .trim();
+  /** The result card, shown once and first: what to file, its box and the amount. */
+  const result = () => {
+    const card = root.querySelector('section.result')!;
+    const text = (selector: string) => card.querySelector(selector)!.textContent!.trim();
+    return { heading: text('h2'), box: text('.casilla'), amount: text('.result-amount') };
+  };
+  const quarterToggle = async (text: string) =>
+    (await loader.getHarness(MatButtonToggleGroupHarness)).getToggles({ text }).then(([toggle]) => toggle);
 
   beforeEach(() => {
     localStorage.clear();
+    localStorage.setItem(LOCALE_KEY, 'en');
     TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting()] });
     backend = TestBed.inject(HttpTestingController);
   });
@@ -106,31 +113,52 @@ describe('Modelo303View', () => {
   it('shows the backend\'s figures, exactly as returned', async () => {
     await flush(await open(), FIXTURE);
 
-    expect(rowCells('10 %')).toEqual(['500.00', '50.00']);
-    expect(rowCells('21 %')).toEqual(['1000.00', '210.00']);
-    expect(rowCells('4 %')).toEqual(['0.00', '0.00']);
+    expect(rowCells('10%')).toEqual(['500.00', '50.00']);
+    expect(rowCells('21%')).toEqual(['1,000.00', '210.00']);
+    expect(rowCells('4%')).toEqual(['0.00', '0.00']);
     expect(rowCells('Total devengado')).toEqual(['', '999.99']);
     expect(rowCells('Operaciones interiores')).toEqual(['600.07', '100.03']);
     expect(rowCells('Exentas')).toEqual(['800.00', '']);
     expect(root.textContent).not.toContain('260.00');
   });
 
-  it('labels a positive resultado as an amount to pay', async () => {
+  it('shows a positive resultado first, once, as an amount to pay in box 71', async () => {
     await flush(await open(), FIXTURE);
-    expect(resultLabel()).toBe('Resultado (to pay)');
-    expect(rowCells('Resultado')).toEqual(['', '160.00']);
+    expect(result()).toEqual({ heading: 'A ingresar', box: 'Box [71]', amount: '€160.00' });
+    expect(root.textContent).toContain('Amount to pay to AEAT');
+    // the table leaves the resultado to the card, so the total is on screen once
+    expect([...root.querySelectorAll('tbody th')].map((th) => th.textContent!.trim())).not.toContain('Resultado');
+    expect(root.querySelector('section.result')!.compareDocumentPosition(root.querySelector('table')!)).toBe(
+      Node.DOCUMENT_POSITION_FOLLOWING,
+    );
   });
 
-  it('labels a negative resultado as an amount to offset and shows it as negative', async () => {
+  it('shows a negative resultado as an amount to offset, with a true minus sign', async () => {
     await flush(await open(), { ...FIXTURE, resultado: '-40.00' });
-    expect(resultLabel()).toBe('Resultado (to offset)');
-    expect(rowCells('Resultado')).toEqual(['', '-40.00']);
+    expect(result()).toEqual({ heading: 'A compensar', box: 'Box [71]', amount: '\u2212€40.00' });
   });
 
-  it('shows a zero resultado as 0.00', async () => {
+  it('shows a zero resultado as 0.00 with nothing to pay or offset', async () => {
     await flush(await open(), { ...FIXTURE, resultado: '0.00' });
-    expect(resultLabel()).toBe('Resultado');
-    expect(rowCells('Resultado')).toEqual(['', '0.00']);
+    expect(result()).toEqual({ heading: 'Sin importe', box: 'Box [71]', amount: '€0.00' });
+  });
+
+  it('copies the resultado in the format the Sede Electrónica takes and says so', async () => {
+    await flush(await open(), { ...FIXTURE, resultado: '1618.51' });
+    const copy = vi.spyOn(TestBed.inject(Clipboard), 'copy').mockReturnValue(true);
+
+    [...root.querySelectorAll('button')].find((b) => b.textContent?.includes('Copy amount'))!.click();
+    await fixture.whenStable();
+
+    expect(copy).toHaveBeenCalledWith('1618,51');
+    expect(root.querySelector('.copied[role=status]')?.textContent).toBe('Amount copied: 1618,51');
+  });
+
+  it('reads in Spanish by default', async () => {
+    localStorage.removeItem(LOCALE_KEY);
+    await flush(await open(), { ...FIXTURE, resultado: '1618.51' });
+    expect(result()).toEqual({ heading: 'A ingresar', box: 'Casilla [71]', amount: '1.618,51\u00a0€' });
+    expect(rowCells('21 %')).toEqual(['1.000,00', '210,00']);
   });
 
   it('states that it covers the quarter only, that offsets are not applied, and that it is a draft', async () => {
@@ -165,7 +193,7 @@ describe('Modelo303View', () => {
     await settle();
     await flush(backend.expectOne((r) => r.url.endsWith('/reports/modelo-303')), FIXTURE);
     expect(root.querySelector('[role=alert]')).toBeNull();
-    expect(rowCells('21 %')).toEqual(['1000.00', '210.00']);
+    expect(rowCells('21%')).toEqual(['1,000.00', '210.00']);
   });
 
   it('never shows the previous period\'s figures under the new quarter', async () => {
@@ -173,11 +201,9 @@ describe('Modelo303View', () => {
     const { year } = defaultPeriod();
     await flush(first, FIXTURE);
 
-    const [, quarter] = await loader.getAllHarnesses(MatSelectHarness);
     const target = defaultPeriod().quarter === 3 ? 'Q4' : 'Q3';
-    await quarter.open();
     // picking a quarter fires a request; the harness must not wait for it to settle
-    await manualChangeDetection(() => quarter.clickOptions({ text: target }));
+    await manualChangeDetection(async () => (await quarterToggle(target)).check());
     await settle();
 
     // the new request is in flight: the old figures are gone and nothing stands in for them, not even the fixed rows
@@ -189,7 +215,7 @@ describe('Modelo303View', () => {
     expect(yearOf(next)).toBe(year);
     expect(quarterOf(next)).toBe(Number(target.slice(1)));
     await flush(next, { ...FIXTURE, resultado: '77.00' });
-    expect(rowCells('Resultado')).toEqual(['', '77.00']);
+    expect(result().amount).toBe('€77.00');
   });
 
   it('shows the same period for the newly selected entity and drops the previous entity\'s figures', async () => {
@@ -206,6 +232,48 @@ describe('Modelo303View', () => {
     expect(yearOf(next)).toBe(year);
     expect(quarterOf(next)).toBe(quarter);
     await flush(next, { ...FIXTURE, resultado: '9.99' });
-    expect(rowCells('Resultado')).toEqual(['', '9.99']);
+    expect(result().amount).toBe('€9.99');
+  });
+
+  it('says so, with a snackbar, when the amount cannot be copied, and shows no copied message', async () => {
+    await flush(await open(), FIXTURE);
+    vi.spyOn(TestBed.inject(Clipboard), 'copy').mockReturnValue(false);
+
+    [...root.querySelectorAll('button')].find((b) => b.textContent?.includes('Copy amount'))!.click();
+    await fixture.whenStable();
+
+    expect(root.querySelector('.copied')?.textContent).toBe('');
+    const snackBar = await TestbedHarnessEnvironment.documentRootLoader(fixture).getHarness(MatSnackBarHarness);
+    expect(await snackBar.getMessage()).toContain('The amount could not be copied');
+  });
+
+  it('forgets the copied message when the period changes, so it never refers to other figures', async () => {
+    const first = await open();
+    await flush(first, FIXTURE);
+    vi.spyOn(TestBed.inject(Clipboard), 'copy').mockReturnValue(true);
+    [...root.querySelectorAll('button')].find((b) => b.textContent?.includes('Copy amount'))!.click();
+    await fixture.whenStable();
+    expect(root.querySelector('.copied')?.textContent).toContain('Amount copied');
+
+    const target = defaultPeriod().quarter === 3 ? 'Q4' : 'Q3';
+    await manualChangeDetection(async () => (await quarterToggle(target)).check());
+    await settle();
+    await flush(report('a'), FIXTURE);
+
+    expect(root.querySelector('.copied')?.textContent).toBe('');
+  });
+
+  it('copies in Spanish with the same Sede Electrónica format and announces it in Spanish', async () => {
+    localStorage.removeItem(LOCALE_KEY);
+    await flush(await open(), { ...FIXTURE, resultado: '-40.00' });
+    const copy = vi.spyOn(TestBed.inject(Clipboard), 'copy').mockReturnValue(true);
+
+    [...root.querySelectorAll('button')].find((b) => b.textContent?.includes('Copiar importe'))!.click();
+    await fixture.whenStable();
+
+    expect(copy).toHaveBeenCalledWith('-40,00');
+    expect(root.querySelector('.copied')?.textContent).toBe('Importe copiado: -40,00');
+    expect(result().heading).toBe('A compensar');
+    expect(result().amount).toBe('\u221240,00\u00a0€');
   });
 });

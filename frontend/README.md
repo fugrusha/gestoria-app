@@ -1,7 +1,8 @@
-# Gestoria App — Frontend
+# Gestorito — Frontend
 
 Angular SPA for the Gestoria backend (`../backend`). Standalone components,
-signals, Signal Forms and Angular Material.
+signals, Signal Forms and Angular Material. Design rules, tokens and copy
+guidelines are in [DESIGN.md](DESIGN.md).
 
 ## Setup
 

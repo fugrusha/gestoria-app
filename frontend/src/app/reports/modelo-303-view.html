@@ -1,22 +1,41 @@
 <div class="page-header">
   <h1>Modelo 303</h1>
+  <p class="lede">{{ 'm303.lede' | t }}</p>
 </div>
 
-<app-period-selector [(period)]="period" />
+<app-period-selector [(period)]="period" (periodChange)="copied.set('')" />
 
-<p class="note">
-  This quarter only: {{ quarterStart() }} to {{ quarterEnd() }} {{ period().year }}, not the year to date.
-  Amounts to offset from earlier quarters are not applied.
-  These figures are a draft to check before filing, not a filed return.
-</p>
+<div class="notice info">
+  <p class="num">{{ 'm303.scope' | t: scope() }}</p>
+  <p>{{ 'report.draft' | t }}</p>
+</div>
 
 @if (failed()) {
   <div class="state">
-    <p role="alert">The Modelo 303 could not be loaded.</p>
-    <button mat-flat-button type="button" (click)="retry()">Retry</button>
+    <p role="alert">{{ 'report.loadError' | t: { model: 'Modelo 303' } }}</p>
+    <button mat-flat-button type="button" (click)="retry()">{{ 'common.retry' | t }}</button>
   </div>
 } @else if (summary(); as figures) {
-  <app-iva-summary [figures]="figures" />
+  <section class="result" [class]="outcome()" aria-labelledby="result-heading">
+    <div class="result-head">
+      <h2 id="result-heading">{{ 'm303.result.' + outcome() | t }}</h2>
+      <span class="casilla mono">{{ 'm303.casilla' | t: { box: resultBox } }}</span>
+    </div>
+    <p class="result-amount num">{{ figures.resultado | money: true }}</p>
+    <p class="result-gloss">{{ 'm303.result.' + outcome() + '.gloss' | t }}</p>
+    <div class="result-actions">
+      <button mat-stroked-button type="button" (click)="copyResult(figures.resultado)">
+        <mat-icon>content_copy</mat-icon>{{ 'm303.copy' | t }}
+      </button>
+      <span class="copied" role="status">{{ copied() }}</span>
+    </div>
+  </section>
+
+  <div class="notice warning">
+    <p><strong>{{ 'm303.warning' | t }}.</strong> {{ 'm303.offsetWarning' | t }}</p>
+  </div>
+
+  <app-iva-summary [figures]="figures" [showResult]="false" />
 } @else {
   <div class="state"><mat-spinner diameter="40" /></div>
 }

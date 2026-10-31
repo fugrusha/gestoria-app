@@ -1,18 +1,22 @@
 import { Component, inject } from '@angular/core';
 import { MatDialog } from '@angular/material/dialog';
 import { Sort } from '@angular/material/sort';
+import { formatDate } from '../core/dates';
 import { EntityContext } from '../core/entity-context';
+import { I18n } from '../core/i18n';
 import { LedgerColumn, LedgerTable } from '../core/ledger-table';
+import { TranslatePipe } from '../core/translate.pipe';
 import { IncomeDialog } from './income-dialog';
 import { Income, IncomesData } from './incomes-data';
 
 @Component({
   selector: 'app-income-list',
-  imports: [LedgerTable],
+  imports: [LedgerTable, TranslatePipe],
   templateUrl: './income-list.html',
 })
 export class IncomeList {
   private readonly entities = inject(EntityContext);
+  private readonly i18n = inject(I18n);
   private readonly data = inject(IncomesData);
   private readonly dialog = inject(MatDialog);
 
@@ -20,13 +24,18 @@ export class IncomeList {
   protected readonly list = this.data.list(() => this.entities.selected()?.id);
 
   protected readonly columns: LedgerColumn<Income>[] = [
-    { key: 'issue_date', header: 'Date', value: (income) => income.issue_date },
-    { key: 'invoice_number', header: 'Invoice', value: (income) => income.invoice_number },
-    { key: 'client_name', header: 'Client', value: (income) => income.client_name },
-    { key: 'base_amount', header: 'Base', value: (income) => income.base_amount, kind: 'money' },
-    { key: 'iva_amount', header: 'IVA', value: (income) => income.iva_amount, kind: 'money' },
-    { key: 'irpf_withholding_amount', header: 'Withholding', value: (income) => income.irpf_withholding_amount, kind: 'money' },
-    { key: 'total_amount', header: 'Total', value: (income) => income.total_amount, kind: 'money' },
+    { key: 'issue_date', header: 'incomes.col.date', value: (income) => income.issue_date, kind: 'date' },
+    { key: 'invoice_number', header: 'incomes.col.invoice', value: (income) => income.invoice_number },
+    { key: 'client_name', header: 'incomes.col.client', value: (income) => income.client_name },
+    { key: 'base_amount', header: 'incomes.col.base', value: (income) => income.base_amount, kind: 'money' },
+    { key: 'iva_amount', header: 'incomes.col.iva', value: (income) => income.iva_amount, kind: 'money' },
+    {
+      key: 'irpf_withholding_amount',
+      header: 'incomes.col.withholding',
+      value: (income) => income.irpf_withholding_amount,
+      kind: 'money',
+    },
+    { key: 'total_amount', header: 'incomes.col.total', value: (income) => income.total_amount, kind: 'money' },
   ];
   protected readonly defaultSort: Sort = { active: 'issue_date', direction: 'desc' };
   protected readonly searchText = (income: Income) => [
@@ -35,9 +44,13 @@ export class IncomeList {
     income.client_tax_id ?? '',
     income.description ?? '',
   ];
-  protected readonly rowLabel = (income: Income) => `ingreso ${income.invoice_number}`;
+  protected readonly rowLabel = (income: Income) => this.i18n.t('incomes.rowLabel', { invoice: income.invoice_number });
   protected readonly deleteMessage = (income: Income) =>
-    `Delete the ${income.issue_date} ingreso ${income.invoice_number} for ${income.client_name}? This cannot be undone.`;
+    this.i18n.t('incomes.deleteMessage', {
+      date: formatDate(income.issue_date),
+      invoice: income.invoice_number,
+      client: income.client_name,
+    });
 
   protected readonly remove = (income: Income): Promise<void> => {
     const entityId = this.entities.selected()?.id;

@@ -1,0 +1,92 @@
+# Gestorito design system
+
+The rules the frontend follows. The full visual reference (boards for colour, type, components,
+patterns, content and the a11y/i18n checklist) is the "Gestorito design system" canvas on claude.ai.
+
+## Foundations
+
+All tokens live in `src/styles.scss` as `--gs-*` custom properties on `:root`, written with
+`light-dark()` so they follow the OS colour scheme. Angular Material's `--mat-sys-*` system tokens
+are mapped onto them in the same file (`mat.theme(..., $overrides)`), so Material components and
+our own markup share one palette. Never hard-code a colour in a component: use a `--gs-*` token.
+
+| Token | Light | Dark | Use |
+| --- | --- | --- | --- |
+| `--gs-bg` | #F6F7F8 | #0F1215 | Page background |
+| `--gs-surface` / `-2` / `-3` | #FFFFFF / #F0F2F4 / #E6E9ED | #161A1E / #1C2126 / #242A30 | Cards, table headers, hover |
+| `--gs-text` / `-2` / `-3` | #15191E / #46505A / #5F6872 | #E6E9EC / #B9C1C9 / #9AA3AC | Body, secondary, captions |
+| `--gs-outline` / `-variant` | #7A848E / #D5DAE0 | #7D8791 / #343B42 | Control borders / dividers |
+| `--gs-primary` (+ `on-`, `-container`) | #1D4F7A | #9CC3EA | Actions, current nav item |
+| `--gs-focus` | #2F6FB3 | #8AB8F0 | 2px focus ring, everywhere |
+| `--gs-inflow` / `--gs-outflow` | #0A6151 / #A8401A | #6CCFBA / #F4A27A | Money in / out (never the only cue) |
+| `--gs-warning`, `--gs-error`, `--gs-success`, `--gs-info` (+ `-container`) | | | Notices and states |
+
+- Radius: `--gs-radius-xs` 4, `-sm` 8, `-md` 12, `-lg` 16, `-full`. Spacing is a 4px scale.
+- Motion: 100 / 200 / 250 ms, `--gs-easing`; all motion is cut under `prefers-reduced-motion`.
+- Type: IBM Plex Sans for everything; IBM Plex Mono (`.mono`) for identifiers read character by
+  character (NIF, invoice numbers, casillas). Amounts, dates and counts use `.num` (tabular figures).
+- Icons: Material Symbols Outlined through `<mat-icon>`; decorative icons stay `aria-hidden`.
+
+Global utilities in `styles.scss`: `.num`, `.mono`, `.visually-hidden`, `.page-header`, `.state`,
+`.notice` (`info` / `warning` / `error`), `.form-error`, `.field-grid`, `.figures`, `.danger`.
+
+## Languages
+
+- Spanish is the default; English is the alternative. The choice is stored per browser
+  (`gestoria.locale`) and sets `<html lang>`.
+- Every UI string is a key in `src/app/core/i18n-es.ts` (the reference) and `i18n-en.ts`. The English
+  catalogue is typed against the Spanish one, so a missing key fails the build.
+- Templates use the `t` pipe: `{{ 'ledger.add' | t: { singular } }}`. Code uses `I18n.t`.
+  Placeholders are `{{name}}`; plural forms are `key.one` / `key.other`, picked by a numeric `count`.
+- Validation messages are keys and are translated where they are shown (`errors()[0].message | t`).
+- The catalogues are flat key/value maps with Transloco-style placeholders, so they can move to
+  Transloco unchanged if runtime loading or lazy catalogues are ever needed.
+- Register: tú in Spanish. Fiscal terms stay in Spanish in both languages (IVA, IRPF, Modelo,
+  casilla, autónomo, the Modelo figure names), glossed in English where a reader needs it.
+
+## Numbers and dates
+
+- Money is a decimal string end to end: format by string, never through `Number`/`parseFloat`.
+  `formatMoney` / the `money` pipe group thousands in both languages, four-digit amounts included:
+  es `1.234,56`, en `1,234.56`. `| money: true` adds the euro sign: es `1.234,56 €`, en `€1,234.56`.
+- Negative amounts use a true minus sign (U+2212). A negative zero shows as zero.
+- Percentages: es `21 %` (non-breaking space), en `21%` (`formatPercent`).
+- Dates: DD/MM/YYYY in both languages (`formatDate`, by string, no time-zone shift). Ranges are
+  written in words: "Del 01/07/2026 al 30/09/2026", "01/07/2026 to 30/09/2026".
+- Amounts copied for the Sede Electrónica use `formatAeat`: `1618,51` (no grouping).
+- Table columns carry the unit in the header ("Base imponible (€)") and plain figures in the cells;
+  totals carry the euro sign. An empty value is a blank cell with a hidden "sin datos".
+
+## Shell
+
+- From 1024px: a side navigation that is always open, with the entity switcher (name and NIF) on
+  top, the two groups Libros (Gastos, Ingresos, Bienes de inversión) and Modelos AEAT (130, 303, 390),
+  and the language and sign-out at the bottom.
+- Below 1024px: a top bar with a menu button that opens the same navigation as a drawer.
+- Signed out: a top bar with the name and the language switcher only.
+- A "Saltar al contenido" skip link is the first focusable element.
+
+## Components and patterns
+
+- **Ledger list** (`LedgerTable`): page heading with the primary "Añadir …" button, search field
+  with a live count, sortable columns (headers never wrap; amount headers align with their figures),
+  icon buttons for edit and delete with the row named in their label. Loading, error, not-found and
+  empty states are never shown as an empty list. Below 600px each row becomes a labelled card.
+- **Create / edit dialog**: two-column `.field-grid` (one column on phones); fields left empty for a
+  backend default say so in a hint; the submission error stays in the dialog with the input intact.
+- **Confirmation**: Cancel is focused; a destructive confirm uses `.danger`.
+- **Period selector**: tax year as a select, quarter as four toggles (1T to 4T / Q1 to Q4).
+- **Tax report**: scope and "draft" notice first; the Modelo 303 result comes first, once, in a card
+  with its outcome (A ingresar / A compensar / Sin importe), the casilla [71], the amount with the
+  euro sign and a "Copiar importe" button; the IVA table follows without repeating the resultado.
+- Snackbars only for failures and effects the user cannot see (a failed delete, a failed copy).
+  A successful copy is announced inline through a status region.
+
+## Accessibility (WCAG 2.2 AA)
+
+- Text contrast at least 4.5:1, controls and focus rings at least 3:1, in both colour schemes.
+- Every focused control shows the 2px `--gs-focus` ring (`mat.strong-focus-indicators` for Material).
+- Targets are at least 44px high in the navigation and 40px elsewhere.
+- Colour is never the only signal: outcomes and states are also written out.
+- Icon-only buttons have an accessible name; errors use `role="alert"`, live counts and copy
+  feedback use polite live regions.

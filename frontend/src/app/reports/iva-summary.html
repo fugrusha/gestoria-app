@@ -1,25 +1,25 @@
-<table class="figures" aria-label="IVA figures">
+<table class="figures" [attr.aria-label]="'iva.figures' | t">
   <thead>
     <tr>
-      <th scope="col"><span class="visually-hidden">Concept</span></th>
-      <th scope="col" class="amount">Base</th>
-      <th scope="col" class="amount">Cuota</th>
+      <th scope="col"><span class="visually-hidden">{{ 'iva.concept' | t }}</span></th>
+      <th scope="col" class="amount">{{ 'iva.base' | t }}</th>
+      <th scope="col" class="amount">{{ 'iva.cuota' | t }}</th>
     </tr>
   </thead>
 
   <tbody>
     <tr class="section">
-      <th scope="colgroup" colspan="3">IVA devengado</th>
+      <th scope="colgroup" colspan="3">{{ 'iva.devengado' | t }}</th>
     </tr>
     @for (row of devengadoRows(); track row.label) {
       <tr>
-        <th scope="row">{{ row.label }}</th>
+        <th scope="row" class="num">{{ row.label }}</th>
         <td class="amount">{{ row.base | money }}</td>
         <td class="amount">{{ row.cuota | money }}</td>
       </tr>
     }
     <tr class="total">
-      <th scope="row">Total devengado</th>
+      <th scope="row">{{ 'iva.totalDevengado' | t }}</th>
       <td></td>
       <td class="amount">{{ figures().total_devengado | money }}</td>
     </tr>
@@ -27,49 +27,51 @@
 
   <tbody>
     <tr class="section">
-      <th scope="colgroup" colspan="3">IVA soportado deducible</th>
+      <th scope="colgroup" colspan="3">{{ 'iva.soportado' | t }}</th>
     </tr>
     <tr class="total">
-      <th scope="row">Operaciones interiores</th>
+      <th scope="row">{{ 'iva.interiores' | t }}</th>
       <td class="amount">{{ figures().total_soportado_base | money }}</td>
       <td class="amount">{{ figures().total_soportado_deducible | money }}</td>
     </tr>
   </tbody>
 
-  <tbody>
-    <tr class="result">
-      <th scope="row">
-        Resultado
-        @if (resultLabel(); as label) {
-          <span class="qualifier">({{ label }})</span>
-        }
-      </th>
-      <td></td>
-      <td class="amount">{{ figures().resultado | money }}</td>
-    </tr>
-  </tbody>
+  @if (showResult()) {
+    <tbody>
+      <tr class="result">
+        <th scope="row">
+          {{ 'iva.resultado' | t }}
+          @if (resultLabel(); as label) {
+            <span class="qualifier">({{ label | t }})</span>
+          }
+        </th>
+        <td></td>
+        <td class="amount">{{ figures().resultado | money }}</td>
+      </tr>
+    </tbody>
+  }
 
   <tbody>
     <tr class="section">
-      <th scope="colgroup" colspan="3">Operaciones sin IVA (base)</th>
+      <th scope="colgroup" colspan="3">{{ 'iva.sinIva' | t }}</th>
     </tr>
     <tr>
-      <th scope="row">Exentas</th>
+      <th scope="row">{{ 'iva.exentas' | t }}</th>
       <td class="amount">{{ figures().operaciones_exentas | money }}</td>
       <td></td>
     </tr>
     <tr>
-      <th scope="row">No sujetas</th>
+      <th scope="row">{{ 'iva.noSujetas' | t }}</th>
       <td class="amount">{{ figures().operaciones_no_sujetas | money }}</td>
       <td></td>
     </tr>
     <tr>
-      <th scope="row">Inversión del sujeto pasivo, ingresos</th>
+      <th scope="row">{{ 'iva.ispIngresos' | t }}</th>
       <td class="amount">{{ figures().inversion_sujeto_pasivo_ingresos | money }}</td>
       <td></td>
     </tr>
     <tr>
-      <th scope="row">Inversión del sujeto pasivo, gastos</th>
+      <th scope="row">{{ 'iva.ispGastos' | t }}</th>
       <td class="amount">{{ figures().inversion_sujeto_pasivo_gastos | money }}</td>
       <td></td>
     </tr>

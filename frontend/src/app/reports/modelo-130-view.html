@@ -1,26 +1,27 @@
 <div class="page-header">
   <h1>Modelo 130</h1>
+  <p class="lede">{{ 'm130.lede' | t }}</p>
 </div>
 
 <app-period-selector [(period)]="period" />
 
-<p class="note">
-  Year to date: 1 January to {{ quarterEnd() }} {{ period().year }}.
-  These figures are a draft to check before filing, not a filed return.
-</p>
+<div class="notice info">
+  <p class="num">{{ 'm130.scope' | t: scope() }}</p>
+  <p>{{ 'report.draft' | t }}</p>
+</div>
 
 @if (failed()) {
   <div class="state">
-    <p role="alert">The Modelo 130 could not be loaded.</p>
-    <button mat-flat-button type="button" (click)="retry()">Retry</button>
+    <p role="alert">{{ 'report.loadError' | t: { model: 'Modelo 130' } }}</p>
+    <button mat-flat-button type="button" (click)="retry()">{{ 'common.retry' | t }}</button>
   </div>
 } @else if (figures(); as rows) {
-  <table class="figures" aria-label="Modelo 130 figures">
+  <table class="figures" [attr.aria-label]="'m130.figures' | t">
     <tbody>
       @for (row of rows; track row.label) {
         <tr [class.total]="row.total" [class.nested]="row.nested">
-          <th scope="row">{{ row.label }}</th>
-          <td class="amount">{{ row.value | money }}</td>
+          <th scope="row">{{ row.label | t }}</th>
+          <td class="amount">{{ row.value | money: row.total }}</td>
         </tr>
       }
     </tbody>

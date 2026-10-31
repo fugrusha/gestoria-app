@@ -5,6 +5,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 import { LegalEntity } from '../core/entity-context';
 import { CreateEntity } from './create-entity';
+import { LOCALE_KEY } from '../core/storage-keys';
 
 @Component({ template: 'home' })
 class Home {}
@@ -38,6 +39,7 @@ describe('CreateEntity', () => {
 
   beforeEach(async () => {
     localStorage.clear();
+    localStorage.setItem(LOCALE_KEY, 'en');
     TestBed.configureTestingModule({
       providers: [
         provideRouter([{ path: '', component: Home }, { path: 'entities/new', component: CreateEntity }]),

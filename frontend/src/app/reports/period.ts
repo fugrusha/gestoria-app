@@ -19,18 +19,18 @@ export function yearOptions(now: Date = new Date(), back = 6): number[] {
   return Array.from({ length: back + 1 }, (_, offset) => current - offset);
 }
 
-/** First day of each quarter, as written in the quarter-only note. */
+/** First day of each quarter, as DD/MM; the report notes add the year. */
 export const QUARTER_START: Record<Quarter, string> = {
-  1: '1 January',
-  2: '1 April',
-  3: '1 July',
-  4: '1 October',
+  1: '01/01',
+  2: '01/04',
+  3: '01/07',
+  4: '01/10',
 };
 
-/** Last day of each quarter, as written in the cumulative-through note. */
+/** Last day of each quarter, as DD/MM. */
 export const QUARTER_END: Record<Quarter, string> = {
-  1: '31 March',
-  2: '30 June',
-  3: '30 September',
-  4: '31 December',
+  1: '31/03',
+  2: '30/06',
+  3: '30/09',
+  4: '31/12',
 };

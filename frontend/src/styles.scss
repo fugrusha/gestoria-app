@@ -1,9 +1,58 @@
-// Include theming for Angular Material with `mat.theme()`.
-// This Sass mixin will define CSS variables that are used for styling Angular Material
-// components according to the Material 3 design spec.
-// Learn more about theming and how to use it for your application's
-// custom components at https://material.angular.dev/guide/theming
+// Gestorito design system foundations. The --gs-* tokens are the source of truth (see DESIGN.md);
+// Angular Material's --mat-sys-* system tokens are mapped onto them below, so Material components
+// and our own markup share one palette. Colours use light-dark() and follow the OS colour scheme.
 @use '@angular/material' as mat;
+
+:root {
+  color-scheme: light dark;
+
+  --gs-bg: light-dark(#f6f7f8, #0f1215);
+  --gs-surface: light-dark(#ffffff, #161a1e);
+  --gs-surface-2: light-dark(#f0f2f4, #1c2126);
+  --gs-surface-3: light-dark(#e6e9ed, #242a30);
+  --gs-text: light-dark(#15191e, #e6e9ec);
+  --gs-text-2: light-dark(#46505a, #b9c1c9);
+  --gs-text-3: light-dark(#5f6872, #9aa3ac);
+  --gs-outline: light-dark(#7a848e, #7d8791);
+  --gs-outline-variant: light-dark(#d5dae0, #343b42);
+
+  --gs-primary: light-dark(#1d4f7a, #9cc3ea);
+  --gs-on-primary: light-dark(#ffffff, #0b2842);
+  --gs-primary-container: light-dark(#dce8f4, #1e3a55);
+  --gs-on-primary-container: light-dark(#0e2f4d, #d6e6f6);
+  --gs-focus: light-dark(#2f6fb3, #8ab8f0);
+
+  --gs-inflow: light-dark(#0a6151, #6ccfba);
+  --gs-inflow-container: light-dark(#ddf1ec, #123029);
+  --gs-outflow: light-dark(#a8401a, #f4a27a);
+  --gs-outflow-container: light-dark(#fbe9e0, #3a2216);
+  --gs-warning: light-dark(#6e4a00, #ebc46e);
+  --gs-warning-container: light-dark(#fff2d1, #2e2410);
+  --gs-warning-border: light-dark(#c9971f, #8a6a1e);
+  --gs-error: light-dark(#b3261e, #f2b8b5);
+  --gs-on-error: light-dark(#ffffff, #601410);
+  --gs-error-container: light-dark(#fce8e6, #3a1614);
+  --gs-success: light-dark(#1e6b34, #93d6a3);
+  --gs-success-container: light-dark(#e3f2e6, #142a1a);
+  --gs-info: light-dark(#1d4f7a, #9cc3ea);
+  --gs-info-container: light-dark(#e4eef8, #18283a);
+  --gs-inverse: light-dark(#2a3036, #e6e9ec);
+  --gs-on-inverse: light-dark(#eef1f4, #1c2126);
+
+  --gs-radius-xs: 4px;
+  --gs-radius-sm: 8px;
+  --gs-radius-md: 12px;
+  --gs-radius-lg: 16px;
+  --gs-radius-full: 9999px;
+
+  --gs-duration-short: 100ms;
+  --gs-duration-medium: 200ms;
+  --gs-duration-long: 250ms;
+  --gs-easing: cubic-bezier(0.2, 0, 0, 1);
+
+  --gs-font: 'IBM Plex Sans', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --gs-font-mono: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+}
 
 html {
   height: 100%;
@@ -12,28 +61,273 @@ html {
       color: (
         primary: mat.$azure-palette,
         tertiary: mat.$blue-palette,
+        theme-type: color-scheme,
       ),
-      typography: Roboto,
+      typography: (
+        plain-family: var(--gs-font),
+        brand-family: var(--gs-font),
+        bold-weight: 600,
+        medium-weight: 500,
+        regular-weight: 400,
+      ),
       density: 0,
+    ),
+    $overrides: (
+      primary: var(--gs-primary),
+      on-primary: var(--gs-on-primary),
+      primary-container: var(--gs-primary-container),
+      on-primary-container: var(--gs-on-primary-container),
+      secondary-container: var(--gs-primary-container),
+      on-secondary-container: var(--gs-on-primary-container),
+      background: var(--gs-bg),
+      on-background: var(--gs-text),
+      surface: var(--gs-surface),
+      on-surface: var(--gs-text),
+      on-surface-variant: var(--gs-text-2),
+      surface-container-lowest: var(--gs-surface),
+      surface-container-low: var(--gs-surface),
+      surface-container: var(--gs-surface),
+      surface-container-high: var(--gs-surface),
+      surface-container-highest: var(--gs-surface-2),
+      outline: var(--gs-outline),
+      outline-variant: var(--gs-outline-variant),
+      error: var(--gs-error),
+      on-error: var(--gs-on-error),
+      error-container: var(--gs-error-container),
+      inverse-surface: var(--gs-inverse),
+      inverse-on-surface: var(--gs-on-inverse),
+      inverse-primary: light-dark(#9cc3ea, #1d4f7a),
+      corner-extra-small: var(--gs-radius-xs),
+      corner-small: var(--gs-radius-sm),
+      corner-medium: var(--gs-radius-md),
+      corner-large: var(--gs-radius-lg),
+      corner-full: var(--gs-radius-full),
+    )
+  );
+  // A visible 2px outline on every focused Material control (WCAG 2.4.7 / 2.4.11).
+  @include mat.strong-focus-indicators(
+    (
+      border-color: var(--gs-focus),
+      border-width: 2px,
+      border-radius: var(--gs-radius-sm),
+    )
+  );
+  // Sortable headers never wrap their label onto two lines.
+  @include mat.table-overrides(
+    (
+      header-headline-weight: 600,
+      header-headline-color: var(--gs-text-2),
     )
   );
 }
 
 body {
-  // Default the application to a light color theme. This can be changed to
-  // `dark` to enable the dark color theme, or to `light dark` to defer to the
-  // user's system settings.
-  color-scheme: light;
-
-  // Set a default background, font and text colors for the application using
-  // Angular Material's system-level CSS variables. Learn more about these
-  // variables at https://material.angular.dev/guide/system-variables
-  background-color: var(--mat-sys-surface);
-  color: var(--mat-sys-on-surface);
+  background-color: var(--gs-bg);
+  color: var(--gs-text);
   font: var(--mat-sys-body-medium);
-
-  // Reset the user agent margin.
+  font-family: var(--gs-font);
+  -webkit-font-smoothing: antialiased;
   margin: 0;
   height: 100%;
 }
-/* You can add global styles to this file, and also import other style files */
+
+// Plain links and non-Material controls get the same focus ring as Material ones.
+:focus-visible {
+  outline: 2px solid var(--gs-focus);
+  outline-offset: 2px;
+}
+
+.mat-mdc-button-base:focus-visible,
+.mat-mdc-menu-item:focus-visible {
+  outline: none; // the strong focus indicator draws the ring
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+// Utilities shared by every screen.
+
+/** Money, dates and counts: tabular figures so columns of amounts line up. */
+.num {
+  font-variant-numeric: tabular-nums lining-nums;
+  white-space: nowrap;
+}
+
+/** Identifiers that are read character by character: NIF, invoice numbers, casillas. */
+.mono {
+  font-family: var(--gs-font-mono);
+  font-size: 0.9375em;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/** Page heading row: the h1 and the page's primary action. */
+.page-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  margin-bottom: 16px;
+
+  h1 {
+    margin: 0;
+    flex: 1 1 auto;
+    font: 600 1.5rem/2rem var(--gs-font);
+  }
+
+  .lede {
+    flex-basis: 100%;
+    margin: 0;
+    color: var(--gs-text-2);
+  }
+}
+
+/** Loading, error and empty states, centred in the content area. */
+.state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+  padding: 48px 16px;
+  text-align: center;
+  color: var(--gs-text-2);
+
+  p {
+    margin: 0;
+  }
+}
+
+/** A notice banner. Add `info`, `warning` or `error` for its tone; the text always carries the meaning. */
+.notice {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 16px 0;
+  padding: 12px 16px;
+  border-radius: var(--gs-radius-sm);
+  border-inline-start: 4px solid var(--gs-outline);
+  background: var(--gs-surface-2);
+  color: var(--gs-text);
+
+  p {
+    margin: 0;
+  }
+
+  strong {
+    font-weight: 600;
+  }
+
+  &.info {
+    border-color: var(--gs-info);
+    background: var(--gs-info-container);
+  }
+
+  &.warning {
+    border-color: var(--gs-warning-border);
+    background: var(--gs-warning-container);
+  }
+
+  &.error {
+    border-color: var(--gs-error);
+    background: var(--gs-error-container);
+  }
+}
+
+/** A form's submission error, under the fields. */
+.form-error {
+  margin: 0;
+  padding: 12px 16px;
+  border-radius: var(--gs-radius-sm);
+  background: var(--gs-error-container);
+  color: var(--gs-text);
+}
+
+/** Two-column field grid used by the create / edit dialogs; one column on phones. */
+.field-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: 16px;
+  padding-top: 8px;
+
+  .wide {
+    grid-column: 1 / -1;
+  }
+
+  @media (max-width: 599.98px) {
+    grid-template-columns: 1fr;
+  }
+}
+
+/** Amount columns: the sortable header lines up with the figures under it. */
+.mat-mdc-header-cell.amount .mat-sort-header-container {
+  justify-content: flex-end;
+}
+
+/** Phones: ledger rows become cards (see ledger-table.scss). mat-table creates the row groups
+ * itself, outside the component's style scope, so they are reset here. */
+@media (max-width: 599.98px) {
+  app-ledger-table .mat-mdc-table > tbody,
+  app-ledger-table .mat-mdc-table > thead {
+    display: block;
+  }
+}
+
+/** Danger action in a confirmation (delete). */
+.mat-mdc-button-base.danger {
+  --mat-button-filled-container-color: var(--gs-error);
+  --mat-button-filled-label-text-color: var(--gs-on-error);
+}
+
+/** Figures tables of the Modelo screens. */
+.figures {
+  width: 100%;
+  max-width: 720px;
+  border-collapse: collapse;
+  background: var(--gs-surface);
+  border: 1px solid var(--gs-outline-variant);
+  border-radius: var(--gs-radius-md);
+  overflow: hidden;
+
+  th,
+  td {
+    padding: 10px 16px;
+    border-bottom: 1px solid var(--gs-outline-variant);
+    text-align: start;
+    font-weight: 400;
+  }
+
+  tr:last-child > * {
+    border-bottom: 0;
+  }
+
+  thead th {
+    color: var(--gs-text-2);
+    font-size: 0.8125rem;
+    font-weight: 600;
+    background: var(--gs-surface-2);
+  }
+
+  .amount {
+    text-align: end;
+    font-variant-numeric: tabular-nums lining-nums;
+    white-space: nowrap;
+  }
+
+  .total > * {
+    font-weight: 600;
+    background: var(--gs-surface-2);
+  }
+}

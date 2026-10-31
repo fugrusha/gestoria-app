@@ -11,6 +11,10 @@ import { MatSelectHarness } from '@angular/material/select/testing';
 import { vi } from 'vitest';
 import { AssetDialog, AssetDialogData } from './asset-dialog';
 import { Asset } from './assets-data';
+import { LOCALE_KEY } from '../core/storage-keys';
+
+// The specs read the English copy; Spanish, the default, is covered where it matters.
+beforeEach(() => localStorage.setItem(LOCALE_KEY, 'en'));
 
 const saved: Asset = {
   id: 'a1',
@@ -230,7 +234,7 @@ describe('AssetDialog', () => {
       expect(await (await input(/^Acquisition cost/)).getValue()).toBe('2400.00');
       expect(await (await input(/^Annual amortization/)).getValue()).toBe('300.00');
       expect(await (await select(/^Amortization method/)).getValueText()).toBe('Quarterly');
-      expect(text()).toContain('Edit bien');
+      expect(text()).toContain('Edit asset');
     });
 
     it('patches the asset under its entity with every field and the changed amount', async () => {

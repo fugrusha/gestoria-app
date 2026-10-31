@@ -1,78 +1,84 @@
-<h2 mat-dialog-title>{{ editing ? 'Edit ingreso' : 'New ingreso' }}</h2>
+<h2 mat-dialog-title>{{ (editing ? 'incomes.dialog.edit' : 'incomes.dialog.new') | t }}</h2>
 
 <form (submit)="onSubmit($event)" novalidate>
   <mat-dialog-content>
-    <div class="grid">
+    <div class="field-grid">
       <mat-form-field appearance="outline">
-        <mat-label>Invoice number</mat-label>
+        <mat-label>{{ 'incomes.field.invoiceNumber' | t }}</mat-label>
         <input matInput [formField]="incomeForm.invoiceNumber" />
         @if (incomeForm.invoiceNumber().touched() && incomeForm.invoiceNumber().errors().length) {
-          <mat-error>{{ incomeForm.invoiceNumber().errors()[0].message }}</mat-error>
+          <mat-error>{{ incomeForm.invoiceNumber().errors()[0].message | t }}</mat-error>
         }
       </mat-form-field>
 
       <mat-form-field appearance="outline">
-        <mat-label>Date</mat-label>
+        <mat-label>{{ 'field.date' | t }}</mat-label>
         <input matInput type="date" [formField]="incomeForm.issueDate" />
         @if (incomeForm.issueDate().touched() && incomeForm.issueDate().errors().length) {
-          <mat-error>{{ incomeForm.issueDate().errors()[0].message }}</mat-error>
+          <mat-error>{{ incomeForm.issueDate().errors()[0].message | t }}</mat-error>
         }
       </mat-form-field>
 
       <mat-form-field appearance="outline">
-        <mat-label>Client</mat-label>
+        <mat-label>{{ 'incomes.field.client' | t }}</mat-label>
         <input matInput [formField]="incomeForm.clientName" />
         @if (incomeForm.clientName().touched() && incomeForm.clientName().errors().length) {
-          <mat-error>{{ incomeForm.clientName().errors()[0].message }}</mat-error>
+          <mat-error>{{ incomeForm.clientName().errors()[0].message | t }}</mat-error>
         }
       </mat-form-field>
 
       <mat-form-field appearance="outline">
-        <mat-label>Client tax id (optional)</mat-label>
+        <mat-label>{{ 'incomes.field.clientTaxId' | t }}</mat-label>
         <input matInput [formField]="incomeForm.clientTaxId" />
       </mat-form-field>
 
       <mat-form-field appearance="outline" class="wide">
-        <mat-label>Description (optional)</mat-label>
+        <mat-label>{{ 'field.descriptionOptional' | t }}</mat-label>
         <input matInput [formField]="incomeForm.description" />
       </mat-form-field>
 
       <mat-form-field appearance="outline">
-        <mat-label>Base amount</mat-label>
+        <mat-label>{{ 'field.baseAmount' | t }}</mat-label>
         <input matInput inputmode="decimal" [formField]="incomeForm.baseAmount" />
         @if (incomeForm.baseAmount().touched() && incomeForm.baseAmount().errors().length) {
-          <mat-error>{{ incomeForm.baseAmount().errors()[0].message }}</mat-error>
+          <mat-error>{{ incomeForm.baseAmount().errors()[0].message | t }}</mat-error>
         }
       </mat-form-field>
 
       <mat-form-field appearance="outline">
-        <mat-label>Operation type</mat-label>
+        <mat-label>{{ 'field.operationType' | t }}</mat-label>
         <mat-select [formField]="incomeForm.operationType">
           @if (!editing) {
-            <mat-option value="">Default (taxable)</mat-option>
+            <mat-option value="">{{ 'field.operationType.default' | t }}</mat-option>
           }
           @for (type of operationTypes; track type) {
-            <mat-option [value]="type">{{ operationLabels[type] }}</mat-option>
+            <mat-option [value]="type">{{ operationLabels[type] | t }}</mat-option>
           }
         </mat-select>
         @if (incomeForm.operationType().touched() && incomeForm.operationType().errors().length) {
-          <mat-error>{{ incomeForm.operationType().errors()[0].message }}</mat-error>
+          <mat-error>{{ incomeForm.operationType().errors()[0].message | t }}</mat-error>
         }
       </mat-form-field>
 
       <mat-form-field appearance="outline">
-        <mat-label>IVA rate %{{ editing ? '' : ' (default 21)' }}</mat-label>
+        <mat-label>{{ 'field.ivaRate' | t }}</mat-label>
+        @if (!editing) {
+          <mat-hint>{{ 'field.ivaRate.default' | t }}</mat-hint>
+        }
         <input matInput inputmode="decimal" [formField]="incomeForm.ivaRate" />
         @if (incomeForm.ivaRate().touched() && incomeForm.ivaRate().errors().length) {
-          <mat-error>{{ incomeForm.ivaRate().errors()[0].message }}</mat-error>
+          <mat-error>{{ incomeForm.ivaRate().errors()[0].message | t }}</mat-error>
         }
       </mat-form-field>
 
       <mat-form-field appearance="outline">
-        <mat-label>IRPF withholding %{{ editing ? '' : ' (default 15)' }}</mat-label>
+        <mat-label>{{ 'incomes.field.irpf' | t }}</mat-label>
+        @if (!editing) {
+          <mat-hint>{{ 'incomes.field.irpf.default' | t }}</mat-hint>
+        }
         <input matInput inputmode="decimal" [formField]="incomeForm.irpfWithholdingRate" />
         @if (incomeForm.irpfWithholdingRate().touched() && incomeForm.irpfWithholdingRate().errors().length) {
-          <mat-error>{{ incomeForm.irpfWithholdingRate().errors()[0].message }}</mat-error>
+          <mat-error>{{ incomeForm.irpfWithholdingRate().errors()[0].message | t }}</mat-error>
         }
       </mat-form-field>
     </div>
@@ -83,7 +89,7 @@
   </mat-dialog-content>
 
   <mat-dialog-actions align="end">
-    <button mat-button type="button" [mat-dialog-close]="undefined">Cancel</button>
-    <button mat-flat-button type="submit" [disabled]="submitting()">Save</button>
+    <button mat-button type="button" [mat-dialog-close]="undefined">{{ 'common.cancel' | t }}</button>
+    <button mat-flat-button type="submit" [disabled]="submitting()">{{ 'common.save' | t }}</button>
   </mat-dialog-actions>
 </form>

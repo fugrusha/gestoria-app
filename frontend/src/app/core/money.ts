@@ -2,6 +2,8 @@
 // rounds to the cent with ROUND_HALF_UP, so nothing here converts to a number
 // for arithmetic.
 
+import type { Locale } from './i18n';
+
 const DECIMAL = /^\d+(\.\d{1,2})?$/;
 
 /**
@@ -24,17 +26,48 @@ export function parsePercentageInput(text: string): string | undefined {
 }
 
 /**
- * Formats a backend money string for display: always two fractional digits,
- * dot decimal, no grouping. The digits are never changed; a value that is not a
- * plain decimal is returned as is.
+ * Formats a backend money string for display in `locale`, from its digits alone: always two
+ * fractional digits, grouped in thousands (Spanish groups four-digit amounts too, as AEAT
+ * does), with a true minus sign (U+2212). `currency` adds the euro sign: "1.234,56 €" in
+ * Spanish, "€1,234.56" in English. A value that is not a plain decimal is returned as is.
  */
-export function formatMoney(value: string): string {
-  const match = /^(-?\d+)(?:\.(\d+))?$/.exec(value);
+export function formatMoney(value: string, locale: Locale = 'es', currency = false): string {
+  const match = /^(-?)(\d+)(?:\.(\d+))?$/.exec(value);
+  if (match === null) {
+    return value;
+  }
+  const [, sign, whole, fraction = ''] = match;
+  const [group, decimal] = locale === 'es' ? ['.', ','] : [',', '.'];
+  const digits = `${whole.replace(/\B(?=(\d{3})+(?!\d))/g, group)}${decimal}${fraction.padEnd(2, '0')}`;
+  const minus = sign && isNegative(value) ? '\u2212' : '';
+  if (!currency) {
+    return `${minus}${digits}`;
+  }
+  return locale === 'es' ? `${minus}${digits}\u00a0€` : `${minus}€${digits}`;
+}
+
+/**
+ * The amount as typed into AEAT's Sede Electrónica: comma decimal, two digits, no grouping
+ * and an ASCII minus, e.g. "1618,51". A value that is not a plain decimal is returned as is.
+ */
+export function formatAeat(value: string): string {
+  const match = /^(-?)(\d+)(?:\.(\d+))?$/.exec(value);
+  if (match === null) {
+    return value;
+  }
+  const [, sign, whole, fraction = ''] = match;
+  return `${sign && isNegative(value) ? '-' : ''}${whole},${fraction.padEnd(2, '0')}`;
+}
+
+/** A rate such as "21.00" or "10.5" as "21 %" / "10,5 %" in Spanish and "21%" / "10.5%" in English. */
+export function formatPercent(value: string, locale: Locale = 'es'): string {
+  const match = /^(\d+)(?:\.(\d*?))?0*$/.exec(value);
   if (match === null) {
     return value;
   }
   const [, whole, fraction = ''] = match;
-  return `${whole}.${fraction.padEnd(2, '0')}`;
+  const number = fraction ? `${whole}${locale === 'es' ? ',' : '.'}${fraction}` : whole;
+  return locale === 'es' ? `${number}\u00a0%` : `${number}%`;
 }
 
 /**

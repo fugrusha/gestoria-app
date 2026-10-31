@@ -11,6 +11,10 @@ import { MatSelectHarness } from '@angular/material/select/testing';
 import { vi } from 'vitest';
 import { IncomeDialog, IncomeDialogData } from './income-dialog';
 import { Income } from './incomes-data';
+import { LOCALE_KEY } from '../core/storage-keys';
+
+// The specs read the English copy; Spanish, the default, is covered where it matters.
+beforeEach(() => localStorage.setItem(LOCALE_KEY, 'en'));
 
 const saved: Income = {
   id: 'i1',
@@ -110,8 +114,8 @@ describe('IncomeDialog', () => {
     });
 
     it('labels the rates with the backend defaults', async () => {
-      expect(await (await formField(/^IVA rate/)).getLabel()).toBe('IVA rate % (default 21)');
-      expect(await (await formField(/^IRPF withholding/)).getLabel()).toBe('IRPF withholding % (default 15)');
+      expect(await (await formField(/^IVA rate/)).getTextHints()).toEqual(['Leave empty for 21%.']);
+      expect(await (await formField(/^IRPF withholding/)).getTextHints()).toEqual(['Leave empty for 15%.']);
     });
 
     it('sends every field the user set, with money and percentages as strings', async () => {
@@ -196,7 +200,7 @@ describe('IncomeDialog', () => {
         'Taxable',
         'Exempt',
         'Non-subject',
-        'Reverse charge',
+        'Reverse charge (inversión del sujeto pasivo)',
       ]);
     });
 
@@ -222,7 +226,7 @@ describe('IncomeDialog', () => {
       expect(await (await input(/^IVA rate/)).getValue()).toBe('21.00');
       expect(await (await input(/^IRPF withholding/)).getValue()).toBe('15.00');
       expect(await (await select(/^Operation type/)).getValueText()).toBe('Taxable');
-      expect((fixture.nativeElement as HTMLElement).textContent).toContain('Edit ingreso');
+      expect((fixture.nativeElement as HTMLElement).textContent).toContain('Edit income record');
     });
 
     it('patches the income under its entity with every field and the changed amount', async () => {

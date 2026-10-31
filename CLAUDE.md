@@ -107,14 +107,28 @@ response) → `app/api/v1/endpoints` (one module per resource) → `app/services
 Angular SPA with standalone components, signals, Signal Forms and Angular
 Material, in feature folders (`auth`, `entities`, `expenses`, `incomes`,
 `assets`, `reports`) over a `core/` of shared pieces (token store, HTTP interceptor,
-entity context, money helpers). Versions are pinned exactly in `package.json`.
+entity context, money and date helpers, i18n). Versions are pinned exactly in
+`package.json`. The visual rules (tokens, shell, components, accessibility,
+number and date formats) are in `frontend/DESIGN.md`; follow it rather than
+restating it here.
+
+**Language and design tokens**: Spanish is the default UI language, English the
+alternative, chosen per browser (`gestoria.locale` in `localStorage`, also sets
+`<html lang>`). Every string is a flat key in `core/i18n-es.ts` (the reference)
+and `core/i18n-en.ts` (typed against it, so a missing key fails the build).
+Templates use the `t` pipe, code uses `I18n.t`; placeholders are `{{name}}` and
+plurals are `key.one` / `key.other` picked by a numeric `count`. Validation and
+HTTP errors are carried as keys and translated where shown, so
+`httpErrorMessage` takes the `t` function. Fiscal terms (IVA, IRPF, Modelo,
+casilla) stay Spanish in both languages. Colours come only from `--gs-*` tokens
+in `styles.scss`, never hard-coded; they follow the OS light/dark scheme.
 
 **Ledger screens are config over shared pieces**: `core/ledger-table.ts`
 (`LedgerTable`) is the list screen every ledger shares — header with add
 button, loading / error / not-found / empty / table states, filter, sortable
 columns, and confirm-then-delete — driven by a column config (`text` or
-`money` columns; money sorts numerically and is shown as the backend's
-string). `core/crud-data.ts` (`CrudData`) is the `/entities/{id}/<path>` CRUD
+`money` columns; money sorts numerically on the backend's string and is shown
+formatted). `core/crud-data.ts` (`CrudData`) is the `/entities/{id}/<path>` CRUD
 service a ledger extends with its path and types. A new ledger is a data
 service, a column config and wording, and its own create/edit dialog — the
 dialogs are deliberately not abstracted. The page opens the dialog and
@@ -129,7 +143,7 @@ reloads its list when it saves; `LedgerTable` only emits `add` / `edit`.
 not by rate, as on the form. These zeros exist only once the report has
 loaded; while loading or failed no table is rendered. The resultado's "to pay" /
 "to offset" label comes from its sign (`isNegative`, since `compareMoney`
-takes unsigned input); the value shown is always the backend's string. The
+takes unsigned input); the value shown is always the backend's amount, only formatted. The
 303 does not carry negative results forward, and the views say so.
 
 **Same origin, no CORS**: the browser only talks to its own origin.
@@ -153,8 +167,13 @@ money (the one allowed operation is ordering two amounts exactly, via
 `compareMoney` in `core/money.ts`, e.g. amortization not above cost) and always
 sends strings (the generated request types allow
 `number | string` — don't use `number`). Typed input goes through
-`core/money.ts` (comma or dot accepted, digits kept as typed). Display uses
-the backend's strings as returned.
+`core/money.ts` (comma or dot accepted, digits kept as typed). Display
+formats the backend's string, never through `Number`, so cents stay exact:
+`formatMoney` / the `money` pipe group thousands and follow the language
+(`1.234,56` in Spanish, `1,234.56` in English; `| money: true` adds the euro
+sign), negatives use a true minus (U+2212), `formatAeat` writes `1618,51` for
+copying into the Sede Electrónica, and `formatDate` shows ISO dates as
+DD/MM/YYYY by string, with no time-zone shift.
 
 **Session and tenancy**: the bearer token lives in `localStorage` behind an
 interceptor; a 401 on any non-auth call clears it and returns to `/login`.
@@ -165,6 +184,19 @@ user's entity list has loaded and is non-empty; data is fetched with
 `httpResource` keyed on the selected entity, which cancels a superseded
 request. Isolation is still enforced by the backend (`get_owned_entity`);
 the UI hides nothing it relies on.
+
+**Testing**: specs pin the language to English with
+`localStorage.setItem(LOCALE_KEY, 'en')` in `beforeEach` (after
+`localStorage.clear()`), so assertions read the English copy and formats
+(`1,234.50`, `31/03/2026`). A Spanish test removes that key (or calls
+`TestBed.inject(I18n).use('es')`) and asserts the Spanish copy and formats
+(expenses, assets, sign-in, the three Modelo views and the period selector
+have one; add one when you add a screen). `core/i18n-keys.spec.ts` reads the sources and
+fails on a key used but absent from the catalogue (a typo would otherwise
+render as the raw key), on a catalogue key nothing uses, and on a plural
+without both forms; build keys with a literal prefix (`'m303.result.' + x`,
+`` `m130.${field}` ``) so it can see them. Keep non-breaking spaces in mind
+when matching Spanish text (`21 %`, `1.618,51 €`).
 
 **Testing gotcha**: `fixture.whenStable()` waits for pending HTTP, so a test
 that awaits it (or a Material harness call, which stabilises implicitly)

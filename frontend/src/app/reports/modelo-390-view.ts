@@ -3,6 +3,7 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { EntityContext } from '../core/entity-context';
 import { MoneyPipe } from '../core/money.pipe';
+import { TranslatePipe } from '../core/translate.pipe';
 import { IvaSummary } from './iva-summary';
 import { PeriodSelector } from './period-selector';
 import { defaultPeriod } from './period';
@@ -10,7 +11,7 @@ import { ReportsData } from './reports-data';
 
 @Component({
   selector: 'app-modelo-390-view',
-  imports: [MatButtonModule, MatProgressSpinnerModule, IvaSummary, MoneyPipe, PeriodSelector],
+  imports: [MatButtonModule, MatProgressSpinnerModule, IvaSummary, MoneyPipe, PeriodSelector, TranslatePipe],
   templateUrl: './modelo-390-view.html',
   styleUrl: './modelo-390-view.scss',
 })

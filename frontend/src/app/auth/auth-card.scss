@@ -1,7 +1,16 @@
 .auth-card {
   max-width: 420px;
   margin: 48px auto;
-  padding: 8px;
+  padding: 24px 16px 16px;
+  border: 1px solid var(--gs-outline-variant);
+  border-radius: var(--gs-radius-lg);
+  background: var(--gs-surface);
+  box-shadow: none;
+
+  h1 {
+    margin: 0 0 4px;
+    font: 600 1.5rem/2rem var(--gs-font);
+  }
 }
 
 form {
@@ -9,9 +18,4 @@ form {
   flex-direction: column;
   gap: 8px;
   padding-top: 16px;
-}
-
-.form-error {
-  margin: 0;
-  color: var(--mat-sys-error);
 }

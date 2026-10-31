@@ -1,24 +1,141 @@
-.app-title {
-  font-weight: 500;
+:host {
+  display: block;
+  height: 100%;
 }
 
-.app-content {
-  padding: 24px;
-  max-width: 1100px;
-  margin: 0 auto;
+.shell {
+  height: 100%;
+  background: var(--gs-bg);
+}
+
+.side-nav {
+  width: 272px;
+  background: var(--gs-surface);
+  border-inline-end: 1px solid var(--gs-outline-variant);
+  border-radius: 0;
+}
+
+.side-nav-inner {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-height: 100%;
+  padding: 16px 12px;
+  box-sizing: border-box;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding-inline: 8px;
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+.mark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: var(--gs-radius-sm);
+  background: var(--gs-primary);
+  color: var(--gs-on-primary);
+  font-size: 14px;
+}
+
+nav ul {
+  list-style: none;
+  margin: 0 0 12px;
+  padding: 0;
+}
+
+.nav-heading {
+  margin: 8px 12px 4px;
+  font-size: 0.75rem;
+  line-height: 1rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: var(--gs-text-3);
+}
+
+.nav-link {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+  padding-inline: 12px;
+  border-radius: var(--gs-radius-full);
+  color: var(--gs-text);
+  font-weight: 500;
+  text-decoration: none;
+
+  &:hover {
+    background: var(--gs-surface-2);
+  }
+
+  &.active {
+    background: var(--gs-primary-container);
+    color: var(--gs-on-primary-container);
+    font-weight: 600;
+  }
+
+  mat-icon {
+    font-size: 20px;
+    width: 20px;
+    height: 20px;
+  }
+}
+
+.nav-footer {
+  margin-top: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  padding-top: 12px;
+  border-top: 1px solid var(--gs-outline-variant);
+}
+
+.top-bar {
+  gap: 8px;
+  background: var(--gs-surface);
+  color: var(--gs-text);
+  border-bottom: 1px solid var(--gs-outline-variant);
+}
+
+.app-title {
+  font-size: 1rem;
+  font-weight: 600;
 }
 
 .spacer {
   flex: 1 1 auto;
 }
 
-nav {
-  display: flex;
-  gap: 4px;
+.app-content {
+  padding: 24px;
+  max-width: 1200px;
+  margin: 0 auto;
+  outline: none;
 
-  .active {
-    font-weight: 700;
-    text-decoration: underline;
-    text-underline-offset: 6px;
+  @media (max-width: 599.98px) {
+    padding: 16px;
+  }
+}
+
+.skip-link {
+  position: absolute;
+  inset-inline-start: 8px;
+  top: -48px;
+  z-index: 10;
+  padding: 8px 16px;
+  border-radius: var(--gs-radius-sm);
+  background: var(--gs-primary);
+  color: var(--gs-on-primary);
+
+  &:focus {
+    top: 8px;
   }
 }

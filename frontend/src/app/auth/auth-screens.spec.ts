@@ -4,9 +4,11 @@ import { Component } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 import { authInterceptor } from '../core/auth-interceptor';
+import { I18n } from '../core/i18n';
 import { TokenStore } from '../core/token-store';
 import { Login } from './login';
 import { Register } from './register';
+import { LOCALE_KEY } from '../core/storage-keys';
 
 @Component({ template: 'home' })
 class Home {}
@@ -28,6 +30,7 @@ describe('auth screens', () => {
 
   beforeEach(() => {
     localStorage.clear();
+    localStorage.setItem(LOCALE_KEY, 'en');
     TestBed.configureTestingModule({
       providers: [
         provideRouter([
@@ -62,6 +65,24 @@ describe('auth screens', () => {
       expect(root.textContent).toContain('Email is required');
       expect(root.textContent).toContain('Password is required');
       backend.expectNone('/api/v1/auth/login');
+    });
+
+    it('speaks Spanish by default: required-field errors and the credentials error', async () => {
+      TestBed.inject(I18n).use('es');
+      submitForm(root);
+      await fixture.whenStable();
+      expect(root.textContent).toContain('Escribe tu correo electrónico');
+      expect(root.textContent).toContain('Escribe tu contraseña');
+
+      type(root, 'input[type=email]', 'ana@example.com');
+      type(root, 'input[type=password]', 'wrong');
+      submitForm(root);
+      await tick();
+      backend.expectOne('/api/v1/auth/login').flush({ detail: 'x' }, { status: 401, statusText: 'Unauthorized' });
+      await tick();
+      await fixture.whenStable();
+
+      expect(root.querySelector('[role=alert]')?.textContent).toContain('El correo o la contraseña no son correctos');
     });
 
     it('shows the credentials error and stays on sign-in after a 401', async () => {

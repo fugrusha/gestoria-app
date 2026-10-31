@@ -7,9 +7,11 @@ import { MatInputModule } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
 import { expenseCategoryValues, operationTypeValues } from '../api/schema';
 import { httpErrorMessage } from '../core/http-error';
+import { I18n } from '../core/i18n';
 import { parseDecimalInput, parsePercentageInput } from '../core/money';
 import { validateMoney, validatePercentage } from '../core/money-validation';
-import { OPERATION_LABELS, humanize } from '../core/labels';
+import { TranslatePipe } from '../core/translate.pipe';
+import { CATEGORY_LABELS, OPERATION_LABELS } from '../core/labels';
 import { Expense, ExpenseChanges, ExpenseInput, ExpensesData } from './expenses-data';
 
 export interface ExpenseDialogData {
@@ -24,7 +26,7 @@ type OperationType = NonNullable<ExpenseInput['operation_type']>;
 /** Closes with the saved gasto, or with nothing when cancelled. */
 @Component({
   selector: 'app-expense-dialog',
-  imports: [FormField, MatButtonModule, MatDialogModule, MatFormFieldModule, MatInputModule, MatSelectModule],
+  imports: [FormField, MatButtonModule, MatDialogModule, MatFormFieldModule, MatInputModule, MatSelectModule, TranslatePipe],
   templateUrl: './expense-dialog.html',
   styleUrl: './expense-dialog.scss',
 })
@@ -32,27 +34,28 @@ export class ExpenseDialog {
   private readonly data = inject<ExpenseDialogData>(MAT_DIALOG_DATA);
   private readonly dialogRef = inject<MatDialogRef<ExpenseDialog, Expense>>(MatDialogRef);
   private readonly expenses = inject(ExpensesData);
+  private readonly i18n = inject(I18n);
 
   protected readonly editing = this.data.expense !== undefined;
   protected readonly categories = expenseCategoryValues;
   protected readonly operationTypes = operationTypeValues;
-  protected readonly humanize = humanize;
+  protected readonly categoryLabels = CATEGORY_LABELS;
   protected readonly operationLabels = OPERATION_LABELS;
 
   // The model holds what the user typed; money and percentages stay text until they are sent.
   private readonly model = signal(this.initial());
   protected readonly expenseForm = form(this.model, (path) => {
-    required(path.category, { message: 'Category is required' });
-    required(path.providerName, { message: 'Provider is required' });
-    required(path.expenseDate, { message: 'Date is required' });
-    required(path.baseAmount, { message: 'Base amount is required' });
+    required(path.category, { message: 'expenses.error.category' });
+    required(path.providerName, { message: 'expenses.error.provider' });
+    required(path.expenseDate, { message: 'field.error.date' });
+    required(path.baseAmount, { message: 'field.error.baseAmount' });
     validateMoney(path.baseAmount);
     // Left empty when creating, the backend's defaults apply; when editing they are always sent.
-    required(path.ivaRate, { message: 'IVA rate is required', when: () => this.editing });
+    required(path.ivaRate, { message: 'field.error.ivaRate', when: () => this.editing });
     validatePercentage(path.ivaRate);
-    required(path.deductiblePercentage, { message: 'Deductible percentage is required', when: () => this.editing });
+    required(path.deductiblePercentage, { message: 'expenses.error.deductible', when: () => this.editing });
     validatePercentage(path.deductiblePercentage);
-    required(path.operationType, { message: 'Operation type is required', when: () => this.editing });
+    required(path.operationType, { message: 'field.error.operationType', when: () => this.editing });
   });
 
   protected readonly error = signal('');
@@ -70,7 +73,7 @@ export class ExpenseDialog {
         this.dialogRef.close(saved);
       } catch (failure) {
         // stay open with the user's input intact
-        this.error.set(httpErrorMessage(failure));
+        this.error.set(httpErrorMessage(failure, this.i18n.t));
       } finally {
         this.submitting.set(false);
       }

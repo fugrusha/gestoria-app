@@ -1,4 +1,4 @@
-import { compareMoney, formatMoney, isNegative, parseDecimalInput, parsePercentageInput } from './money';
+import { compareMoney, formatAeat, formatMoney, formatPercent, isNegative, parseDecimalInput, parsePercentageInput } from './money';
 
 describe('isNegative', () => {
   it('is true for a negative amount', () => {
@@ -72,28 +72,63 @@ describe('parsePercentageInput', () => {
 });
 
 describe('formatMoney', () => {
-  it('shows two fractional digits', () => {
-    expect(formatMoney('1234.50')).toBe('1234.50');
-    expect(formatMoney('1234.5')).toBe('1234.50');
-    expect(formatMoney('1234')).toBe('1234.00');
+  it('shows two fractional digits with a decimal comma in Spanish', () => {
+    expect(formatMoney('234.50')).toBe('234,50');
+    expect(formatMoney('234.5')).toBe('234,50');
+    expect(formatMoney('234')).toBe('234,00');
+  });
+
+  it('groups thousands, four-digit amounts included, in both languages', () => {
+    expect(formatMoney('1234.5', 'es')).toBe('1.234,50');
+    expect(formatMoney('1234.5', 'en')).toBe('1,234.50');
+    expect(formatMoney('1234567.89', 'es')).toBe('1.234.567,89');
+  });
+
+  it('adds the euro sign where each language puts it', () => {
+    expect(formatMoney('1618.51', 'es', true)).toBe('1.618,51\u00a0€');
+    expect(formatMoney('1618.51', 'en', true)).toBe('€1,618.51');
   });
 
   it('leaves values that are already to the cent unchanged', () => {
-    expect(formatMoney('0.10')).toBe('0.10');
-    expect(formatMoney('0.20')).toBe('0.20');
+    expect(formatMoney('0.10')).toBe('0,10');
+    expect(formatMoney('0.20', 'en')).toBe('0.20');
   });
 
-  it('keeps negative amounts and large values exact', () => {
-    expect(formatMoney('-171.00')).toBe('-171.00');
-    expect(formatMoney('9007199254740993.01')).toBe('9007199254740993.01');
+  it('writes a true minus sign, and none for a negative zero', () => {
+    expect(formatMoney('-171.00')).toBe('\u2212171,00');
+    expect(formatMoney('-171.00', 'en', true)).toBe('\u2212€171.00');
+    expect(formatMoney('-0.00')).toBe('0,00');
+  });
+
+  it('keeps large values exact', () => {
+    expect(formatMoney('9007199254740993.01', 'en')).toBe('9,007,199,254,740,993.01');
   });
 
   it('never rounds or truncates extra digits', () => {
-    expect(formatMoney('1.005')).toBe('1.005');
+    expect(formatMoney('1.005')).toBe('1,005');
   });
 
   it('returns non-decimal input as is', () => {
     expect(formatMoney('n/a')).toBe('n/a');
+  });
+});
+
+describe('formatAeat', () => {
+  it('writes the amount as the Sede Electrónica takes it: no grouping, decimal comma', () => {
+    expect(formatAeat('1618.51')).toBe('1618,51');
+    expect(formatAeat('1618.5')).toBe('1618,50');
+    expect(formatAeat('-40.00')).toBe('-40,00');
+    expect(formatAeat('-0.00')).toBe('0,00');
+  });
+});
+
+describe('formatPercent', () => {
+  it('drops trailing zeros and spaces the sign in Spanish only', () => {
+    expect(formatPercent('21.00')).toBe('21\u00a0%');
+    expect(formatPercent('10.5', 'es')).toBe('10,5\u00a0%');
+    expect(formatPercent('21', 'en')).toBe('21%');
+    expect(formatPercent('10.50', 'en')).toBe('10.5%');
+    expect(formatPercent('0')).toBe('0\u00a0%');
   });
 });
 

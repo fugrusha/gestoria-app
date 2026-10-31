@@ -3,6 +3,7 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { RouterOutlet } from '@angular/router';
 import { EntityContext } from '../core/entity-context';
+import { TranslatePipe } from '../core/translate.pipe';
 import { CreateEntity } from './create-entity';
 
 /**
@@ -13,7 +14,7 @@ import { CreateEntity } from './create-entity';
  */
 @Component({
   selector: 'app-entity-gate',
-  imports: [CreateEntity, MatButtonModule, MatProgressSpinnerModule, RouterOutlet],
+  imports: [CreateEntity, MatButtonModule, MatProgressSpinnerModule, RouterOutlet, TranslatePipe],
   template: `
     @switch (entities.state()) {
       @case ('ready') {
@@ -23,23 +24,14 @@ import { CreateEntity } from './create-entity';
         <app-create-entity [first]="true" />
       }
       @case ('error') {
-        <div class="gate-message">
-          <p role="alert">Your legal entities could not be loaded.</p>
-          <button mat-flat-button type="button" (click)="entities.reload()">Retry</button>
+        <div class="state">
+          <p role="alert">{{ 'entity.loadError' | t }}</p>
+          <button mat-flat-button type="button" (click)="entities.reload()">{{ 'common.retry' | t }}</button>
         </div>
       }
       @default {
-        <div class="gate-message"><mat-spinner diameter="40" /></div>
+        <div class="state"><mat-spinner diameter="40" /></div>
       }
-    }
-  `,
-  styles: `
-    .gate-message {
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      gap: 16px;
-      padding: 48px 0;
     }
   `,
 })

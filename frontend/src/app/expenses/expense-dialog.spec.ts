@@ -11,6 +11,10 @@ import { MatSelectHarness } from '@angular/material/select/testing';
 import { vi } from 'vitest';
 import { ExpenseDialog, ExpenseDialogData } from './expense-dialog';
 import { Expense } from './expenses-data';
+import { LOCALE_KEY } from '../core/storage-keys';
+
+// The specs read the English copy; Spanish, the default, is covered where it matters.
+beforeEach(() => localStorage.setItem(LOCALE_KEY, 'en'));
 
 const saved: Expense = {
   id: 'x1',
@@ -64,7 +68,7 @@ describe('ExpenseDialog', () => {
   async function fillRequired(base = '1234.50'): Promise<void> {
     const category = await select(/^Category/);
     await category.open();
-    await category.clickOptions({ text: 'Alquiler' });
+    await category.clickOptions({ text: 'Rent' });
     await (await input(/^Provider$/)).setValue('Landlord SL');
     await (await input(/^Date/)).setValue('2026-03-31');
     await (await input(/^Base amount/)).setValue(base);
@@ -180,7 +184,7 @@ describe('ExpenseDialog', () => {
       expect(close).not.toHaveBeenCalled();
       expect(await (await input(/^Provider$/)).getValue()).toBe('Landlord SL');
       expect(await (await input(/^Base amount/)).getValue()).toBe('1234.50');
-      expect(await (await select(/^Category/)).getValueText()).toBe('Alquiler');
+      expect(await (await select(/^Category/)).getValueText()).toBe('Rent');
     });
 
     it('offers exactly the backend\'s categories and operation types', async () => {
@@ -188,19 +192,19 @@ describe('ExpenseDialog', () => {
       await category.open();
       const labels = await Promise.all((await category.getOptions()).map((o) => o.getText()));
       expect(labels).toEqual([
-        'Alquiler',
-        'Suministros',
-        'Material oficina',
-        'Cuota autonomos',
-        'Servicios profesionales',
-        'Dietas y manutencion',
-        'Desplazamientos',
-        'Seguros',
-        'Publicidad y marketing',
-        'Software y suscripciones',
-        'Formacion',
-        'Amortizaciones',
-        'Otros gastos',
+        'Rent',
+        'Utilities',
+        'Office supplies',
+        'Autónomo social security',
+        'Professional services',
+        'Meals and subsistence',
+        'Travel',
+        'Insurance',
+        'Advertising and marketing',
+        'Software and subscriptions',
+        'Training',
+        'Amortization (amortizaciones)',
+        'Other expenses',
       ]);
       await category.close();
 
@@ -211,7 +215,7 @@ describe('ExpenseDialog', () => {
         'Taxable',
         'Exempt',
         'Non-subject',
-        'Reverse charge',
+        'Reverse charge (inversión del sujeto pasivo)',
       ]);
     });
 
@@ -228,14 +232,14 @@ describe('ExpenseDialog', () => {
     beforeEach(() => open({ entityId: 'e1', expense: saved }));
 
     it('shows the stored values', async () => {
-      expect(await (await select(/^Category/)).getValueText()).toBe('Alquiler');
+      expect(await (await select(/^Category/)).getValueText()).toBe('Rent');
       expect(await (await input(/^Provider$/)).getValue()).toBe('Landlord SL');
       expect(await (await input(/^Date/)).getValue()).toBe('2026-03-31');
       expect(await (await input(/^Base amount/)).getValue()).toBe('1234.50');
       expect(await (await input(/^IVA rate/)).getValue()).toBe('21.00');
       expect(await (await input(/^Deductible/)).getValue()).toBe('100.00');
       expect(await (await select(/^Operation type/)).getValueText()).toBe('Taxable');
-      expect((fixture.nativeElement as HTMLElement).textContent).toContain('Edit gasto');
+      expect((fixture.nativeElement as HTMLElement).textContent).toContain('Edit expense');
     });
 
     it('patches the gasto under its entity with the changed amount', async () => {

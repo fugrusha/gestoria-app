@@ -1,27 +1,27 @@
 <mat-card class="auth-card">
   <mat-card-header>
-    <mat-card-title>Create an account</mat-card-title>
+    <mat-card-title><h1>{{ 'auth.register.title' | t }}</h1></mat-card-title>
   </mat-card-header>
   <mat-card-content>
     <form (submit)="onSubmit($event)" novalidate>
       <mat-form-field appearance="outline">
-        <mat-label>Full name (optional)</mat-label>
+        <mat-label>{{ 'auth.field.fullName' | t }}</mat-label>
         <input matInput autocomplete="name" [formField]="registerForm.fullName" />
       </mat-form-field>
 
       <mat-form-field appearance="outline">
-        <mat-label>Email</mat-label>
+        <mat-label>{{ 'auth.field.email' | t }}</mat-label>
         <input matInput type="email" autocomplete="username" [formField]="registerForm.email" />
         @if (registerForm.email().touched() && registerForm.email().errors().length) {
-          <mat-error>{{ registerForm.email().errors()[0].message }}</mat-error>
+          <mat-error>{{ registerForm.email().errors()[0].message | t }}</mat-error>
         }
       </mat-form-field>
 
       <mat-form-field appearance="outline">
-        <mat-label>Password</mat-label>
+        <mat-label>{{ 'auth.field.password' | t }}</mat-label>
         <input matInput type="password" autocomplete="new-password" [formField]="registerForm.password" />
         @if (registerForm.password().touched() && registerForm.password().errors().length) {
-          <mat-error>{{ registerForm.password().errors()[0].message }}</mat-error>
+          <mat-error>{{ registerForm.password().errors()[0].message | t }}</mat-error>
         }
       </mat-form-field>
 
@@ -29,10 +29,10 @@
         <p class="form-error" role="alert">{{ error() }}</p>
       }
 
-      <button mat-flat-button type="submit" [disabled]="submitting()">Create account</button>
+      <button mat-flat-button type="submit" [disabled]="submitting()">{{ 'auth.register.submit' | t }}</button>
     </form>
   </mat-card-content>
   <mat-card-actions>
-    <a mat-button routerLink="/login">I already have an account</a>
+    <a mat-button routerLink="/login">{{ 'auth.register.toLogin' | t }}</a>
   </mat-card-actions>
 </mat-card>

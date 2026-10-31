@@ -1,26 +1,4 @@
-.grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  column-gap: 16px;
-  padding-top: 8px;
-}
-
-.wide {
-  grid-column: 1 / -1;
-}
-
-.form-error {
-  margin: 0;
-  color: var(--mat-sys-error);
-}
-
-@media (max-width: 600px) {
-  .grid {
-    grid-template-columns: 1fr;
-  }
-}
-
 .method-hint {
   margin: -8px 0 16px;
-  color: var(--mat-sys-on-surface-variant);
+  color: var(--gs-text-2);
 }

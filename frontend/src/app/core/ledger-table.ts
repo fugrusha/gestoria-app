@@ -3,25 +3,33 @@ import { Component, computed, inject, input, output, signal } from '@angular/cor
 import { MatButtonModule } from '@angular/material/button';
 import { MatDialog } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
+import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { MatSortModule, Sort } from '@angular/material/sort';
 import { MatTableModule } from '@angular/material/table';
+import { MatTooltipModule } from '@angular/material/tooltip';
 import { ConfirmDialog } from './confirm-dialog';
+import { formatDate } from './dates';
 import { EntityContext } from './entity-context';
 import { httpErrorMessage } from './http-error';
+import { I18n, LOCALE_TAGS } from './i18n';
+import { compareMoney } from './money';
 import { MoneyPipe } from './money.pipe';
+import { TranslatePipe } from './translate.pipe';
 
 /**
- * One column of a ledger table. `value` is the text shown; a `money` column is
- * formatted to the cent from the backend string, right-aligned and sorted numerically.
+ * One column of a ledger table. `header` is a translation key and `value` the text shown
+ * (translate it there if it is a label). A `money` column is formatted to the cent from the
+ * backend string, end-aligned and sorted exactly; a `date` column takes an ISO date, shows it
+ * as DD/MM/YYYY and sorts chronologically. An empty value is a blank cell, read as "no data".
  */
 export interface LedgerColumn<T> {
   key: string;
   header: string;
   value: (row: T) => string;
-  kind?: 'money';
+  kind?: 'money' | 'date';
 }
 
 type View = 'loading' | 'error' | 'not-found' | 'empty' | 'table';
@@ -35,12 +43,24 @@ type View = 'loading' | 'error' | 'not-found' | 'empty' | 'table';
  */
 @Component({
   selector: 'app-ledger-table',
-  imports: [MatButtonModule, MatFormFieldModule, MatInputModule, MatProgressSpinnerModule, MatSortModule, MatTableModule, MoneyPipe],
+  imports: [
+    MatButtonModule,
+    MatFormFieldModule,
+    MatIconModule,
+    MatInputModule,
+    MatProgressSpinnerModule,
+    MatSortModule,
+    MatTableModule,
+    MatTooltipModule,
+    MoneyPipe,
+    TranslatePipe,
+  ],
   templateUrl: './ledger-table.html',
   styleUrl: './ledger-table.scss',
 })
 export class LedgerTable<T extends { id: string }> {
   private readonly entities = inject(EntityContext);
+  private readonly i18n = inject(I18n);
   private readonly dialog = inject(MatDialog);
   private readonly snackBar = inject(MatSnackBar);
 
@@ -53,7 +73,7 @@ export class LedgerTable<T extends { id: string }> {
   /** Performs the deletion once the user has confirmed. */
   readonly remove = input.required<(row: T) => Promise<void>>();
 
-  /** Page heading, e.g. "Gastos". */
+  /** Page heading, e.g. "Gastos". This and the other wording inputs arrive translated. */
   readonly title = input.required<string>();
   /** The ledger's noun, e.g. "gasto" / "gastos"; used in every message. */
   readonly singular = input.required<string>();
@@ -61,6 +81,8 @@ export class LedgerTable<T extends { id: string }> {
   readonly filterPlaceholder = input.required<string>();
   /** Names a row for assistive tech, e.g. "gasto from Landlord SL" (read after "Edit" / "Delete"). */
   readonly rowLabel = input.required<(row: T) => string>();
+  /** Shown under the heading, e.g. the official name of the book. */
+  readonly lede = input('');
   readonly deleteMessage = input.required<(row: T) => string>();
 
   readonly add = output<void>();
@@ -115,12 +137,20 @@ export class LedgerTable<T extends { id: string }> {
     return [...rows].sort((a, b) => sign * this.compare(column, a, b));
   }
 
-  /** Ordering only: amounts are compared numerically, never summed or rounded, so the figures stay the backend's. */
+  /**
+   * Ordering only: amounts are compared exactly as cents, never summed or rounded, so the figures
+   * stay the backend's. ISO dates order as text; labels in the current language's collation.
+   */
   private compare(column: LedgerColumn<T>, a: T, b: T): number {
     const left = column.value(a);
     const right = column.value(b);
-    return column.kind === 'money' ? Number(left) - Number(right) : left.localeCompare(right);
+    if (column.kind === 'money') {
+      return compareMoney(left, right) ?? 0;
+    }
+    return column.kind === 'date' ? left.localeCompare(right) : left.localeCompare(right, LOCALE_TAGS[this.i18n.locale()]);
   }
+
+  protected readonly formatDate = formatDate;
 
   private isNotFound(error: unknown): boolean {
     return error instanceof HttpErrorResponse && error.status === 404;
@@ -130,9 +160,10 @@ export class LedgerTable<T extends { id: string }> {
     this.dialog
       .open<ConfirmDialog, unknown, boolean>(ConfirmDialog, {
         data: {
-          title: `Delete ${this.singular()}`,
+          title: this.i18n.t('ledger.deleteTitle', { singular: this.singular() }),
           message: this.deleteMessage()(row),
-          confirmLabel: 'Delete',
+          confirmLabel: this.i18n.t('ledger.deleteConfirm'),
+          danger: true,
         },
       })
       .afterClosed()
@@ -144,7 +175,7 @@ export class LedgerTable<T extends { id: string }> {
           await this.remove()(row);
           this.list().reload();
         } catch (failure) {
-          this.snackBar.open(httpErrorMessage(failure), 'Dismiss', { duration: 8000 });
+          this.snackBar.open(httpErrorMessage(failure, this.i18n.t), this.i18n.t('common.dismiss'), { duration: 8000 });
         }
       });
   }

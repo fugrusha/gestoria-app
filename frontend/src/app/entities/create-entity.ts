@@ -7,24 +7,27 @@ import { MatInputModule } from '@angular/material/input';
 import { Router } from '@angular/router';
 import { EntityContext, LegalEntityCreate } from '../core/entity-context';
 import { httpErrorMessage } from '../core/http-error';
+import { I18n } from '../core/i18n';
+import { TranslatePipe } from '../core/translate.pipe';
 
 @Component({
   selector: 'app-create-entity',
-  imports: [FormField, MatButtonModule, MatCardModule, MatFormFieldModule, MatInputModule],
+  imports: [FormField, MatButtonModule, MatCardModule, MatFormFieldModule, MatInputModule, TranslatePipe],
   templateUrl: './create-entity.html',
   styleUrl: './create-entity.scss',
 })
 export class CreateEntity {
   private readonly entities = inject(EntityContext);
   private readonly router = inject(Router);
+  private readonly i18n = inject(I18n);
 
   /** True when shown because the user has no entity yet, rather than to add another. */
   readonly first = input(false);
 
   private readonly model = signal({ name: '', nif: '', cnaeCode: '', iaeEpigrafe: '' });
   protected readonly entityForm = form(this.model, (path) => {
-    required(path.name, { message: 'Name is required' });
-    required(path.nif, { message: 'NIF is required' });
+    required(path.name, { message: 'entity.error.nameRequired' });
+    required(path.nif, { message: 'entity.error.nifRequired' });
   });
 
   protected readonly error = signal('');
@@ -39,7 +42,7 @@ export class CreateEntity {
         await this.entities.create(this.payload());
         await this.router.navigateByUrl('/');
       } catch (failure) {
-        this.error.set(httpErrorMessage(failure));
+        this.error.set(httpErrorMessage(failure, this.i18n.t));
       } finally {
         this.submitting.set(false);
       }

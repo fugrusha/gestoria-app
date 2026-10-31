@@ -1,20 +1,17 @@
-<p class="note">
-  The annual amortization of these assets is included in your Modelo 130. Don't also enter the same depreciation as a gasto in the
-  "Amortizaciones" category, or it will be deducted twice.
-</p>
-
 <app-ledger-table
   [list]="list"
   [columns]="columns"
   [searchText]="searchText"
   [defaultSort]="defaultSort"
   [remove]="remove"
-  title="Bienes de inversión"
-  singular="bien"
-  plural="bienes"
-  filterPlaceholder="Description"
+  [title]="'assets.title' | t"
+  [singular]="'assets.singular' | t"
+  [plural]="'assets.plural' | t"
+  [filterPlaceholder]="'assets.filterPlaceholder' | t"
   [rowLabel]="rowLabel"
   [deleteMessage]="deleteMessage"
   (add)="edit()"
   (edit)="edit($event)"
-/>
+>
+  <p class="notice info">{{ 'assets.note' | t }}</p>
+</app-ledger-table>

@@ -7,22 +7,25 @@ import { MatInputModule } from '@angular/material/input';
 import { Router, RouterLink } from '@angular/router';
 import { AuthService } from '../core/auth';
 import { httpErrorMessage } from '../core/http-error';
+import { I18n } from '../core/i18n';
+import { TranslatePipe } from '../core/translate.pipe';
 
 @Component({
   selector: 'app-register',
-  imports: [FormField, MatButtonModule, MatCardModule, MatFormFieldModule, MatInputModule, RouterLink],
+  imports: [FormField, MatButtonModule, MatCardModule, MatFormFieldModule, MatInputModule, RouterLink, TranslatePipe],
   templateUrl: './register.html',
   styleUrl: './auth-card.scss',
 })
 export class Register {
   private readonly auth = inject(AuthService);
   private readonly router = inject(Router);
+  private readonly i18n = inject(I18n);
 
   private readonly model = signal({ fullName: '', email: '', password: '' });
   protected readonly registerForm = form(this.model, (path) => {
-    required(path.email, { message: 'Email is required' });
-    email(path.email, { message: 'Enter a valid email address' });
-    required(path.password, { message: 'Password is required' });
+    required(path.email, { message: 'auth.error.emailRequired' });
+    email(path.email, { message: 'auth.error.emailInvalid' });
+    required(path.password, { message: 'auth.error.passwordRequired' });
   });
 
   protected readonly error = signal('');
@@ -38,7 +41,7 @@ export class Register {
         await this.auth.register({ email, password, full_name: fullName.trim() || undefined });
         await this.router.navigateByUrl('/');
       } catch (failure) {
-        this.error.set(httpErrorMessage(failure, { 409: 'That email is already registered' }));
+        this.error.set(httpErrorMessage(failure, this.i18n.t, { 409: 'auth.register.taken' }));
       } finally {
         this.submitting.set(false);
       }

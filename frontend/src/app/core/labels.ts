@@ -1,30 +1,43 @@
 import type { components } from '../api/schema';
+import type { TranslationKey } from './i18n';
 
+type ExpenseCategory = components['schemas']['ExpenseCategory'];
 type OperationType = components['schemas']['OperationType'];
 type AmortizationMethod = components['schemas']['AmortizationMethod'];
 
-/** "servicios_profesionales" -> "Servicios profesionales". Display only: the stored value is unchanged. */
-export function humanize(value: string): string {
-  const text = value.replaceAll('_', ' ');
-  return text.charAt(0).toUpperCase() + text.slice(1);
-}
-
-export const OPERATION_LABELS: Record<OperationType, string> = {
-  taxable: 'Taxable',
-  exempt: 'Exempt',
-  non_subject: 'Non-subject',
-  reverse_charge: 'Reverse charge',
+/** Display names of the stored enum values, as translation keys. The stored value is unchanged. */
+export const CATEGORY_LABELS: Record<ExpenseCategory, TranslationKey> = {
+  alquiler: 'category.alquiler',
+  suministros: 'category.suministros',
+  material_oficina: 'category.material_oficina',
+  cuota_autonomos: 'category.cuota_autonomos',
+  servicios_profesionales: 'category.servicios_profesionales',
+  dietas_y_manutencion: 'category.dietas_y_manutencion',
+  desplazamientos: 'category.desplazamientos',
+  seguros: 'category.seguros',
+  publicidad_y_marketing: 'category.publicidad_y_marketing',
+  software_y_suscripciones: 'category.software_y_suscripciones',
+  formacion: 'category.formacion',
+  amortizaciones: 'category.amortizaciones',
+  otros_gastos: 'category.otros_gastos',
 };
 
-export const AMORTIZATION_LABELS: Record<AmortizationMethod, string> = {
-  monthly: 'Monthly',
-  quarterly: 'Quarterly',
-  full_year: 'Full year',
+export const OPERATION_LABELS: Record<OperationType, TranslationKey> = {
+  taxable: 'operation.taxable',
+  exempt: 'operation.exempt',
+  non_subject: 'operation.non_subject',
+  reverse_charge: 'operation.reverse_charge',
+};
+
+export const AMORTIZATION_LABELS: Record<AmortizationMethod, TranslationKey> = {
+  monthly: 'amortization.monthly',
+  quarterly: 'amortization.quarterly',
+  full_year: 'amortization.full_year',
 };
 
 /** What each method does in the year of acquisition; every later year counts a quarter of the annual amount per quarter. */
-export const AMORTIZATION_DESCRIPTIONS: Record<AmortizationMethod, string> = {
-  monthly: 'Acquisition year: 1/12 of the annual amount per month, from the acquisition month.',
-  quarterly: 'Acquisition year: 1/4 of the annual amount per quarter, from the acquisition quarter.',
-  full_year: 'Acquisition year: the whole annual amount from the acquisition quarter on. The most generous method.',
+export const AMORTIZATION_DESCRIPTIONS: Record<AmortizationMethod, TranslationKey> = {
+  monthly: 'amortization.monthly.description',
+  quarterly: 'amortization.quarterly.description',
+  full_year: 'amortization.full_year.description',
 };

@@ -1,19 +1,21 @@
 import { Component, input, model } from '@angular/core';
+import { MatButtonToggleChange, MatButtonToggleModule } from '@angular/material/button-toggle';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatSelectChange, MatSelectModule } from '@angular/material/select';
+import { TranslatePipe } from '../core/translate.pipe';
 import { Period, QUARTERS, Quarter, yearOptions } from './period';
 
 /**
- * Chooses a calendar year and quarter. Two-way bound (`[(period)]`) so the Modelo 303
- * and 390 screens can reuse it; a year-only report hides the quarter with `[showQuarter]="false"`
- * and reads only the year.
+ * Chooses a tax year (a select) and quarter (four toggles, all visible at once). Two-way bound
+ * (`[(period)]`) so every Modelo screen can reuse it; a year-only report hides the quarter with
+ * `[showQuarter]="false"` and reads only the year.
  */
 @Component({
   selector: 'app-period-selector',
-  imports: [MatFormFieldModule, MatSelectModule],
+  imports: [MatButtonToggleModule, MatFormFieldModule, MatSelectModule, TranslatePipe],
   template: `
-    <mat-form-field appearance="outline" subscriptSizing="dynamic">
-      <mat-label>Year</mat-label>
+    <mat-form-field appearance="outline" subscriptSizing="dynamic" class="year">
+      <mat-label>{{ 'period.year' | t }}</mat-label>
       <mat-select [value]="period().year" (selectionChange)="setYear($event)">
         @for (year of years; track year) {
           <mat-option [value]="year">{{ year }}</mat-option>
@@ -21,21 +23,27 @@ import { Period, QUARTERS, Quarter, yearOptions } from './period';
       </mat-select>
     </mat-form-field>
     @if (showQuarter()) {
-      <mat-form-field appearance="outline" subscriptSizing="dynamic">
-        <mat-label>Quarter</mat-label>
-        <mat-select [value]="period().quarter" (selectionChange)="setQuarter($event)">
-          @for (quarter of quarters; track quarter) {
-            <mat-option [value]="quarter">Q{{ quarter }}</mat-option>
-          }
-        </mat-select>
-      </mat-form-field>
+      <mat-button-toggle-group
+        [value]="period().quarter"
+        (change)="setQuarter($event)"
+        [hideSingleSelectionIndicator]="false"
+        [attr.aria-label]="'period.quarter' | t: { year: period().year }"
+      >
+        @for (quarter of quarters; track quarter) {
+          <mat-button-toggle [value]="quarter">{{ 'period.q' | t: { quarter } }}</mat-button-toggle>
+        }
+      </mat-button-toggle-group>
     }
   `,
   styles: `
     :host {
       display: flex;
       flex-wrap: wrap;
+      align-items: center;
       gap: 16px;
+    }
+    .year {
+      width: 160px;
     }
   `,
 })
@@ -50,7 +58,7 @@ export class PeriodSelector {
     this.period.update((period) => ({ ...period, year: event.value as number }));
   }
 
-  protected setQuarter(event: MatSelectChange): void {
+  protected setQuarter(event: MatButtonToggleChange): void {
     this.period.update((period) => ({ ...period, quarter: event.value as Quarter }));
   }
 }

@@ -7,6 +7,7 @@ import { RouterTestingHarness } from '@angular/router/testing';
 import { App } from './app';
 import { authGuard } from './core/auth-guard';
 import { TokenStore } from './core/token-store';
+import { LOCALE_KEY } from './core/storage-keys';
 
 @Component({ template: 'page' })
 class Page {}
@@ -16,6 +17,7 @@ const ENTITY = { id: 'a', name: 'Alpha', nif: 'X', owner_id: 'u', iva_regime: 'g
 describe('App shell', () => {
   beforeEach(async () => {
     localStorage.clear();
+    localStorage.setItem(LOCALE_KEY, 'en');
     await TestBed.configureTestingModule({
       imports: [App],
       providers: [
@@ -45,6 +47,9 @@ describe('App shell', () => {
     return fixture;
   }
 
+  /** A nav link's visible text, without its icon's ligature. */
+  const label = (link: Element | null) => link?.querySelector('.nav-label')?.textContent?.trim();
+
   it('should create the app', () => {
     expect(TestBed.createComponent(App).componentInstance).toBeTruthy();
   });
@@ -52,7 +57,7 @@ describe('App shell', () => {
   it('renders a Material toolbar with the app name', async () => {
     const fixture = TestBed.createComponent(App);
     await fixture.whenStable();
-    expect((fixture.nativeElement as HTMLElement).querySelector('mat-toolbar')?.textContent).toContain('Gestoria');
+    expect((fixture.nativeElement as HTMLElement).querySelector('mat-toolbar')?.textContent).toContain('Gestorito');
   });
 
   it('shows no navigation or sign-out while signed out', async () => {
@@ -66,11 +71,11 @@ describe('App shell', () => {
   it('links Gastos, Ingresos, Bienes and the Modelo screens and offers sign-out when signed in', async () => {
     const fixture = await signedInApp();
 
-    const links = [...(fixture.nativeElement as HTMLElement).querySelectorAll('nav a')].map((a) => [a.textContent?.trim(), a.getAttribute('href')]);
+    const links = [...(fixture.nativeElement as HTMLElement).querySelectorAll('nav a')].map((a) => [label(a), a.getAttribute('href')]);
     expect(links).toEqual([
-      ['Gastos', '/gastos'],
-      ['Ingresos', '/ingresos'],
-      ['Bienes', '/bienes'],
+      ['Expenses', '/gastos'],
+      ['Income', '/ingresos'],
+      ['Investment assets', '/bienes'],
       ['Modelo 130', '/modelo-130'],
       ['Modelo 303', '/modelo-303'],
       ['Modelo 390', '/modelo-390'],
@@ -85,7 +90,7 @@ describe('App shell', () => {
     await fixture.whenStable();
 
     const current = (fixture.nativeElement as HTMLElement).querySelector('nav a[aria-current=page]');
-    expect(current?.textContent?.trim()).toBe('Modelo 130');
+    expect(label(current)).toBe('Modelo 130');
   });
 
   it('marks the Ingresos link when that screen is current', async () => {
@@ -95,7 +100,7 @@ describe('App shell', () => {
     await fixture.whenStable();
 
     const current = (fixture.nativeElement as HTMLElement).querySelector('nav a[aria-current=page]');
-    expect(current?.textContent?.trim()).toBe('Ingresos');
+    expect(label(current)).toBe('Income');
   });
 
   it('marks the Bienes link when that screen is current', async () => {
@@ -105,7 +110,7 @@ describe('App shell', () => {
     await fixture.whenStable();
 
     const current = (fixture.nativeElement as HTMLElement).querySelector('nav a[aria-current=page]');
-    expect(current?.textContent?.trim()).toBe('Bienes');
+    expect(label(current)).toBe('Investment assets');
   });
 
   it('keeps visitors without a session out of every screen', async () => {
@@ -118,5 +123,34 @@ describe('App shell', () => {
     expect(TestBed.inject(Router).url).toBe('/login');
     await harness.navigateByUrl('/modelo-130');
     expect(TestBed.inject(Router).url).toBe('/login');
+  });
+
+  it('speaks Spanish by default and switches language from the shell', async () => {
+    localStorage.removeItem(LOCALE_KEY);
+    const fixture = await signedInApp();
+    const root = fixture.nativeElement as HTMLElement;
+    expect([...root.querySelectorAll('nav .nav-label')].map((el) => el.textContent?.trim()).slice(0, 3)).toEqual([
+      'Gastos',
+      'Ingresos',
+      'Bienes de inversión',
+    ]);
+    expect(document.documentElement.lang).toBe('es');
+
+    root.querySelector<HTMLButtonElement>('app-language-switcher button')!.click();
+    await fixture.whenStable();
+    [...document.querySelectorAll<HTMLButtonElement>('[role=menuitemradio]')].find((item) => item.lang === 'en')!.click();
+    await fixture.whenStable();
+
+    expect(root.querySelector('nav .nav-label')?.textContent?.trim()).toBe('Expenses');
+    expect(document.documentElement.lang).toBe('en');
+    expect(localStorage.getItem(LOCALE_KEY)).toBe('en');
+  });
+
+  it('shows the selected entity with its NIF', async () => {
+    const fixture = await signedInApp();
+    const switcher = (fixture.nativeElement as HTMLElement).querySelector('app-entity-switcher button')!;
+    expect(switcher.textContent).toContain('Alpha');
+    expect(switcher.querySelector('.nif')?.textContent).toBe('X');
+    expect(switcher.getAttribute('aria-label')).toBe('Active entity: Alpha, NIF X. Switch entity');
   });
 });

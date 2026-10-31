@@ -8,6 +8,7 @@ import { EntityContext, LegalEntity } from '../core/entity-context';
 import { TokenStore } from '../core/token-store';
 import { Modelo390View } from './modelo-390-view';
 import { Modelo303, Modelo390 } from './reports-data';
+import { LOCALE_KEY } from '../core/storage-keys';
 
 const entity = (id: string): LegalEntity => ({
   id,
@@ -104,6 +105,7 @@ describe('Modelo390View', () => {
 
   beforeEach(() => {
     localStorage.clear();
+    localStorage.setItem(LOCALE_KEY, 'en');
     TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting()] });
     backend = TestBed.inject(HttpTestingController);
   });
@@ -117,14 +119,15 @@ describe('Modelo390View', () => {
     // flush first: a harness call waits for pending requests
     await flush(req, FIXTURE);
     expect((await loader.getAllHarnesses(MatSelectHarness)).length).toBe(1);
+    expect(root.querySelector('mat-button-toggle-group')).toBeNull();
   });
 
   it('shows the annual figures in the 303 layout, exactly as the backend returned them', async () => {
     await flush(await open(), FIXTURE);
 
-    expect(annual('10 %')).toEqual(['2200.00', '220.00']);
-    expect(annual('21 %')).toEqual(['1000.00', '210.00']);
-    expect(annual('4 %')).toEqual(['0.00', '0.00']);
+    expect(annual('10%')).toEqual(['2,200.00', '220.00']);
+    expect(annual('21%')).toEqual(['1,000.00', '210.00']);
+    expect(annual('4%')).toEqual(['0.00', '0.00']);
     expect(annual('Total devengado')).toEqual(['', '999.99']);
     expect(annual('Operaciones interiores')).toEqual(['600.07', '100.03']);
     expect(annual('Resultado')).toEqual(['', '210.00']);
@@ -133,7 +136,7 @@ describe('Modelo390View', () => {
 
   it('shows another rate as its own row', async () => {
     await flush(await open(), { ...FIXTURE, devengado: [{ rate: '7.00', base: '100.00', cuota: '7.00' }] });
-    expect(annual('7.00 %')).toEqual(['100.00', '7.00']);
+    expect(annual('7%')).toEqual(['100.00', '7.00']);
   });
 
   it('shows the four quarterly results, a negative one as negative', async () => {
@@ -141,7 +144,7 @@ describe('Modelo390View', () => {
     expect(quarters()).toEqual([
       ['Q1', '100.00'],
       ['Q2', '50.00'],
-      ['Q3', '-20.00'],
+      ['Q3', '\u221220.00'],
       ['Q4', '70.00'],
     ]);
     expect(root.textContent).toContain('sum of these four quarters');
@@ -164,7 +167,7 @@ describe('Modelo390View', () => {
   it('does not sum or derive anything in the browser', async () => {
     await flush(await open(), FIXTURE);
     // the quarters add up to 200.00 and the rate rows to 430.00, and the backend's values are shown regardless
-    expect(root.textContent).not.toMatch(/(?<![\d.])200\.00/);
+    expect(root.textContent).not.toMatch(/(?<![\d.,])200\.00/);
     expect(root.textContent).not.toContain('430.00');
     expect(annual('Resultado')).toEqual(['', '210.00']);
   });
@@ -178,7 +181,7 @@ describe('Modelo390View', () => {
   it('states that it is the sum of the quarterly 303, does not cover every box, and is a draft', async () => {
     await flush(await open(), FIXTURE);
     const text = root.textContent!;
-    expect(text).toContain('sum of the year\'s four quarterly Modelo 303');
+    expect(text).toContain('sum of the year’s four quarterly Modelo 303');
     expect(text).toContain('not derived from the ledgers are not covered');
     expect(text).toContain('draft');
     expect(text).toContain('not a filed return');
@@ -244,5 +247,17 @@ describe('Modelo390View', () => {
     expect(yearOf(next)).toBe(year);
     await flush(next, { ...FIXTURE, resultado: '9.99' });
     expect(annual('Resultado')).toEqual(['', '9.99']);
+  });
+
+  it('reads in Spanish by default, with the year-only period control', async () => {
+    localStorage.removeItem(LOCALE_KEY);
+    await flush(await open(), FIXTURE);
+
+    expect(annual('10 %')).toEqual(['2.200,00', '220,00']);
+    expect(annual('Resultado')).toEqual(['', '210,00']);
+    expect(root.textContent).toContain('Resumen anual de');
+    expect(root.textContent).toContain('Resultado por trimestre');
+    expect(quarters().map(([quarter]) => quarter)).toEqual(['1T', '2T', '3T', '4T']);
+    expect(root.querySelector('mat-label')?.textContent).toContain('Ejercicio');
   });
 });

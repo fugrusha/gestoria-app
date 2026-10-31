@@ -15,6 +15,7 @@ import { EntityContext, LegalEntity } from '../core/entity-context';
 import { TokenStore } from '../core/token-store';
 import { AssetList } from './asset-list';
 import { Asset } from './assets-data';
+import { LOCALE_KEY } from '../core/storage-keys';
 
 const entity = (id: string): LegalEntity => ({
   id,
@@ -76,6 +77,7 @@ describe('AssetList', () => {
 
   beforeEach(() => {
     localStorage.clear();
+    localStorage.setItem(LOCALE_KEY, 'en');
     TestBed.configureTestingModule({
       providers: [
         provideHttpClient(),
@@ -96,36 +98,49 @@ describe('AssetList', () => {
       ]);
 
       const rows = await (await loader.getHarness(MatTableHarness)).getCellTextByIndex();
-      expect(rows.map((cells) => cells.slice(0, 5))).toEqual([['2026-01-15', 'MacBook Pro', '1234.50', '300.50', 'Full year']]);
-      expect(root.querySelector('h1')?.textContent).toBe('Bienes de inversión');
+      expect(rows.map((cells) => cells.slice(0, 5))).toEqual([['15/01/2026', 'MacBook Pro', '1,234.50', '300.50', 'Full year']]);
+      expect(root.querySelector('h1')?.textContent).toBe('Investment assets');
     });
 
     it('tells the user the amortization counts in Modelo 130 and must not be duplicated as a gasto, whether or not there are assets', async () => {
       const req = await open();
-      const note = () => root.querySelector('.note')!.textContent!;
+      const note = () => root.querySelector('.notice')!.textContent!;
       expect(note()).toContain('included in your Modelo 130');
 
       await flushRows(req, []);
       expect(note()).toContain('included in your Modelo 130');
-      expect(note()).toContain('as a gasto');
+      expect(note()).toContain('as an expense');
       expect(note()).toContain('Amortizaciones');
-      expect(root.textContent).toContain('No bienes yet');
+      expect(root.textContent).toContain('No assets yet');
+    });
+
+    it('reads in Spanish by default: heading, the double-deduction warning, method and amounts', async () => {
+      localStorage.removeItem(LOCALE_KEY);
+      const req = await open();
+      await flushRows(req, [asset('1', { acquisition_cost: '1234.50', annual_amortization_amount: '300.50', amortization_method: 'full_year' })]);
+
+      expect(root.querySelector('h1')?.textContent).toBe('Bienes de inversión');
+      expect(root.querySelector('.notice')!.textContent).toContain('Modelo 130');
+      expect(root.querySelector('.notice')!.textContent).toContain('«Amortizaciones»');
+      const rows = await (await loader.getHarness(MatTableHarness)).getCellTextByIndex();
+      expect(rows[0].slice(0, 5)).toEqual(['15/01/2026', 'MacBook Pro', '1.234,50', '300,50', 'Año completo']);
+      expect(root.querySelector('[aria-label="Editar bien MacBook Pro"]')).not.toBeNull();
     });
 
     it('shows a spinner, not an empty list, while loading', async () => {
       const req = await open();
       expect(root.querySelector('mat-spinner')).not.toBeNull();
-      expect(root.textContent).not.toContain('No bienes yet');
+      expect(root.textContent).not.toContain('No assets yet');
       await flushRows(req, []);
     });
 
     it('shows an empty state with a way to add the first asset', async () => {
       await flushRows(await open(), []);
-      expect(root.textContent).toContain('No bienes yet');
+      expect(root.textContent).toContain('No assets yet');
       expect(root.querySelector('table')).toBeNull();
 
-      await (await loader.getHarness(MatButtonHarness.with({ text: 'Add your first bien' }))).click();
-      expect(await (await overlay().getHarness(MatDialogHarness)).getText()).toContain('New bien');
+      await (await loader.getHarness(MatButtonHarness.with({ text: 'Add your first asset' }))).click();
+      expect(await (await overlay().getHarness(MatDialogHarness)).getText()).toContain('New asset');
       await (await overlay().getHarness(MatButtonHarness.with({ text: 'Cancel' }))).click();
     });
 
@@ -135,8 +150,8 @@ describe('AssetList', () => {
       await settle();
       await fixture.whenStable();
 
-      expect(root.querySelector('[role=alert]')?.textContent).toContain('Your bienes could not be loaded.');
-      expect(root.textContent).not.toContain('No bienes yet');
+      expect(root.querySelector('[role=alert]')?.textContent).toContain('Your assets could not be loaded.');
+      expect(root.textContent).not.toContain('No assets yet');
     });
 
     it('shows a not-found state when the backend answers 404 for the entity', async () => {
@@ -160,7 +175,7 @@ describe('AssetList', () => {
       await filter.setValue('desk');
       expect(await column('description')).toEqual(['Standing desk']);
       await filter.setValue('zzz');
-      expect(root.textContent).toContain('No bienes match the filter');
+      expect(root.textContent).toContain('No asset matches the search');
     });
 
     it('lists the newest acquisition first', async () => {
@@ -179,11 +194,11 @@ describe('AssetList', () => {
         asset('3', { description: 'Mid', acquisition_cost: '250.50' }),
       ]);
 
-      const header = await loader.getHarness(MatSortHeaderHarness.with({ label: 'Cost' }));
+      const header = await loader.getHarness(MatSortHeaderHarness.with({ label: 'Cost (€)' }));
       await header.click();
 
       expect(await column('description')).toEqual(['Small', 'Mid', 'Big']);
-      expect(await column('acquisition_cost')).toEqual(['99.90', '250.50', '1000.00']);
+      expect(await column('acquisition_cost')).toEqual(['99.90', '250.50', '1,000.00']);
     });
 
     it("shows the new entity's assets after switching and cancels the previous entity's pending request", async () => {
@@ -195,7 +210,7 @@ describe('AssetList', () => {
 
       expect(pendingForA.cancelled).toBe(true);
       expect(root.querySelector('mat-spinner')).not.toBeNull();
-      expect(root.textContent).not.toContain('No bienes yet');
+      expect(root.textContent).not.toContain('No assets yet');
 
       await flushRows(backend.expectOne('/api/v1/entities/b/assets'), [asset('9', { entity_id: 'b', description: 'Entity B asset' })]);
       expect(await column('description')).toEqual(['Entity B asset']);
@@ -208,7 +223,7 @@ describe('AssetList', () => {
 
     it('reloads the list after an asset is created', async () => {
       await flushRows(await open(), []);
-      await (await loader.getHarness(MatButtonHarness.with({ text: 'Add your first bien' }))).click();
+      await (await loader.getHarness(MatButtonHarness.with({ text: 'Add your first asset' }))).click();
 
       await (await field(/^Description/)).setValue('Standing desk');
       await (await field(/^Acquisition date/)).setValue('2026-04-01');
@@ -238,8 +253,8 @@ describe('AssetList', () => {
     it('opens the dialog pre-filled to edit and reloads the list once it is saved', async () => {
       await flushRows(await open(), [asset('1', { amortization_method: 'quarterly' })]);
 
-      await (await loader.getHarness(MatButtonHarness.with({ selector: '[aria-label="Edit bien MacBook Pro"]' }))).click();
-      expect(await (await overlay().getHarness(MatDialogHarness)).getText()).toContain('Edit bien');
+      await (await loader.getHarness(MatButtonHarness.with({ selector: '[aria-label="Edit asset MacBook Pro"]' }))).click();
+      expect(await (await overlay().getHarness(MatDialogHarness)).getText()).toContain('Edit asset');
       expect(await (await field(/^Description/)).getValue()).toBe('MacBook Pro');
 
       await (await field(/^Annual amortization/)).setValue('250');
@@ -259,8 +274,8 @@ describe('AssetList', () => {
     it('does not reload if the dialog is cancelled', async () => {
       await flushRows(await open(), [asset('1')]);
 
-      await (await loader.getHarness(MatButtonHarness.with({ text: 'Add bien' }))).click();
-      expect(await (await overlay().getHarness(MatDialogHarness)).getText()).toContain('New bien');
+      await (await loader.getHarness(MatButtonHarness.with({ text: /Add asset$/ }))).click();
+      expect(await (await overlay().getHarness(MatDialogHarness)).getText()).toContain('New asset');
       await (await overlay().getHarness(MatButtonHarness.with({ text: 'Cancel' }))).click();
       await settle();
 
@@ -270,7 +285,7 @@ describe('AssetList', () => {
     it('warns that past Modelo 130 quarters will change, and leaves the asset alone if cancelled', async () => {
       await flushRows(await open(), [asset('1')]);
 
-      await (await loader.getHarness(MatButtonHarness.with({ selector: '[aria-label="Delete bien MacBook Pro"]' }))).click();
+      await (await loader.getHarness(MatButtonHarness.with({ selector: '[aria-label="Delete asset MacBook Pro"]' }))).click();
       const text = await (await overlay().getHarness(MatDialogHarness)).getText();
       expect(text).toContain('MacBook Pro');
       expect(text).toContain('will no longer count in Modelo 130 for any quarter');
@@ -285,7 +300,7 @@ describe('AssetList', () => {
     it('deletes after confirmation and the asset disappears once the list is reloaded', async () => {
       await flushRows(await open(), [asset('1')]);
 
-      await (await loader.getHarness(MatButtonHarness.with({ selector: '[aria-label="Delete bien MacBook Pro"]' }))).click();
+      await (await loader.getHarness(MatButtonHarness.with({ selector: '[aria-label="Delete asset MacBook Pro"]' }))).click();
       await (await (await overlay().getHarness(MatDialogHarness)).getHarness(MatButtonHarness.with({ text: 'Delete' }))).click();
       await settle();
 
@@ -293,14 +308,14 @@ describe('AssetList', () => {
       await settle();
       await flushRows(backend.expectOne('/api/v1/entities/a/assets'), []);
 
-      expect(root.textContent).toContain('No bienes yet');
+      expect(root.textContent).toContain('No assets yet');
       expect(root.querySelector('table')).toBeNull();
     });
 
     it('keeps the asset and shows the failure when the backend rejects the deletion', async () => {
       await flushRows(await open(), [asset('1')]);
 
-      await (await loader.getHarness(MatButtonHarness.with({ selector: '[aria-label="Delete bien MacBook Pro"]' }))).click();
+      await (await loader.getHarness(MatButtonHarness.with({ selector: '[aria-label="Delete asset MacBook Pro"]' }))).click();
       await (await (await overlay().getHarness(MatDialogHarness)).getHarness(MatButtonHarness.with({ text: 'Delete' }))).click();
       await settle();
 

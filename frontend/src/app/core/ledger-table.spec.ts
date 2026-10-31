@@ -12,6 +12,10 @@ import { MatSnackBarHarness } from '@angular/material/snack-bar/testing';
 import { MatSortHeaderHarness } from '@angular/material/sort/testing';
 import { MatTableHarness } from '@angular/material/table/testing';
 import { LedgerColumn, LedgerTable } from './ledger-table';
+import { LOCALE_KEY } from './storage-keys';
+
+// The specs read the English copy; Spanish, the default, is covered where it matters.
+beforeEach(() => localStorage.setItem(LOCALE_KEY, 'en'));
 
 interface Thing {
   id: string;
@@ -133,7 +137,7 @@ describe('LedgerTable', () => {
 
     it('emits add from the header button', async () => {
       await flushRows(await open(), [thing('1')]);
-      await (await loader.getHarness(MatButtonHarness.with({ text: 'Add thing' }))).click();
+      await (await loader.getHarness(MatButtonHarness.with({ text: /Add thing$/ }))).click();
       expect(host.added).toBe(1);
     });
 
@@ -177,7 +181,7 @@ describe('LedgerTable', () => {
       await filter.setValue('');
       expect(await names()).toEqual(['Alpha', 'Beta']);
       await filter.setValue('zzz');
-      expect(root.textContent).toContain('No things match the filter');
+      expect(root.textContent).toContain('No thing matches the search');
     });
 
     it('starts on the default sort and sorts text columns by locale order', async () => {

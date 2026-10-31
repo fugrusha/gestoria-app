@@ -7,9 +7,11 @@ import { MatInputModule } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
 import { amortizationMethodValues } from '../api/schema';
 import { httpErrorMessage } from '../core/http-error';
+import { I18n } from '../core/i18n';
 import { AMORTIZATION_DESCRIPTIONS, AMORTIZATION_LABELS } from '../core/labels';
 import { parseDecimalInput } from '../core/money';
 import { validateMoney, validateNotAbove, validatePositiveMoney } from '../core/money-validation';
+import { TranslatePipe } from '../core/translate.pipe';
 import { Asset, AssetInput, AssetsData } from './assets-data';
 
 export interface AssetDialogData {
@@ -23,7 +25,7 @@ type AmortizationMethod = AssetInput['amortization_method'] & string;
 /** Closes with the saved asset, or with nothing when cancelled. */
 @Component({
   selector: 'app-asset-dialog',
-  imports: [FormField, MatButtonModule, MatDialogModule, MatFormFieldModule, MatInputModule, MatSelectModule],
+  imports: [FormField, MatButtonModule, MatDialogModule, MatFormFieldModule, MatInputModule, MatSelectModule, TranslatePipe],
   templateUrl: './asset-dialog.html',
   styleUrl: './asset-dialog.scss',
 })
@@ -31,6 +33,7 @@ export class AssetDialog {
   private readonly data = inject<AssetDialogData>(MAT_DIALOG_DATA);
   private readonly dialogRef = inject<MatDialogRef<AssetDialog, Asset>>(MatDialogRef);
   private readonly assets = inject(AssetsData);
+  private readonly i18n = inject(I18n);
 
   protected readonly editing = this.data.asset !== undefined;
   protected readonly methods = amortizationMethodValues;
@@ -40,14 +43,14 @@ export class AssetDialog {
   // The model holds what the user typed; money stays text until it is sent.
   private readonly model = signal(this.initial());
   protected readonly assetForm = form(this.model, (path) => {
-    required(path.description, { message: 'Description is required' });
-    required(path.acquisitionDate, { message: 'Date is required' });
-    required(path.acquisitionCost, { message: 'Acquisition cost is required' });
+    required(path.description, { message: 'assets.error.description' });
+    required(path.acquisitionDate, { message: 'field.error.date' });
+    required(path.acquisitionCost, { message: 'assets.error.cost' });
     validateMoney(path.acquisitionCost);
-    validatePositiveMoney(path.acquisitionCost, 'Acquisition cost must be above zero');
-    required(path.annualAmortization, { message: 'Annual amortization is required' });
+    validatePositiveMoney(path.acquisitionCost, 'assets.error.costPositive');
+    required(path.annualAmortization, { message: 'assets.error.annual' });
     validateMoney(path.annualAmortization);
-    validateNotAbove(path.annualAmortization, path.acquisitionCost, 'Annual amortization cannot exceed the acquisition cost');
+    validateNotAbove(path.annualAmortization, path.acquisitionCost, 'assets.error.annualAbove');
   });
 
   protected readonly error = signal('');
@@ -65,7 +68,7 @@ export class AssetDialog {
         this.dialogRef.close(saved);
       } catch (failure) {
         // stay open with the user's input intact
-        this.error.set(httpErrorMessage(failure));
+        this.error.set(httpErrorMessage(failure, this.i18n.t));
       } finally {
         this.submitting.set(false);
       }

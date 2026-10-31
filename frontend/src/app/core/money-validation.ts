@@ -6,17 +6,19 @@ type StringPath<K extends PathKind> = SchemaPath<string, SchemaPathRules.Support
 /**
  * Signal Forms rules for money and percentage fields held as the user's text.
  * An empty value passes: pair these with `required` where the field is mandatory.
+ * Every `message` is a translation key: templates show it with the `t` pipe, so it follows
+ * a language change while the form is open.
  */
-export function validateMoney<K extends PathKind>(path: StringPath<K>, message = 'Enter an amount like 1234.50'): void {
+export function validateMoney<K extends PathKind>(path: StringPath<K>, message = 'validation.money'): void {
   validate(path, ({ value }) => (isValid(value(), parseDecimalInput) ? undefined : { kind: 'money', message }));
 }
 
-export function validatePercentage<K extends PathKind>(path: StringPath<K>, message = 'Enter a percentage from 0 to 100'): void {
+export function validatePercentage<K extends PathKind>(path: StringPath<K>, message = 'validation.percentage'): void {
   validate(path, ({ value }) => (isValid(value(), parsePercentageInput) ? undefined : { kind: 'percentage', message }));
 }
 
 /** The amount must be above zero. Malformed text is left to {@link validateMoney}. */
-export function validatePositiveMoney<K extends PathKind>(path: StringPath<K>, message = 'Enter an amount above zero'): void {
+export function validatePositiveMoney<K extends PathKind>(path: StringPath<K>, message = 'validation.positive'): void {
   validate(path, ({ value }) => (compareMoney(value(), '0') === 0 ? { kind: 'positive', message } : undefined));
 }
 

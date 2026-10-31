@@ -1,19 +1,23 @@
 import { Component, inject } from '@angular/core';
 import { MatDialog } from '@angular/material/dialog';
 import { Sort } from '@angular/material/sort';
+import { formatDate } from '../core/dates';
 import { EntityContext } from '../core/entity-context';
-import { humanize } from '../core/labels';
+import { I18n } from '../core/i18n';
+import { CATEGORY_LABELS } from '../core/labels';
 import { LedgerColumn, LedgerTable } from '../core/ledger-table';
+import { TranslatePipe } from '../core/translate.pipe';
 import { ExpenseDialog } from './expense-dialog';
 import { Expense, ExpensesData } from './expenses-data';
 
 @Component({
   selector: 'app-expense-list',
-  imports: [LedgerTable],
+  imports: [LedgerTable, TranslatePipe],
   templateUrl: './expense-list.html',
 })
 export class ExpenseList {
   private readonly entities = inject(EntityContext);
+  private readonly i18n = inject(I18n);
   private readonly data = inject(ExpensesData);
   private readonly dialog = inject(MatDialog);
 
@@ -21,23 +25,27 @@ export class ExpenseList {
   protected readonly list = this.data.list(() => this.entities.selected()?.id);
 
   protected readonly columns: LedgerColumn<Expense>[] = [
-    { key: 'expense_date', header: 'Date', value: (expense) => expense.expense_date },
-    { key: 'provider_name', header: 'Provider', value: (expense) => expense.provider_name },
-    { key: 'category', header: 'Category', value: (expense) => humanize(expense.category) },
-    { key: 'base_amount', header: 'Base', value: (expense) => expense.base_amount, kind: 'money' },
-    { key: 'iva_amount', header: 'IVA', value: (expense) => expense.iva_amount, kind: 'money' },
-    { key: 'total_amount', header: 'Total', value: (expense) => expense.total_amount, kind: 'money' },
+    { key: 'expense_date', header: 'expenses.col.date', value: (expense) => expense.expense_date, kind: 'date' },
+    { key: 'provider_name', header: 'expenses.col.provider', value: (expense) => expense.provider_name },
+    { key: 'category', header: 'expenses.col.category', value: (expense) => this.category(expense) },
+    { key: 'base_amount', header: 'expenses.col.base', value: (expense) => expense.base_amount, kind: 'money' },
+    { key: 'iva_amount', header: 'expenses.col.iva', value: (expense) => expense.iva_amount, kind: 'money' },
+    { key: 'total_amount', header: 'expenses.col.total', value: (expense) => expense.total_amount, kind: 'money' },
   ];
   protected readonly defaultSort: Sort = { active: 'expense_date', direction: 'desc' };
   protected readonly searchText = (expense: Expense) => [
     expense.provider_name,
     expense.description ?? '',
     expense.provider_tax_id ?? '',
-    humanize(expense.category),
+    this.category(expense),
   ];
-  protected readonly rowLabel = (expense: Expense) => `gasto from ${expense.provider_name}`;
+  protected readonly rowLabel = (expense: Expense) => this.i18n.t('expenses.rowLabel', { provider: expense.provider_name });
   protected readonly deleteMessage = (expense: Expense) =>
-    `Delete the ${expense.expense_date} gasto from ${expense.provider_name}? This cannot be undone.`;
+    this.i18n.t('expenses.deleteMessage', { date: formatDate(expense.expense_date), provider: expense.provider_name });
+
+  private category(expense: Expense): string {
+    return this.i18n.t(CATEGORY_LABELS[expense.category]);
+  }
 
   protected readonly remove = (expense: Expense): Promise<void> => {
     const entityId = this.entities.selected()?.id;

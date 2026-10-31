@@ -29,7 +29,7 @@ describe('validatePositiveMoney', () => {
 
   it('leaves empty and malformed text to the other rules', () => {
     expect(setup('').messages('cost')).toEqual([]);
-    expect(setup('abc').messages('cost')).toEqual(['Enter an amount like 1234.50']);
+    expect(setup('abc').messages('cost')).toEqual(['validation.money']);
   });
 });
 

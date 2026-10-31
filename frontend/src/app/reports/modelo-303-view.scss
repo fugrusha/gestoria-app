@@ -1,16 +1,62 @@
-.page-header h1 {
-  margin: 0 0 16px;
-}
-
-.note {
-  color: var(--mat-sys-on-surface-variant);
+// The resultado comes first: it is what the user files.
+.result {
+  max-width: 720px;
   margin: 16px 0;
+  padding: 20px 24px;
+  border-radius: var(--gs-radius-lg);
+  border: 1px solid var(--gs-outline-variant);
+  background: var(--gs-surface);
+
+  &.pay {
+    border-inline-start: 6px solid var(--gs-outflow);
+  }
+
+  &.offset {
+    border-inline-start: 6px solid var(--gs-inflow);
+  }
+
+  p {
+    margin: 0;
+  }
 }
 
-.state {
+.result-head {
   display: flex;
-  flex-direction: column;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 12px;
+
+  h2 {
+    margin: 0;
+    font-size: 1rem;
+    font-weight: 600;
+  }
+}
+
+.casilla {
+  color: var(--gs-text-2);
+}
+
+.result-amount {
+  margin-top: 4px;
+  font-size: 2rem;
+  line-height: 2.5rem;
+  font-weight: 600;
+}
+
+.result-gloss {
+  color: var(--gs-text-2);
+}
+
+.result-actions {
+  display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 16px;
-  padding: 48px 0;
+  gap: 12px;
+  margin-top: 16px;
+}
+
+.copied {
+  color: var(--gs-success);
+  font-size: 0.875rem;
 }

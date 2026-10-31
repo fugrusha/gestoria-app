@@ -1,6 +1,8 @@
-import { Component, computed, input } from '@angular/core';
+import { Component, computed, inject, input } from '@angular/core';
+import { I18n } from '../core/i18n';
 import { MoneyPipe } from '../core/money.pipe';
-import { compareMoney, isNegative } from '../core/money';
+import { compareMoney, formatPercent, isNegative } from '../core/money';
+import { TranslatePipe } from '../core/translate.pipe';
 import { Modelo303 } from './reports-data';
 
 /** What the Modelo 303 and the Modelo 390 share: the figures of one set of IVA operations. */
@@ -34,37 +36,42 @@ interface RateRow {
  */
 @Component({
   selector: 'app-iva-summary',
-  imports: [MoneyPipe],
+  imports: [MoneyPipe, TranslatePipe],
   templateUrl: './iva-summary.html',
   styleUrl: './iva-summary.scss',
 })
 export class IvaSummary {
+  private readonly i18n = inject(I18n);
+
   readonly figures = input.required<IvaFigures>();
   /** Say whether the resultado is an amount to pay or to offset; the 390 is not a filing of its own. */
   readonly labelResult = input(true);
+  /** Include the resultado row; the 303 shows it once, first, in its result card instead. */
+  readonly showResult = input(true);
 
   /** 4 %, 10 % and 21 % always, then every other rate the backend returned, as returned. */
   protected readonly devengadoRows = computed<RateRow[]>(() => {
     const lines = this.figures().devengado;
+    const locale = this.i18n.locale();
     const fixed = FIXED_RATES.map((rate) => {
       const line = lines.find((candidate) => compareMoney(candidate.rate, rate) === 0);
-      return { label: `${rate} %`, base: line?.base ?? '0.00', cuota: line?.cuota ?? '0.00' };
+      return { label: formatPercent(rate, locale), base: line?.base ?? '0.00', cuota: line?.cuota ?? '0.00' };
     });
     const others = lines
       .filter((line) => !FIXED_RATES.some((rate) => compareMoney(line.rate, rate) === 0))
-      .map((line) => ({ label: `${line.rate} %`, base: line.base, cuota: line.cuota }));
+      .map((line) => ({ label: formatPercent(line.rate, locale), base: line.base, cuota: line.cuota }));
     return [...fixed, ...others];
   });
 
-  /** Only a label: the value shown is always the backend's string. */
+  /** Only a label, as a translation key: the value shown is always the backend's string. */
   protected readonly resultLabel = computed(() => {
     if (!this.labelResult()) {
       return undefined;
     }
     const resultado = this.figures().resultado;
     if (isNegative(resultado)) {
-      return 'to offset';
+      return 'iva.toOffset';
     }
-    return compareMoney(resultado, '0') === 0 ? undefined : 'to pay';
+    return compareMoney(resultado, '0') === 0 ? undefined : 'iva.toPay';
   });
 }

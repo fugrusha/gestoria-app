@@ -3,12 +3,13 @@ import { HttpTestingController, TestRequest, provideHttpClientTesting } from '@a
 import { HarnessLoader, manualChangeDetection } from '@angular/cdk/testing';
 import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { MatSelectHarness } from '@angular/material/select/testing';
+import { MatButtonToggleGroupHarness } from '@angular/material/button-toggle/testing';
 import { EntityContext, LegalEntity } from '../core/entity-context';
 import { TokenStore } from '../core/token-store';
 import { Modelo130View } from './modelo-130-view';
 import { defaultPeriod } from './period';
 import { Modelo130 } from './reports-data';
+import { LOCALE_KEY } from '../core/storage-keys';
 
 const entity = (id: string): LegalEntity => ({
   id,
@@ -72,11 +73,16 @@ describe('Modelo130View', () => {
     await fixture.whenStable();
   }
 
+  /** The quarter toggle labelled `text`, e.g. "Q3". */
+  const quarterToggle = async (text: string) =>
+    (await loader.getHarness(MatButtonToggleGroupHarness)).getToggles({ text }).then(([toggle]) => toggle);
+
   const rowsText = () =>
     [...root.querySelectorAll('table.figures tr')].map((row) => [row.querySelector('th')!.textContent!.trim(), row.querySelector('td')!.textContent!.trim()]);
 
   beforeEach(() => {
     localStorage.clear();
+    localStorage.setItem(LOCALE_KEY, 'en');
     TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting()] });
     backend = TestBed.inject(HttpTestingController);
   });
@@ -95,16 +101,16 @@ describe('Modelo130View', () => {
     await flush(await open(), FIXTURE);
 
     expect(rowsText()).toEqual([
-      ['Ingresos computables', '2000.00'],
+      ['Ingresos computables', '2,000.00'],
       ['Gastos deducibles', '200.00'],
       ['De los cuales, amortizaciones', '75.07'],
-      ['Rendimiento neto', '1111.11'],
-      ['Gastos de difícil justificación (5 %)', '90.01'],
-      ['Base del pago fraccionado', '1710.02'],
-      ['Pago fraccionado (20 %)', '342.03'],
+      ['Rendimiento neto', '1,111.11'],
+      ['Gastos de difícil justificación (5%)', '90.01'],
+      ['Base del pago fraccionado', '1,710.02'],
+      ['Pago fraccionado (20%)', '342.03'],
       ['Retenciones soportadas', '300.04'],
       ['Pagos de trimestres anteriores', '21.05'],
-      ['A ingresar', '21.06'],
+      ['A ingresar', '€21.06'],
     ]);
   });
 
@@ -124,22 +130,22 @@ describe('Modelo130View', () => {
   it('does not derive or adjust any figure in the browser', async () => {
     await flush(await open(), FIXTURE);
     // 2000.00 - 200.00 would be 1800.00; the inconsistent fixture shows the backend's value is used as is
-    expect(root.textContent).toContain('1111.11');
-    expect(root.textContent).not.toContain('1800.00');
+    expect(root.textContent).toContain('1,111.11');
+    expect(root.textContent).not.toContain('1,800.00');
   });
 
   it('shows zero and negative values as returned', async () => {
     await flush(await open(), { ...FIXTURE, rendimiento_neto: '-50.00', a_ingresar: '0.00', pago_fraccionado: '0.00' });
     const rows = Object.fromEntries(rowsText());
-    expect(rows['Rendimiento neto']).toBe('-50.00');
-    expect(rows['A ingresar']).toBe('0.00');
-    expect(rows['Pago fraccionado (20 %)']).toBe('0.00');
+    expect(rows['Rendimiento neto']).toBe('\u221250.00');
+    expect(rows['A ingresar']).toBe('€0.00');
+    expect(rows['Pago fraccionado (20%)']).toBe('0.00');
   });
 
   it('states that it is year to date and a draft', async () => {
     await flush(await open(), FIXTURE);
     const text = root.textContent!;
-    expect(text).toContain('Year to date: 1 January to');
+    expect(text).toContain(`Year to date: 01/01/${defaultPeriod().year} to`);
     expect(text).toContain('draft');
     expect(text).toContain('not a filed return');
   });
@@ -174,23 +180,21 @@ describe('Modelo130View', () => {
     const { year } = defaultPeriod();
     await flush(first, FIXTURE);
 
-    const [, quarter] = await loader.getAllHarnesses(MatSelectHarness);
     const target = defaultPeriod().quarter === 3 ? 'Q4' : 'Q3';
-    await quarter.open();
     // picking a quarter fires a request; the harness must not wait for it to settle
-    await manualChangeDetection(() => quarter.clickOptions({ text: target }));
+    await manualChangeDetection(async () => (await quarterToggle(target)).check());
     await settle();
 
     // the new request is in flight: the old figures are gone and nothing stands in for them
     expect(root.querySelector('mat-spinner')).not.toBeNull();
     expect(root.querySelector('table.figures')).toBeNull();
-    expect(root.textContent).not.toContain('1111.11');
+    expect(root.textContent).not.toContain('1,111.11');
 
     const next = report('a');
     expect(yearOf(next)).toBe(year);
     expect(quarterOf(next)).toBe(Number(target.slice(1)));
     await flush(next, { ...FIXTURE, period: `${year}-T${target.slice(1)}`, a_ingresar: '77.00' });
-    expect(Object.fromEntries(rowsText())['A ingresar']).toBe('77.00');
+    expect(Object.fromEntries(rowsText())['A ingresar']).toBe('€77.00');
   });
 
   it('cancels a slow request when the period changes, so a late reply cannot replace newer figures', async () => {
@@ -198,15 +202,13 @@ describe('Modelo130View', () => {
 
     // manual mode: the harness must not wait for the pending request to settle
     await manualChangeDetection(async () => {
-      const [, quarter] = await loader.getAllHarnesses(MatSelectHarness);
-      await quarter.open();
-      await quarter.clickOptions({ text: defaultPeriod().quarter === 1 ? 'Q2' : 'Q1' });
+      await (await quarterToggle(defaultPeriod().quarter === 1 ? 'Q2' : 'Q1')).check();
     });
     await settle();
 
     expect(slow.cancelled).toBe(true);
     await flush(report('a'), { ...FIXTURE, a_ingresar: '5.00' });
-    expect(Object.fromEntries(rowsText())['A ingresar']).toBe('5.00');
+    expect(Object.fromEntries(rowsText())['A ingresar']).toBe('€5.00');
   });
 
   it('shows the same period for the newly selected entity and drops the previous entity\'s figures', async () => {
@@ -223,6 +225,18 @@ describe('Modelo130View', () => {
     expect(yearOf(next)).toBe(year);
     expect(quarterOf(next)).toBe(quarter);
     await flush(next, { ...FIXTURE, a_ingresar: '9.99' });
-    expect(Object.fromEntries(rowsText())['A ingresar']).toBe('9.99');
+    expect(Object.fromEntries(rowsText())['A ingresar']).toBe('€9.99');
+  });
+
+  it('reads in Spanish by default: labels, grouping, euro sign and the draft notice', async () => {
+    localStorage.removeItem(LOCALE_KEY);
+    await flush(await open(), FIXTURE);
+
+    const rows = rowsText();
+    expect(rows[0]).toEqual(['Ingresos computables', '2.000,00']);
+    expect(rows[4]).toEqual(['Gastos de difícil justificación (5\u00a0%)', '90,01']);
+    expect(rows[9]).toEqual(['A ingresar', '21,06\u00a0€']);
+    expect(root.textContent).toContain('Acumulado del año');
+    expect(root.textContent).toContain('borrador');
   });
 });
