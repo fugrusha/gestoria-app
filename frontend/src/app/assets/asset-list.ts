@@ -27,7 +27,7 @@ export class AssetList {
 
   protected readonly columns: LedgerColumn<Asset>[] = [
     { key: 'acquisition_date', header: 'assets.col.date', value: (asset) => asset.acquisition_date, kind: 'date' },
-    { key: 'description', header: 'assets.col.description', value: (asset) => asset.description },
+    { key: 'description', header: 'assets.col.description', value: (asset) => this.description(asset) },
     { key: 'acquisition_cost', header: 'assets.col.cost', value: (asset) => asset.acquisition_cost, kind: 'money' },
     {
       key: 'annual_amortization_amount',
@@ -41,7 +41,15 @@ export class AssetList {
   protected readonly searchText = (asset: Asset) => [asset.description];
   protected readonly rowLabel = (asset: Asset) => this.i18n.t('assets.rowLabel', { description: asset.description });
   protected readonly deleteMessage = (asset: Asset) =>
-    this.i18n.t('assets.deleteMessage', { date: formatDate(asset.acquisition_date), description: asset.description });
+    this.i18n.t(asset.expense_id ? 'assets.deleteMessageLinked' : 'assets.deleteMessage', {
+      date: formatDate(asset.acquisition_date),
+      description: asset.description,
+    });
+
+  /** The description, marked when the asset comes from a gasto so the row says its cost is the invoice's. */
+  private description(asset: Asset): string {
+    return asset.expense_id ? `${asset.description} · ${this.i18n.t('assets.fromExpenseMark')}` : asset.description;
+  }
 
   protected readonly remove = (asset: Asset): Promise<void> => {
     const entityId = this.entities.selected()?.id;

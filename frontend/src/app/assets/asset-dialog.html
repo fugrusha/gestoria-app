@@ -22,10 +22,17 @@
       <mat-form-field appearance="outline">
         <mat-label>{{ 'assets.field.cost' | t }}</mat-label>
         <input matInput inputmode="decimal" [formField]="assetForm.acquisitionCost" />
+        @if (linked) {
+          <mat-hint>{{ 'assets.costLinked' | t }}</mat-hint>
+        }
         @if (assetForm.acquisitionCost().touched() && assetForm.acquisitionCost().errors().length) {
           <mat-error>{{ assetForm.acquisitionCost().errors()[0].message | t }}</mat-error>
         }
       </mat-form-field>
+
+      @if (linked) {
+        <p class="cost-link wide"><a routerLink="/gastos" mat-dialog-close>{{ 'assets.costLinked.link' | t }}</a></p>
+      }
 
       <mat-form-field appearance="outline">
         <mat-label>{{ 'assets.field.annual' | t }}</mat-label>

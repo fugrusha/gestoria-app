@@ -281,3 +281,61 @@ def test_303_and_390_ignore_assets(client):
             client, headers, without_asset, quarter=quarter
         )
     assert _modelo_390(client, headers, with_asset) == _modelo_390(client, headers, without_asset)
+
+
+# --- A gasto that has an asset counts in the IVA reports like any other gasto ---
+
+
+def _laptop(client, headers, entity_id, on="2026-02-10"):
+    payload = {
+        "category": "material_oficina",
+        "provider_name": "PCComponentes",
+        "expense_date": on,
+        "base_amount": "1500.00",
+        "asset": {"annual_amortization_amount": "300.00"},
+    }
+    response = client.post(f"/api/v1/entities/{entity_id}/expenses", json=payload, headers=headers)
+    assert response.status_code == 201, response.text
+
+
+def test_303_counts_a_gasto_with_an_asset_in_its_invoice_quarter(setup):
+    client, headers, entity_id = setup
+    _laptop(client, headers, entity_id)
+
+    report = _modelo_303(client, headers, entity_id, quarter=1)
+
+    assert _lines(report["soportado"]) == [(Decimal("21"), "1500.00", "315.00")]
+    assert report["total_soportado_base"] == "1500.00"
+    assert report["total_soportado_deducible"] == "315.00"
+
+
+def test_303_does_not_repeat_it_in_later_quarters_while_the_asset_amortizes(setup):
+    client, headers, entity_id = setup
+    _laptop(client, headers, entity_id)
+
+    for quarter in (2, 3, 4):
+        report = _modelo_303(client, headers, entity_id, quarter=quarter)
+        assert report["soportado"] == []
+        assert report["total_soportado_deducible"] == "0.00"
+
+
+def test_390_counts_it_once(setup):
+    client, headers, entity_id = setup
+    _laptop(client, headers, entity_id)
+
+    report = _modelo_390(client, headers, entity_id)
+
+    assert _lines(report["soportado"]) == [(Decimal("21"), "1500.00", "315.00")]
+    assert report["total_soportado_base"] == "1500.00"
+    assert report["total_soportado_deducible"] == "315.00"
+
+
+def test_deleting_the_asset_leaves_303_and_390_unchanged(setup):
+    client, headers, entity_id = setup
+    _laptop(client, headers, entity_id)
+    before = (_modelo_303(client, headers, entity_id, quarter=1), _modelo_390(client, headers, entity_id))
+    asset_id = client.get(f"/api/v1/entities/{entity_id}/assets", headers=headers).json()[0]["id"]
+
+    client.delete(f"/api/v1/entities/{entity_id}/assets/{asset_id}", headers=headers)
+
+    assert (_modelo_303(client, headers, entity_id, quarter=1), _modelo_390(client, headers, entity_id)) == before

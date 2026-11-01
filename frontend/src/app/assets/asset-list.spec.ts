@@ -34,6 +34,7 @@ const asset = (id: string, over: Partial<Asset> = {}): Asset => ({
   acquisition_cost: '2400.00',
   annual_amortization_amount: '300.00',
   amortization_method: 'monthly',
+  expense_id: null,
   ...over,
 });
 
@@ -125,6 +126,36 @@ describe('AssetList', () => {
       const rows = await (await loader.getHarness(MatTableHarness)).getCellTextByIndex();
       expect(rows[0].slice(0, 5)).toEqual(['15/01/2026', 'MacBook Pro', '1.234,50', '300,50', 'Año completo']);
       expect(root.querySelector('[aria-label="Editar bien MacBook Pro"]')).not.toBeNull();
+    });
+
+    it('marks an asset that comes from a gasto and no other', async () => {
+      await flushRows(await open(), [asset('1', { expense_id: 'x1' }), asset('2', { description: 'Standing desk' })]);
+
+      expect((await column('description')).sort()).toEqual(['MacBook Pro · from a gasto', 'Standing desk']);
+    });
+
+    it('marks it in Spanish too', async () => {
+      localStorage.removeItem(LOCALE_KEY);
+      await flushRows(await open(), [asset('1', { expense_id: 'x1' })]);
+
+      expect(await column('description')).toEqual(['MacBook Pro · de un gasto']);
+    });
+
+    it('tells the user an asset entered on its own carries no IVA into Modelo 303, and where to enter a purchase instead', async () => {
+      await flushRows(await open(), []);
+
+      const note = root.querySelector('.notice')!.textContent!;
+      expect(note).toContain('carries no IVA into Modelo 303');
+      expect(note).toContain('enter it in Gastos and mark it as amortized');
+    });
+
+    it('says the same in Spanish', async () => {
+      localStorage.removeItem(LOCALE_KEY);
+      await flushRows(await open(), []);
+
+      const note = root.querySelector('.notice')!.textContent!;
+      expect(note).toContain('no lleva su IVA al Modelo 303');
+      expect(note).toContain('regístrala en Gastos y marca que se amortiza');
     });
 
     it('shows a spinner, not an empty list, while loading', async () => {
@@ -295,6 +326,29 @@ describe('AssetList', () => {
 
       backend.expectNone(() => true);
       expect(await column('description')).toEqual(['MacBook Pro']);
+    });
+
+    it('says the gasto stays and counts as a current expense when the asset comes from one', async () => {
+      await flushRows(await open(), [asset('1', { expense_id: 'x1' })]);
+
+      await (await loader.getHarness(MatButtonHarness.with({ selector: '[aria-label="Delete asset MacBook Pro"]' }))).click();
+      const text = await (await overlay().getHarness(MatDialogHarness)).getText();
+      expect(text).toContain('will no longer count in Modelo 130 for any quarter');
+      expect(text).toContain('The gasto is not deleted and will count in Modelo 130 as a current expense');
+
+      await (await overlay().getHarness(MatButtonHarness.with({ text: 'Cancel' }))).click();
+      await settle();
+      backend.expectNone(() => true);
+    });
+
+    it('does not mention a gasto when the asset has none', async () => {
+      await flushRows(await open(), [asset('1')]);
+
+      await (await loader.getHarness(MatButtonHarness.with({ selector: '[aria-label="Delete asset MacBook Pro"]' }))).click();
+      expect(await (await overlay().getHarness(MatDialogHarness)).getText()).not.toContain('gasto');
+
+      await (await overlay().getHarness(MatButtonHarness.with({ text: 'Cancel' }))).click();
+      await settle();
     });
 
     it('deletes after confirmation and the asset disappears once the list is reloaded', async () => {

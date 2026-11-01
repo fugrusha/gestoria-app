@@ -2,3 +2,15 @@ mat-dialog-content {
   // room for the hints under the default-valued fields
   padding-bottom: 8px;
 }
+
+.amortize {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.amortize-note {
+  margin: 0;
+  color: var(--gs-text-2);
+  font-size: 0.875rem;
+}

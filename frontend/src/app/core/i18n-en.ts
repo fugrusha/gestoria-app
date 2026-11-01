@@ -139,6 +139,19 @@ export const EN: Record<TranslationKey, string> = {
   'expenses.error.category': 'Category is required',
   'expenses.error.provider': 'Provider is required',
   'expenses.error.deductible': 'Deductible percentage is required',
+  'expenses.amortize.label': 'This purchase is amortized (an investment asset)',
+  'expenses.amortize.hint':
+    'Its IVA goes in the Modelo 303 for this quarter. Modelo 130 counts only the amortization, not the price.',
+  'expenses.amortize.start': 'Start of depreciation',
+  'expenses.amortize.startHint': 'When the asset is ready for use.',
+  'expenses.amortize.unavailable':
+    'Only a taxable purchase that is 100% deductible can be amortized from here. If its IVA is not fully deductible, for example because it is also used privately at the same time, enter it in Bienes with its cost including IVA.',
+  'expenses.amortize.unavailableCategory':
+    'A purchase in the Amortizaciones category cannot be amortized from here. Pick the category of what you bought.',
+  'expenses.amortize.linked':
+    'The price of this expense counts in Modelo 130 through its amortization in Bienes, and its IVA in Modelo 303. If you change the base, the asset’s cost follows it.',
+  'expenses.amortizedMark': 'amortized',
+  'expenses.deleteHasAsset': 'This expense has an asset. Delete its asset in Bienes first.',
 
   'incomes.title': 'Income',
   'incomes.singular': 'income record',
@@ -230,6 +243,13 @@ export const EN: Record<TranslationKey, string> = {
   'assets.error.costPositive': 'Acquisition cost must be above zero',
   'assets.error.annual': 'Annual amortization is required',
   'assets.error.annualAbove': 'Annual amortization cannot exceed the acquisition cost',
+  'assets.fromExpenseMark': 'from a gasto',
+  'assets.costLinked': 'The cost follows the base of the gasto it comes from. Change it in Gastos.',
+  'assets.costLinked.link': 'Go to Gastos',
+  'assets.purchaseNote':
+    'An asset entered here on its own carries no IVA into Modelo 303. If the purchase has deductible IVA, enter it in Gastos and mark it as amortized.',
+  'assets.deleteMessageLinked':
+    'Delete the {{date}} asset {{description}}? Its amortization will no longer count in Modelo 130 for any quarter. The gasto is not deleted and will count in Modelo 130 as a current expense. This cannot be undone.',
 
   'amortization.monthly': 'Monthly',
   'amortization.quarterly': 'Quarterly',

@@ -12,6 +12,7 @@ const asset: Asset = {
   acquisition_cost: '2400.00',
   annual_amortization_amount: '300.00',
   amortization_method: 'monthly',
+  expense_id: null,
 };
 
 describe('AssetsData', () => {
@@ -55,6 +56,15 @@ describe('AssetsData', () => {
     expect(typeof req.request.body.annual_amortization_amount).toBe('string');
     req.flush({ ...asset, annual_amortization_amount: '250.00', amortization_method: 'full_year' });
     expect((await updated).amortization_method).toBe('full_year');
+  });
+
+  it('patches a linked asset without its cost, which follows the gasto', async () => {
+    const linked: Asset = { ...asset, expense_id: 'x1', acquisition_cost: '1500.00' };
+    const updated = data.update('e1', 'a1', { annual_amortization_amount: '250.00' });
+    const req = backend.expectOne({ method: 'PATCH', url: '/api/v1/entities/e1/assets/a1' });
+    expect(Object.keys(req.request.body)).toEqual(['annual_amortization_amount']);
+    req.flush({ ...linked, annual_amortization_amount: '250.00' });
+    expect((await updated).expense_id).toBe('x1');
   });
 
   it('deletes the asset under its entity', async () => {

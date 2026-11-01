@@ -6,6 +6,7 @@ from pydantic import BaseModel, ConfigDict
 
 from app.core.categories import ExpenseCategory
 from app.core.operations import OperationType
+from app.schemas.asset import AssetFromExpense
 
 
 class ExpenseBase(BaseModel):
@@ -22,7 +23,8 @@ class ExpenseBase(BaseModel):
 
 
 class ExpenseCreate(ExpenseBase):
-    pass
+    # Amortization details of an asset created together with the gasto, as one operation.
+    asset: AssetFromExpense | None = None
 
 
 class ExpenseUpdate(BaseModel):
@@ -43,6 +45,7 @@ class ExpenseRead(ExpenseBase):
 
     id: uuid.UUID
     entity_id: uuid.UUID
+    asset_id: uuid.UUID | None
     iva_amount: Decimal
     deductible_base_amount: Decimal
     total_amount: Decimal

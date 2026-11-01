@@ -84,6 +84,8 @@ export class LedgerTable<T extends { id: string }> {
   /** Shown under the heading, e.g. the official name of the book. */
   readonly lede = input('');
   readonly deleteMessage = input.required<(row: T) => string>();
+  /** Translation keys that replace the backend's own message when deleting fails with these HTTP statuses. */
+  readonly deleteErrors = input<Record<number, string>>({});
 
   readonly add = output<void>();
   readonly edit = output<T>();
@@ -175,7 +177,9 @@ export class LedgerTable<T extends { id: string }> {
           await this.remove()(row);
           this.list().reload();
         } catch (failure) {
-          this.snackBar.open(httpErrorMessage(failure, this.i18n.t), this.i18n.t('common.dismiss'), { duration: 8000 });
+          this.snackBar.open(httpErrorMessage(failure, this.i18n.t, this.deleteErrors()), this.i18n.t('common.dismiss'), {
+            duration: 8000,
+          });
         }
       });
   }

@@ -15,6 +15,11 @@ class Asset(Base, TimestampMixin):
 
     id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
     entity_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("legal_entities.id"), index=True)
+    # The gasto that is this asset's invoice, if any. At most one asset per gasto (unique); the gasto then counts in
+    # Modelo 130 only through this asset's amortization, and the cost follows the gasto's base.
+    expense_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("expenses.id", ondelete="RESTRICT"), unique=True, index=True, default=None
+    )
     description: Mapped[str] = mapped_column(String(255))
     acquisition_date: Mapped[date]
     acquisition_cost: Mapped[Decimal] = mapped_column(Numeric(12, 2))
@@ -27,3 +32,4 @@ class Asset(Base, TimestampMixin):
     )
 
     entity: Mapped["LegalEntity"] = relationship(back_populates="assets")
+    expense: Mapped["Expense | None"] = relationship(back_populates="asset")

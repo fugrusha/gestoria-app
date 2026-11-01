@@ -89,6 +89,56 @@
           <mat-error>{{ expenseForm.deductiblePercentage().errors()[0].message | t }}</mat-error>
         }
       </mat-form-field>
+
+      @if (hasAsset) {
+        <p class="amortize-note wide">{{ 'expenses.amortize.linked' | t }}</p>
+      }
+
+      @if (!editing) {
+        @if (canAmortize()) {
+          <div class="amortize wide">
+            <mat-checkbox [formField]="expenseForm.amortize">{{ 'expenses.amortize.label' | t }}</mat-checkbox>
+            <p class="amortize-note">{{ 'expenses.amortize.hint' | t }}</p>
+          </div>
+        } @else if (!categoryAllowsAsset()) {
+          <p class="amortize-note wide">{{ 'expenses.amortize.unavailableCategory' | t }}</p>
+        } @else {
+          <p class="amortize-note wide">{{ 'expenses.amortize.unavailable' | t }}</p>
+        }
+      }
+
+      @if (amortizing()) {
+        <mat-form-field appearance="outline">
+          <mat-label>{{ 'assets.field.annual' | t }}</mat-label>
+          <input matInput inputmode="decimal" [formField]="expenseForm.annualAmortization" />
+          @if (expenseForm.annualAmortization().touched() && expenseForm.annualAmortization().errors().length) {
+            <mat-error>{{ expenseForm.annualAmortization().errors()[0].message | t }}</mat-error>
+          }
+        </mat-form-field>
+
+        <mat-form-field appearance="outline">
+          <mat-label>{{ 'assets.field.method' | t }}</mat-label>
+          <mat-select [formField]="expenseForm.amortizationMethod">
+            @for (method of methods; track method) {
+              <mat-option [value]="method">{{ methodLabels[method] | t }}</mat-option>
+            }
+          </mat-select>
+        </mat-form-field>
+
+        <mat-form-field appearance="outline">
+          <mat-label>{{ 'expenses.amortize.start' | t }}</mat-label>
+          <mat-hint>{{ 'expenses.amortize.startHint' | t }}</mat-hint>
+          <input matInput type="date" [formField]="expenseForm.startDate" />
+          @if (expenseForm.startDate().touched() && expenseForm.startDate().errors().length) {
+            <mat-error>{{ expenseForm.startDate().errors()[0].message | t }}</mat-error>
+          }
+        </mat-form-field>
+
+        <p class="amortize-note wide">
+          {{ methodDescriptions[expenseForm.amortizationMethod().value()] | t }}
+          {{ 'assets.laterYears' | t }}
+        </p>
+      }
     </div>
 
     @if (error()) {

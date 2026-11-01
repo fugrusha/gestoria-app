@@ -1,13 +1,17 @@
 import uuid
+from decimal import Decimal
 
 from fastapi import Depends, HTTPException, status
 from fastapi.security import OAuth2PasswordBearer
 from sqlalchemy.orm import Session
 
+from app.core.categories import ExpenseCategory
+from app.core.operations import OperationType
 from app.core.security import decode_access_token
 from app.database import get_db
 from app.models.contact import Contact
 from app.models.entity import LegalEntity
+from app.models.expense import Expense
 from app.models.user import User
 
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/api/v1/auth/login")
@@ -53,3 +57,43 @@ def ensure_contact_in_entity(db: Session, entity: LegalEntity, contact_id: uuid.
     contact = db.get(Contact, contact_id)
     if contact is None or contact.entity_id != entity.id:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "contact_id must be a contact of this entity")
+
+
+def ensure_expense_in_entity(db: Session, entity: LegalEntity, expense_id: uuid.UUID) -> Expense:
+    """An asset's invoice must be a gasto of the entity in the request path; like a contact link,
+    anything else is a bad field, not a 404."""
+
+    expense = db.get(Expense, expense_id)
+    if expense is None or expense.entity_id != entity.id:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "expense_id must be a gasto of this entity")
+    return expense
+
+
+def ensure_expense_can_have_asset(
+    category: ExpenseCategory, operation_type: OperationType, deductible_percentage: Decimal
+) -> None:
+    """Only a taxable, fully deductible purchase outside amortizaciones can be an asset's invoice, so the
+    asset's cost is the invoice base (no non-deductible IVA). Callers pass the values the gasto would have
+    after the request."""
+
+    if operation_type != OperationType.TAXABLE:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "A gasto with an asset must be a taxable operation")
+    if deductible_percentage != Decimal("100"):
+        raise HTTPException(
+            status.HTTP_422_UNPROCESSABLE_CONTENT, "A gasto with an asset must be 100% deductible"
+        )
+    if category == ExpenseCategory.AMORTIZACIONES:
+        raise HTTPException(
+            status.HTTP_422_UNPROCESSABLE_CONTENT, "A gasto with an asset cannot be in the amortizaciones category"
+        )
+
+
+def ensure_asset_cost_valid(cost: Decimal, annual_amortization: Decimal) -> None:
+    """The asset invariants (cost above zero, amortization not above cost) on the values after the request."""
+
+    if cost <= 0:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "acquisition_cost must be greater than 0")
+    if annual_amortization > cost:
+        raise HTTPException(
+            status.HTTP_422_UNPROCESSABLE_CONTENT, "annual_amortization_amount cannot exceed acquisition_cost"
+        )

@@ -93,7 +93,8 @@ acquisition cost. There is no disposal date, so editing or deleting an asset
 rewrites past quarters. Modelo 303 groups IVA by rate, applies each expense's
 `deductible_percentage` to IVA soportado, and reports exempt / non-subject /
 reverse-charge bases separately, driven by `operation_type` on incomes and
-expenses; 303 and 390 ignore assets. `total_soportado_base` is the full base
+expenses; 303 and 390 ignore assets themselves (a gasto an asset points at counts
+in them like any other, see the purchase link below). `total_soportado_base` is the full base
 of the taxable expenses (the deductible percentage only reduces the cuota),
 so the form's one soportado base and cuota pair needs no summing in the
 browser; whether the form wants the full or the proportional base for a
@@ -125,12 +126,31 @@ issue date; AEAT uses the date the IVA accrues), the AEAT upload file, VIES
 checks. See `openspec/changes/add-modelo-349/` and
 `ai-docs/modelo-349-research.md` for what is and isn't verified against AEAT.
 
+**Asset purchase link** (`Asset.expense_id`, nullable and unique): a purchase that is an asset
+for IRPF is one invoice read two ways. The gasto (an `Expense`) is the invoice and feeds 303/390 like
+any other, once, in the quarter of its date; the `Asset` pointing at it carries only the amortization.
+Modelo 130 skips every gasto an asset points at (`_expenses_with_an_asset` in `reports.py`), so the
+price is deducted only through the amortization. A linked asset's cost is the gasto's base: the
+`acquisition_cost` column stays, and the expense and asset endpoints keep it equal (a base change
+that would push the amortization above it is a 422). `acquisition_date` is the start of
+depreciation (prefilled from the invoice date, editable, never changed by the gasto's date; the
+name is historic). Only a taxable, 100 % deductible gasto outside `amortizaciones` can have an
+asset, so the cost never includes non-deductible IVA; an asset whose IVA is not deductible (a laptop
+also used privately at the same time) stays standalone with its cost typed including IVA. A gasto
+with an asset cannot be deleted (409); deleting the asset makes the gasto a current gasto in 130
+again. `POST /expenses` takes an optional nested `asset` and saves both or neither; linking or
+unlinking an existing asset is `PATCH` of its `expense_id` (no screen for it). Not modeled: IVA on
+a purchase over EUR 3,005.06, a bien de inversión for IVA (casillas 30/31, regularización). See
+`openspec/changes/link-asset-to-expense/` and `ai-docs/asset-iva-research.md`.
+
 **Expense categories** (`app/core/categories.py`): a fixed `StrEnum`
 mirroring ContaSimple's own picklist, mapped informally to AEAT's deductible
 boxes — deliberately not freeform text, so don't add arbitrary categories.
 The `amortizaciones` category overlaps with assets: Modelo 130 already deducts
 asset amortization, so the same depreciation must not also be entered as a
-gasto (the assets screen says so).
+gasto (the assets screen says so). The price of an asset is the other overlap:
+enter the purchase as a gasto with the amortization toggle, not as a gasto plus a
+separate asset.
 
 **Contacts** (`Contact`, `app/api/v1/endpoints/contacts.py`): the clients and
 proveedores of one legal entity, under `/entities/{id}/contacts` like the
@@ -184,7 +204,11 @@ formatted). `core/crud-data.ts` (`CrudData`) is the `/entities/{id}/<path>` CRUD
 service a ledger extends with its path and types. A new ledger is a data
 service, a column config and wording, and its own create/edit dialog — the
 dialogs are deliberately not abstracted. The page opens the dialog and
-reloads its list when it saves; `LedgerTable` only emits `add` / `edit`.
+reloads its list when it saves; `LedgerTable` only emits `add` / `edit`. `deleteErrors` maps an HTTP status to a
+translation key shown when a delete fails with it (gastos use it for the 409 of a gasto that has an
+asset). The create gasto dialog has an "amortized" choice that sends the nested `asset`; it is
+offered only while the gasto is taxable, 100 % deductible and outside `amortizaciones`, mirroring
+the backend, and a linked asset's cost is read-only in the asset dialog.
 
 **Contacts screen and picker**: `contacts/` is a `ContactsData` (`CrudData`), a
 `ContactList` over `LedgerTable` (the delete message is built from the row's
@@ -276,6 +300,8 @@ and don't name a key namespace after a template variable such as `country`, whos
 `"country.code"` would read as a key); build keys with a literal prefix (`'m303.result.' + x`,
 `` `m130.${field}` ``) so it can see them. Keep non-breaking spaces in mind
 when matching Spanish text (`21 %`, `1.618,51 €`).
+
+A spec that opens the asset dialog on a linked asset needs `provideRouter([])`: its cost note links to gastos.
 
 **Testing gotcha**: `fixture.whenStable()` waits for pending HTTP, so a test
 that awaits it (or a Material harness call, which stabilises implicitly)

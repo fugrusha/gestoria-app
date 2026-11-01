@@ -17,6 +17,7 @@ const expense: Expense = {
   iva_amount: '259.25',
   deductible_base_amount: '1234.50',
   total_amount: '1493.75',
+  asset_id: null,
 };
 
 describe('ExpensesData', () => {
@@ -53,6 +54,25 @@ describe('ExpensesData', () => {
 
       req.flush(expense, { status: 201, statusText: 'Created' });
       expect(await created).toEqual(expense);
+    });
+
+    it('sends the asset details with the gasto in one request, money as strings', async () => {
+      const input: ExpenseInput = {
+        category: 'material_oficina',
+        provider_name: 'PCComponentes',
+        expense_date: '2026-03-10',
+        base_amount: '1500.00',
+        asset: { annual_amortization_amount: '300.00', amortization_method: 'monthly', acquisition_date: '2026-03-12' },
+      };
+      const created = data.create('e1', input);
+
+      const req = backend.expectOne({ method: 'POST', url: '/api/v1/entities/e1/expenses' });
+      expect(req.request.body).toEqual(input);
+      expect(typeof req.request.body.asset.annual_amortization_amount).toBe('string');
+      expect(JSON.stringify(req.request.body)).toContain('"annual_amortization_amount":"300.00"');
+
+      req.flush({ ...expense, asset_id: 'a1' }, { status: 201, statusText: 'Created' });
+      expect((await created).asset_id).toBe('a1');
     });
 
     it('leaves out fields the backend defaults', async () => {

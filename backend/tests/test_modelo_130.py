@@ -256,3 +256,88 @@ def test_deleting_an_asset_removes_its_amortization(setup):
     client.delete(f"/api/v1/entities/{entity_id}/assets/{asset_id}", headers=headers)
 
     assert _modelo_130(client, headers, entity_id, quarter=1)["amortizaciones"] == "0.00"
+
+
+# --- A gasto that has an asset counts only through the asset's amortization ---
+
+
+def _laptop(client, headers, entity_id, base="1500.00", on="2026-01-15", annual="300.00"):
+    """A gasto with its asset, created together; returns the gasto."""
+    payload = {
+        "category": "material_oficina",
+        "provider_name": "PCComponentes",
+        "expense_date": on,
+        "base_amount": base,
+        "asset": {"annual_amortization_amount": annual},
+    }
+    response = client.post(f"/api/v1/entities/{entity_id}/expenses", json=payload, headers=headers)
+    assert response.status_code == 201, response.text
+    return response.json()
+
+
+def test_gasto_with_an_asset_is_deducted_only_through_the_amortization(setup):
+    client, headers, entity_id = setup
+    _income(client, headers, entity_id, base="5000.00", on="2026-01-20")
+    _laptop(client, headers, entity_id)
+
+    report = _modelo_130(client, headers, entity_id, quarter=1)
+
+    assert report["amortizaciones"] == "75.00"
+    assert report["gastos_deducibles"] == "75.00"
+    assert report["rendimiento_neto"] == "4925.00"
+
+
+def test_other_gastos_are_unaffected_by_a_gasto_with_an_asset(setup):
+    client, headers, entity_id = setup
+    _income(client, headers, entity_id, base="5000.00", on="2026-01-20")
+    _laptop(client, headers, entity_id)
+    _expense(client, headers, entity_id, base="100.00", on="2026-02-10")
+
+    assert _modelo_130(client, headers, entity_id, quarter=1)["gastos_deducibles"] == "175.00"
+
+
+def test_deleting_the_asset_makes_the_gasto_count_in_full_again(setup):
+    client, headers, entity_id = setup
+    _laptop(client, headers, entity_id)
+    asset_id = client.get(f"/api/v1/entities/{entity_id}/assets", headers=headers).json()[0]["id"]
+
+    client.delete(f"/api/v1/entities/{entity_id}/assets/{asset_id}", headers=headers)
+
+    for quarter in (1, 2):
+        report = _modelo_130(client, headers, entity_id, quarter=quarter)
+        assert report["gastos_deducibles"] == "1500.00"
+        assert report["amortizaciones"] == "0.00"
+
+
+def test_earlier_quarters_are_recomputed_without_the_gastos_base(setup):
+    client, headers, entity_id = setup
+    _income(client, headers, entity_id, base="5000.00", on="2026-01-20")
+    _laptop(client, headers, entity_id)
+
+    first = _modelo_130(client, headers, entity_id, quarter=1)
+    second = _modelo_130(client, headers, entity_id, quarter=2)
+
+    assert second["gastos_deducibles"] == "150.00"
+    assert second["amortizaciones"] == "150.00"
+    assert second["pagos_trimestres_anteriores"] == first["a_ingresar"]
+
+
+def test_standalone_asset_still_counts_its_amortization_as_before(setup):
+    client, headers, entity_id = setup
+    _asset(client, headers, entity_id, on="2026-01-15", cost="1500.00", annual="300.00")
+    _expense(client, headers, entity_id, base="100.00", on="2026-02-10")
+
+    report = _modelo_130(client, headers, entity_id, quarter=1)
+
+    assert report["amortizaciones"] == "75.00"
+    assert report["gastos_deducibles"] == "175.00"
+
+
+def test_gasto_with_an_asset_of_another_entity_does_not_leak(client):
+    headers = auth_headers(client)
+    entity_id = create_entity(client, headers)
+    other_entity_id = create_entity(client, headers, name="Otra", nif="87654321X")
+    _laptop(client, headers, other_entity_id)
+    _expense(client, headers, entity_id, base="100.00", on="2026-02-10")
+
+    assert _modelo_130(client, headers, entity_id, quarter=1)["gastos_deducibles"] == "100.00"

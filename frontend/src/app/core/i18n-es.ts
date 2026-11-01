@@ -138,6 +138,19 @@ export const ES = {
   'expenses.error.category': 'Elige una categoría',
   'expenses.error.provider': 'Escribe el proveedor',
   'expenses.error.deductible': 'Escribe el porcentaje deducible',
+  'expenses.amortize.label': 'Esta compra se amortiza (bien de inversión)',
+  'expenses.amortize.hint':
+    'Su IVA se declara en el Modelo 303 de este trimestre. En el Modelo 130 solo cuenta la amortización, no el precio.',
+  'expenses.amortize.start': 'Inicio de la amortización',
+  'expenses.amortize.startHint': 'Cuando el bien está listo para usarse.',
+  'expenses.amortize.unavailable':
+    'Solo una compra sujeta y no exenta, deducible al 100 %, se puede amortizar desde aquí. Si su IVA no es totalmente deducible, por ejemplo porque también se usa a la vez para fines privados, regístrala en Bienes con su coste incluido el IVA.',
+  'expenses.amortize.unavailableCategory':
+    'Una compra de la categoría Amortizaciones no se puede amortizar desde aquí. Elige la categoría de lo que has comprado.',
+  'expenses.amortize.linked':
+    'El precio de este gasto cuenta en el Modelo 130 a través de la amortización en Bienes, y su IVA en el Modelo 303. Si cambias la base, el coste del bien la sigue.',
+  'expenses.amortizedMark': 'amortizado',
+  'expenses.deleteHasAsset': 'Este gasto tiene un bien. Elimina primero ese bien en Bienes de inversión.',
 
   'incomes.title': 'Ingresos',
   'incomes.singular': 'ingreso',
@@ -229,6 +242,13 @@ export const ES = {
   'assets.error.costPositive': 'El coste de adquisición tiene que ser mayor que cero',
   'assets.error.annual': 'Escribe la amortización anual',
   'assets.error.annualAbove': 'La amortización anual no puede superar el coste de adquisición',
+  'assets.fromExpenseMark': 'de un gasto',
+  'assets.costLinked': 'El coste sigue la base del gasto del que viene. Se cambia en Gastos.',
+  'assets.costLinked.link': 'Ir a Gastos',
+  'assets.purchaseNote':
+    'Un bien que registras aquí por sí solo no lleva su IVA al Modelo 303. Si la compra tiene IVA deducible, regístrala en Gastos y marca que se amortiza.',
+  'assets.deleteMessageLinked':
+    '¿Eliminar el bien {{description}} del {{date}}? Su amortización dejará de contar en el Modelo 130 en todos los trimestres. El gasto no se elimina y pasará a contar en el Modelo 130 como gasto corriente. No se puede deshacer.',
 
   'amortization.monthly': 'Mensual',
   'amortization.quarterly': 'Trimestral',

@@ -45,6 +45,11 @@ step 6 together with the frontend tests). The manual steps:
   130 payments are recomputed from the ledger, not read from what was
   actually filed. Treat the output as a draft to check before filing, not a
   filed-and-forget number.
+- An asset can point at the gasto that is its invoice (`Asset.expense_id`, one asset per
+  gasto): the gasto counts in Modelo 303/390 like any other and Modelo 130 skips it in favour
+  of the asset's amortization, so the price is deducted once. The cost follows the gasto's
+  base. Only taxable, 100% deductible gastos outside `amortizaciones` qualify; IVA on a
+  purchase over EUR 3,005.06 (a bien de inversión) is not split into casillas 30/31.
 - Tenant isolation is enforced at the application layer (`get_owned_entity`),
   not via Postgres row-level security. Fine for Phase 1; RLS could be
   layered on later as defense-in-depth.

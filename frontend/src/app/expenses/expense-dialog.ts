@@ -1,19 +1,20 @@
-import { Component, inject, signal } from '@angular/core';
-import { form, FormField, required, submit } from '@angular/forms/signals';
+import { Component, computed, effect, inject, signal, untracked } from '@angular/core';
+import { form, FormField, required, submit, validate } from '@angular/forms/signals';
 import { MatButtonModule } from '@angular/material/button';
+import { MatCheckboxModule } from '@angular/material/checkbox';
 import { MAT_DIALOG_DATA, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
-import { expenseCategoryValues, operationTypeValues } from '../api/schema';
+import { amortizationMethodValues, expenseCategoryValues, operationTypeValues } from '../api/schema';
 import { Contact } from '../contacts/contacts-data';
 import { ContactPicker } from '../contacts/contact-picker';
 import { httpErrorMessage } from '../core/http-error';
 import { I18n } from '../core/i18n';
-import { parseDecimalInput, parsePercentageInput } from '../core/money';
+import { compareMoney, parseDecimalInput, parsePercentageInput } from '../core/money';
 import { validateMoney, validatePercentage } from '../core/money-validation';
 import { TranslatePipe } from '../core/translate.pipe';
-import { CATEGORY_LABELS, OPERATION_LABELS } from '../core/labels';
+import { AMORTIZATION_DESCRIPTIONS, AMORTIZATION_LABELS, CATEGORY_LABELS, OPERATION_LABELS } from '../core/labels';
 import { Expense, ExpenseChanges, ExpenseInput, ExpensesData } from './expenses-data';
 
 export interface ExpenseDialogData {
@@ -24,11 +25,12 @@ export interface ExpenseDialogData {
 
 type ExpenseCategory = ExpenseInput['category'];
 type OperationType = NonNullable<ExpenseInput['operation_type']>;
+type AmortizationMethod = NonNullable<NonNullable<ExpenseInput['asset']>['amortization_method']>;
 
 /** Closes with the saved gasto, or with nothing when cancelled. */
 @Component({
   selector: 'app-expense-dialog',
-  imports: [ContactPicker, FormField, MatButtonModule, MatDialogModule, MatFormFieldModule, MatInputModule, MatSelectModule, TranslatePipe],
+  imports: [ContactPicker, FormField, MatButtonModule, MatCheckboxModule, MatDialogModule, MatFormFieldModule, MatInputModule, MatSelectModule, TranslatePipe],
   templateUrl: './expense-dialog.html',
   styleUrl: './expense-dialog.scss',
 })
@@ -39,13 +41,33 @@ export class ExpenseDialog {
   private readonly i18n = inject(I18n);
 
   protected readonly editing = this.data.expense !== undefined;
+  /** The gasto being edited is an asset's invoice: its price is deducted through the amortization. */
+  protected readonly hasAsset = this.data.expense?.asset_id != null;
   protected readonly categories = expenseCategoryValues;
   protected readonly operationTypes = operationTypeValues;
   protected readonly categoryLabels = CATEGORY_LABELS;
   protected readonly operationLabels = OPERATION_LABELS;
+  protected readonly methods = amortizationMethodValues;
+  protected readonly methodLabels = AMORTIZATION_LABELS;
+  protected readonly methodDescriptions = AMORTIZATION_DESCRIPTIONS;
 
   // The model holds what the user typed; money and percentages stay text until they are sent.
   private readonly model = signal(this.initial());
+
+  /**
+   * Whether the purchase can be an asset's invoice: taxable, 100 % deductible, not in amortizaciones.
+   * An empty field means the backend's default, which qualifies. Mirrors the backend's rule.
+   */
+  protected readonly categoryAllowsAsset = computed(() => this.model().category !== 'amortizaciones');
+  private readonly otherwiseQualifies = computed(() => {
+    const { operationType, deductiblePercentage } = this.model();
+    const percentage = parsePercentageInput(deductiblePercentage);
+    const notFull = percentage !== undefined && deductiblePercentage.trim() !== '' && compareMoney(percentage, '100') !== 0;
+    return (operationType === '' || operationType === 'taxable') && !notFull;
+  });
+  protected readonly canAmortize = computed(() => !this.editing && this.categoryAllowsAsset() && this.otherwiseQualifies());
+  /** The asset details go with the gasto only while the choice is on and the gasto still qualifies. */
+  protected readonly amortizing = computed(() => this.canAmortize() && this.model().amortize);
   protected readonly expenseForm = form(this.model, (path) => {
     required(path.category, { message: 'expenses.error.category' });
     required(path.providerName, { message: 'expenses.error.provider' });
@@ -58,10 +80,48 @@ export class ExpenseDialog {
     required(path.deductiblePercentage, { message: 'expenses.error.deductible', when: () => this.editing });
     validatePercentage(path.deductiblePercentage);
     required(path.operationType, { message: 'field.error.operationType', when: () => this.editing });
+    validate(path.annualAmortization, ({ value, valueOf }) => {
+      if (!this.amortizing()) {
+        return undefined;
+      }
+      const text = value();
+      if (text.trim() === '') {
+        return { kind: 'required', message: 'assets.error.annual' };
+      }
+      if (parseDecimalInput(text) === undefined) {
+        return { kind: 'money', message: 'validation.money' };
+      }
+      return compareMoney(text, valueOf(path.baseAmount)) === 1 ? { kind: 'above-limit', message: 'assets.error.annualAbove' } : undefined;
+    });
+    validate(path.startDate, ({ value }) =>
+      this.amortizing() && value() === '' ? { kind: 'required', message: 'field.error.date' } : undefined,
+    );
   });
 
   protected readonly error = signal('');
   protected readonly submitting = signal(false);
+
+  constructor() {
+    // The choice is cleared, not just hidden, once the gasto stops qualifying.
+    effect(() => {
+      if (!this.canAmortize() && !this.editing) {
+        untracked(() => this.model.update((value) => (value.amortize ? { ...value, amortize: false } : value)));
+      }
+    });
+    // The start of depreciation follows the gasto's date until the user sets its own.
+    const expenseDate = computed(() => this.model().expenseDate);
+    let previousDate = '';
+    effect(() => {
+      const date = expenseDate();
+      untracked(() => {
+        const previous = previousDate;
+        previousDate = date;
+        this.model.update((value) =>
+          value.startDate !== date && (value.startDate === '' || value.startDate === previous) ? { ...value, startDate: date } : value,
+        );
+      });
+    });
+  }
 
   /** The contact picked when creating; the gasto keeps its own copy of the values and only points back. */
   protected readonly entityId = this.data.entityId;
@@ -118,6 +178,10 @@ export class ExpenseDialog {
       ivaRate: expense?.iva_rate ?? '',
       deductiblePercentage: expense?.deductible_percentage ?? '',
       operationType: expense?.operation_type ?? '',
+      amortize: false,
+      annualAmortization: '',
+      amortizationMethod: 'monthly' as AmortizationMethod,
+      startDate: '',
     };
   }
 
@@ -135,6 +199,13 @@ export class ExpenseDialog {
       ...(form.ivaRate.trim() && { iva_rate: decimal(parsePercentageInput(form.ivaRate)) }),
       ...(form.deductiblePercentage.trim() && { deductible_percentage: decimal(parsePercentageInput(form.deductiblePercentage)) }),
       ...(form.operationType && { operation_type: form.operationType as OperationType }),
+      ...(this.amortizing() && {
+        asset: {
+          annual_amortization_amount: decimal(parseDecimalInput(form.annualAmortization)),
+          amortization_method: form.amortizationMethod,
+          acquisition_date: form.startDate,
+        },
+      }),
     };
   }
 

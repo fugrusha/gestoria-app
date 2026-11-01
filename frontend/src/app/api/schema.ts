@@ -328,8 +328,24 @@ export interface components {
              * Format: date
              */
             acquisition_date: string;
+            /** Annual Amortization Amount */
+            annual_amortization_amount: number | string;
+            /** @default monthly */
+            amortization_method?: components["schemas"]["AmortizationMethod"];
             /** Acquisition Cost */
-            acquisition_cost: number | string;
+            acquisition_cost?: number | string | null;
+            /** Expense Id */
+            expense_id?: string | null;
+        };
+        /**
+         * AssetFromExpense
+         * @description The asset created together with a gasto: its cost is the gasto's base.
+         */
+        AssetFromExpense: {
+            /** Description */
+            description?: string | null;
+            /** Acquisition Date */
+            acquisition_date?: string | null;
             /** Annual Amortization Amount */
             annual_amortization_amount: number | string;
             /** @default monthly */
@@ -344,8 +360,6 @@ export interface components {
              * Format: date
              */
             acquisition_date: string;
-            /** Acquisition Cost */
-            acquisition_cost: string;
             /** Annual Amortization Amount */
             annual_amortization_amount: string;
             /** @default monthly */
@@ -360,6 +374,10 @@ export interface components {
              * Format: uuid
              */
             entity_id: string;
+            /** Acquisition Cost */
+            acquisition_cost: string;
+            /** Expense Id */
+            expense_id: string | null;
         };
         /** AssetUpdate */
         AssetUpdate: {
@@ -372,6 +390,8 @@ export interface components {
             /** Annual Amortization Amount */
             annual_amortization_amount?: number | string | null;
             amortization_method?: components["schemas"]["AmortizationMethod"] | null;
+            /** Expense Id */
+            expense_id?: string | null;
         };
         /** Body_login_api_v1_auth_login_post */
         Body_login_api_v1_auth_login_post: {
@@ -505,6 +525,7 @@ export interface components {
             deductible_percentage?: number | string;
             /** @default taxable */
             operation_type?: components["schemas"]["OperationType"];
+            asset?: components["schemas"]["AssetFromExpense"] | null;
         };
         /** ExpenseRead */
         ExpenseRead: {
@@ -546,6 +567,8 @@ export interface components {
              * Format: uuid
              */
             entity_id: string;
+            /** Asset Id */
+            asset_id: string | null;
             /** Iva Amount */
             iva_amount: string;
             /** Deductible Base Amount */

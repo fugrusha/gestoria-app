@@ -32,6 +32,8 @@ export class ExpenseList {
     { key: 'iva_amount', header: 'expenses.col.iva', value: (expense) => expense.iva_amount, kind: 'money' },
     { key: 'total_amount', header: 'expenses.col.total', value: (expense) => expense.total_amount, kind: 'money' },
   ];
+  /** A gasto that has an asset cannot be deleted until the asset is: the translated reason replaces the backend's. */
+  protected readonly deleteErrors = { 409: 'expenses.deleteHasAsset' };
   protected readonly defaultSort: Sort = { active: 'expense_date', direction: 'desc' };
   protected readonly searchText = (expense: Expense) => [
     expense.provider_name,
@@ -43,8 +45,10 @@ export class ExpenseList {
   protected readonly deleteMessage = (expense: Expense) =>
     this.i18n.t('expenses.deleteMessage', { date: formatDate(expense.expense_date), provider: expense.provider_name });
 
+  /** The category, marked when the gasto has an asset so the row says its price is deducted through it. */
   private category(expense: Expense): string {
-    return this.i18n.t(CATEGORY_LABELS[expense.category]);
+    const category = this.i18n.t(CATEGORY_LABELS[expense.category]);
+    return expense.asset_id ? `${category} · ${this.i18n.t('expenses.amortizedMark')}` : category;
   }
 
   protected readonly remove = (expense: Expense): Promise<void> => {

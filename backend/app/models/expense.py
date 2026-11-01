@@ -34,6 +34,11 @@ class Expense(Base, TimestampMixin):
     )
 
     entity: Mapped["LegalEntity"] = relationship(back_populates="expenses")
+    asset: Mapped["Asset | None"] = relationship(back_populates="expense")
+
+    @property
+    def asset_id(self) -> uuid.UUID | None:
+        return self.asset.id if self.asset is not None else None
 
     @property
     def iva_amount(self) -> Decimal:

@@ -8,6 +8,7 @@ import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { MatFormFieldHarness } from '@angular/material/form-field/testing';
 import { MatInputHarness } from '@angular/material/input/testing';
 import { MatSelectHarness } from '@angular/material/select/testing';
+import { provideRouter } from '@angular/router';
 import { vi } from 'vitest';
 import { AssetDialog, AssetDialogData } from './asset-dialog';
 import { Asset } from './assets-data';
@@ -24,6 +25,7 @@ const saved: Asset = {
   acquisition_cost: '2400.00',
   annual_amortization_amount: '300.00',
   amortization_method: 'quarterly',
+  expense_id: null,
 };
 
 async function settle(): Promise<void> {
@@ -43,6 +45,7 @@ describe('AssetDialog', () => {
       providers: [
         provideHttpClient(),
         provideHttpClientTesting(),
+        provideRouter([]),
         { provide: MAT_DIALOG_DATA, useValue: data },
         { provide: MatDialogRef, useValue: { close } },
       ],
@@ -283,6 +286,70 @@ describe('AssetDialog', () => {
 
       backend.expectNone(() => true);
       expect(close).toHaveBeenCalledWith(undefined);
+    });
+  });
+  describe('editing an asset that comes from a gasto', () => {
+    const linked: Asset = { ...saved, expense_id: 'x1', acquisition_cost: '1500.00', annual_amortization_amount: '300.00' };
+
+    beforeEach(() => open({ entityId: 'e1', asset: linked }));
+
+    it('shows the cost as stored but does not let it be changed, and says where to change it', async () => {
+      const cost = await input(/^Acquisition cost/);
+      expect(await cost.getValue()).toBe('1500.00');
+      expect(await cost.isDisabled()).toBe(true);
+      expect(text()).toContain('The cost follows the base of the gasto it comes from');
+      const link = (fixture.nativeElement as HTMLElement).querySelector('a[href="/gastos"]');
+      expect(link?.textContent).toContain('Go to Gastos');
+    });
+
+    it('keeps the other fields editable and patches without the cost', async () => {
+      expect(await (await input(/^Annual amortization/)).isDisabled()).toBe(false);
+      await (await input(/^Annual amortization/)).setValue('250.00');
+      await save();
+
+      const req = backend.expectOne({ method: 'PATCH', url: '/api/v1/entities/e1/assets/a1' });
+      expect(req.request.body).toEqual({
+        description: 'MacBook Pro',
+        acquisition_date: '2026-01-15',
+        annual_amortization_amount: '250.00',
+        amortization_method: 'quarterly',
+      });
+      expect('acquisition_cost' in req.request.body).toBe(false);
+      req.flush({ ...linked, annual_amortization_amount: '250.00' });
+      await settle();
+      expect(close).toHaveBeenCalled();
+    });
+
+    it('still blocks an amortization above the cost it shows', async () => {
+      await (await input(/^Annual amortization/)).setValue('1500.01');
+      await save();
+
+      expect(await (await formField(/^Annual amortization/)).getTextErrors()).toEqual([
+        'Annual amortization cannot exceed the acquisition cost',
+      ]);
+      backend.expectNone(() => true);
+    });
+  });
+
+  describe('editing an asset that has no gasto', () => {
+    beforeEach(() => open({ entityId: 'e1', asset: saved }));
+
+    it('lets the cost be edited as before and shows no pointer to gastos', async () => {
+      expect(await (await input(/^Acquisition cost/)).isDisabled()).toBe(false);
+      expect(text()).not.toContain('follows the base of the gasto');
+      expect((fixture.nativeElement as HTMLElement).querySelector('a[href="/gastos"]')).toBeNull();
+    });
+  });
+
+  describe('editing an asset that comes from a gasto, in Spanish', () => {
+    beforeEach(() => {
+      localStorage.removeItem(LOCALE_KEY);
+      return open({ entityId: 'e1', asset: { ...saved, expense_id: 'x1' } });
+    });
+
+    it('words the cost note and the link in Spanish', async () => {
+      expect(text()).toContain('El coste sigue la base del gasto del que viene. Se cambia en Gastos.');
+      expect(text()).toContain('Ir a Gastos');
     });
   });
 });

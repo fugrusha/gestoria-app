@@ -79,6 +79,12 @@ def _asset_amortization(db: Session, entity_id: uuid.UUID, year: int, quarter: i
     )
 
 
+def _expenses_with_an_asset(db: Session, entity_id: uuid.UUID) -> set[uuid.UUID]:
+    """Ids of the entity's gastos that are an asset's invoice. Their price is deducted through the asset's
+    amortization, so Modelo 130 must not also count it as a current gasto."""
+    return set(db.scalars(select(Asset.expense_id).where(Asset.entity_id == entity_id, Asset.expense_id.is_not(None))))
+
+
 def _difficult_to_justify_deduction(rendimiento_neto: Decimal) -> Decimal:
     return money(min(max(rendimiento_neto, Decimal("0.00")) * DIFFICULT_TO_JUSTIFY_RATE, DIFFICULT_TO_JUSTIFY_CAP))
 
@@ -91,7 +97,10 @@ def _modelo_130_year_to_date(
 
     ingresos_computables = sum((income.base_amount for income in incomes), Decimal("0.00"))
     amortizaciones = _asset_amortization(db, entity_id, year, quarter, end)
-    gastos_deducibles = sum((expense.deductible_base_amount for expense in expenses), Decimal("0.00")) + amortizaciones
+    capitalised = _expenses_with_an_asset(db, entity_id)
+    gastos_deducibles = (
+        sum((e.deductible_base_amount for e in expenses if e.id not in capitalised), Decimal("0.00")) + amortizaciones
+    )
     retenciones_soportadas = sum((income.irpf_withholding_amount for income in incomes), Decimal("0.00"))
 
     rendimiento_neto = ingresos_computables - gastos_deducibles

@@ -5,6 +5,7 @@ import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MatAutocompleteHarness } from '@angular/material/autocomplete/testing';
 import { MatButtonHarness } from '@angular/material/button/testing';
+import { MatCheckboxHarness } from '@angular/material/checkbox/testing';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { MatFormFieldHarness } from '@angular/material/form-field/testing';
 import { MatInputHarness } from '@angular/material/input/testing';
@@ -33,6 +34,7 @@ const saved: Expense = {
   iva_amount: '259.25',
   deductible_base_amount: '1234.50',
   total_amount: '1493.75',
+  asset_id: null,
 };
 
 async function settle(): Promise<void> {
@@ -68,6 +70,7 @@ describe('ExpenseDialog', () => {
   }
 
   const formField = (label: RegExp) => loader.getHarness(MatFormFieldHarness.with({ floatingLabelText: label }));
+  const formFieldOrNull = (label: RegExp) => loader.getHarnessOrNull(MatFormFieldHarness.with({ floatingLabelText: label }));
   const input = async (label: RegExp) => (await (await formField(label)).getControl()) as MatInputHarness;
   const select = async (label: RegExp) => (await (await formField(label)).getControl()) as MatSelectHarness;
   const button = (text: string) => loader.getHarness(MatButtonHarness.with({ text }));
@@ -482,6 +485,251 @@ describe('ExpenseDialog', () => {
       it('words the picker in Spanish', async () => {
         expect(await (await formField(/^Contacto/)).getTextHints()).toEqual(['Aún no tienes contactos. Créalos en Contactos.']);
       });
+    });
+  });
+  describe('amortizing a purchase', () => {
+    const toggle = () => loader.getHarnessOrNull(MatCheckboxHarness.with({ label: /amortized/i }));
+    const note = () => (fixture.nativeElement as HTMLElement).querySelector('.amortize-note')?.textContent ?? '';
+    const post = () => backend.expectOne({ method: 'POST', url: '/api/v1/entities/e1/expenses' });
+
+    beforeEach(() => open({ entityId: 'e1' }));
+
+    it('is off by default and then sends no asset details', async () => {
+      await fillRequired('1500.00');
+      expect(await (await toggle())?.isChecked()).toBe(false);
+      expect(await formFieldOrNull(/^Annual amortization/)).toBeNull();
+      await save();
+
+      const req = post();
+      expect('asset' in req.request.body).toBe(false);
+      req.flush(saved, { status: 201, statusText: 'Created' });
+      await settle();
+    });
+
+    it('shows the amortization fields when chosen, with monthly preselected and the gasto date as start', async () => {
+      await fillRequired('1500.00');
+      await (await toggle())?.check();
+
+      expect(await (await input(/^Annual amortization/)).getValue()).toBe('');
+      expect(await (await select(/^Amortization method/)).getValueText()).toBe('Monthly');
+      expect(await (await input(/^Start of depreciation/)).getValue()).toBe('2026-03-31');
+    });
+
+    it('keeps the start of depreciation the user set when the date changes later', async () => {
+      await fillRequired('1500.00');
+      await (await toggle())?.check();
+      await (await input(/^Start of depreciation/)).setValue('2026-04-05');
+      await (await input(/^Date/)).setValue('2026-03-30');
+
+      expect(await (await input(/^Start of depreciation/)).getValue()).toBe('2026-04-05');
+    });
+
+    it('follows the gasto date while the user has not set its own', async () => {
+      await fillRequired('1500.00');
+      await (await toggle())?.check();
+      await (await input(/^Date/)).setValue('2026-03-30');
+
+      expect(await (await input(/^Start of depreciation/)).getValue()).toBe('2026-03-30');
+    });
+
+    it('saves the gasto and the amortization in one request, money as strings', async () => {
+      await fillRequired('1500.00');
+      await (await toggle())?.check();
+      await (await input(/^Annual amortization/)).setValue('300,00');
+      await save();
+
+      const req = post();
+      expect(req.request.body).toEqual({
+        category: 'alquiler',
+        provider_name: 'Landlord SL',
+        expense_date: '2026-03-31',
+        base_amount: '1500.00',
+        asset: { annual_amortization_amount: '300.00', amortization_method: 'monthly', acquisition_date: '2026-03-31' },
+      });
+      expect(typeof req.request.body.asset.annual_amortization_amount).toBe('string');
+      req.flush({ ...saved, asset_id: 'a1' }, { status: 201, statusText: 'Created' });
+      await settle();
+      expect(close).toHaveBeenCalledWith({ ...saved, asset_id: 'a1' });
+    });
+
+    it('sends the chosen method and start of depreciation', async () => {
+      await fillRequired('1500.00');
+      await (await toggle())?.check();
+      await (await input(/^Annual amortization/)).setValue('300');
+      const method = await select(/^Amortization method/);
+      await method.open();
+      await method.clickOptions({ text: 'Quarterly' });
+      await (await input(/^Start of depreciation/)).setValue('2026-04-02');
+      await save();
+
+      const req = post();
+      expect(req.request.body.asset).toEqual({
+        annual_amortization_amount: '300',
+        amortization_method: 'quarterly',
+        acquisition_date: '2026-04-02',
+      });
+      req.flush(saved, { status: 201, statusText: 'Created' });
+      await settle();
+    });
+
+    it('requires the annual amortization once chosen and sends nothing otherwise', async () => {
+      await fillRequired('1500.00');
+      await (await toggle())?.check();
+      await save();
+
+      expect(await (await formField(/^Annual amortization/)).getTextErrors()).toEqual(['Annual amortization is required']);
+      backend.expectNone(() => true);
+      expect(close).not.toHaveBeenCalled();
+    });
+
+    it('rejects an annual amortization above the base amount', async () => {
+      await fillRequired('1500.00');
+      await (await toggle())?.check();
+      await (await input(/^Annual amortization/)).setValue('1500.01');
+      await save();
+
+      expect(await (await formField(/^Annual amortization/)).getTextErrors()).toEqual([
+        'Annual amortization cannot exceed the acquisition cost',
+      ]);
+      backend.expectNone(() => true);
+    });
+
+    it('ignores a hidden, invalid amortization once the choice is off', async () => {
+      await fillRequired('1500.00');
+      const choice = await toggle();
+      await choice?.check();
+      await (await input(/^Annual amortization/)).setValue('abc');
+      await choice?.uncheck();
+      await save();
+
+      const req = post();
+      expect('asset' in req.request.body).toBe(false);
+      req.flush(saved, { status: 201, statusText: 'Created' });
+      await settle();
+    });
+
+    it('stays open with the input intact when the backend rejects the combined request', async () => {
+      await fillRequired('1500.00');
+      await (await toggle())?.check();
+      await (await input(/^Annual amortization/)).setValue('300');
+      await save();
+
+      post().flush({ detail: 'annual_amortization_amount cannot exceed acquisition_cost' }, { status: 422, statusText: 'Unprocessable' });
+      await settle();
+      await fixture.whenStable();
+
+      expect((fixture.nativeElement as HTMLElement).querySelector('[role=alert]')?.textContent).toContain('cannot exceed');
+      expect(close).not.toHaveBeenCalled();
+      expect(await (await toggle())?.isChecked()).toBe(true);
+      expect(await (await input(/^Annual amortization/)).getValue()).toBe('300');
+      expect(await (await input(/^Base amount/)).getValue()).toBe('1500.00');
+    });
+
+    it('is available for a taxable gasto at 100% in an ordinary category', async () => {
+      await fillRequired('1500.00');
+      await (await input(/^Deductible/)).setValue('100');
+      const operation = await select(/^Operation type/);
+      await operation.open();
+      await operation.clickOptions({ text: 'Taxable' });
+
+      expect(await toggle()).not.toBeNull();
+    });
+
+    it('is unavailable below 100% deductible and says what to do instead', async () => {
+      await fillRequired('1500.00');
+      await (await input(/^Deductible/)).setValue('50');
+
+      expect(await toggle()).toBeNull();
+      expect(note()).toContain('enter it in Bienes with its cost including IVA');
+    });
+
+    it('is unavailable for an operation type that is not taxable, and the choice is cleared', async () => {
+      await fillRequired('1500.00');
+      await (await toggle())?.check();
+      await (await input(/^Annual amortization/)).setValue('300');
+      const operation = await select(/^Operation type/);
+      await operation.open();
+      await operation.clickOptions({ text: 'Exempt' });
+
+      expect(await toggle()).toBeNull();
+      expect(await formFieldOrNull(/^Annual amortization/)).toBeNull();
+
+      await save();
+      const req = post();
+      expect('asset' in req.request.body).toBe(false);
+      req.flush(saved, { status: 201, statusText: 'Created' });
+      await settle();
+    });
+
+    it('comes back unchecked when the gasto qualifies again', async () => {
+      await fillRequired('1500.00');
+      await (await toggle())?.check();
+      const deductible = await input(/^Deductible/);
+      await deductible.setValue('50');
+      await deductible.setValue('100');
+
+      expect(await (await toggle())?.isChecked()).toBe(false);
+    });
+
+    it('is unavailable in the amortizaciones category', async () => {
+      await fillRequired('1500.00');
+      const category = await select(/^Category/);
+      await category.open();
+      await category.clickOptions({ text: 'Amortization (amortizaciones)' });
+
+      expect(await toggle()).toBeNull();
+      expect(note()).toContain('Amortizaciones category cannot be amortized from here');
+    });
+  });
+
+  describe('editing a gasto that has an asset', () => {
+    beforeEach(() => open({ entityId: 'e1', expense: { ...saved, asset_id: 'a1' } }));
+
+    it('says its price is deducted through the amortization and offers no amortized choice', async () => {
+      const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
+      expect(text).toContain('counts in Modelo 130 through its amortization in Bienes');
+      expect(await loader.getHarnessOrNull(MatCheckboxHarness)).toBeNull();
+    });
+
+    it('patches without asset details', async () => {
+      await (await input(/^Base amount/)).setValue('1400.00');
+      await save();
+
+      const req = backend.expectOne({ method: 'PATCH', url: '/api/v1/entities/e1/expenses/x1' });
+      expect('asset' in req.request.body).toBe(false);
+      req.flush({ ...saved, base_amount: '1400.00', asset_id: 'a1' });
+      await settle();
+    });
+  });
+
+  describe('editing a gasto without an asset', () => {
+    beforeEach(() => open({ entityId: 'e1', expense: saved }));
+
+    it('offers no amortized choice and no note about one', async () => {
+      expect(await loader.getHarnessOrNull(MatCheckboxHarness)).toBeNull();
+      expect((fixture.nativeElement as HTMLElement).textContent).not.toContain('through its amortization');
+    });
+  });
+
+  describe('amortizing a purchase in Spanish', () => {
+    beforeEach(() => {
+      localStorage.removeItem(LOCALE_KEY);
+      return open({ entityId: 'e1' });
+    });
+
+    it('words the choice and its fields in Spanish', async () => {
+      const choice = await loader.getHarness(MatCheckboxHarness.with({ label: /Esta compra se amortiza/ }));
+      await choice.check();
+
+      expect(await formFieldOrNull(/^Amortización anual/)).not.toBeNull();
+      expect(await formFieldOrNull(/^Inicio de la amortización/)).not.toBeNull();
+      expect((fixture.nativeElement as HTMLElement).textContent).toContain('En el Modelo 130 solo cuenta la amortización');
+    });
+
+    it('explains in Spanish when the choice is unavailable', async () => {
+      await (await loader.getHarness(MatFormFieldHarness.with({ floatingLabelText: /^Porcentaje deducible/ })).then((f) => f.getControl()) as MatInputHarness).setValue('50');
+
+      expect((fixture.nativeElement as HTMLElement).textContent).toContain('regístrala en Bienes con su coste incluido el IVA');
     });
   });
 });

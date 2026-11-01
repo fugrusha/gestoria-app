@@ -40,6 +40,7 @@ const expense = (id: string, over: Partial<Expense> = {}): Expense => ({
   iva_amount: '21.00',
   deductible_base_amount: '100.00',
   total_amount: '121.00',
+  asset_id: null,
   ...over,
 });
 
@@ -122,6 +123,31 @@ describe('ExpenseList', () => {
     const table = await loader.getHarness(MatTableHarness);
     const rows = await table.getCellTextByIndex();
     expect(rows.map((cells) => cells.slice(0, 6))).toEqual([['31/03/2026', 'Landlord SL', 'Rent', '1,234.50', '259.25', '1,493.75']]);
+  });
+
+  it('marks a gasto that has an asset and no other', async () => {
+    const req = await open();
+    await flushRows(req, [
+      expense('1', { provider_name: 'PCComponentes', category: 'material_oficina', asset_id: 'a1' }),
+      expense('2', { provider_name: 'Landlord SL' }),
+    ]);
+
+    const table = await loader.getHarness(MatTableHarness);
+    const categories = (await table.getCellTextByColumnName())['category'].text;
+    expect(categories).toEqual(['Office supplies · amortized', 'Rent']);
+  });
+
+  it('finds the amortized gastos by the mark', async () => {
+    const req = await open();
+    await flushRows(req, [
+      expense('1', { provider_name: 'PCComponentes', category: 'material_oficina', asset_id: 'a1' }),
+      expense('2', { provider_name: 'Landlord SL' }),
+    ]);
+
+    await (await loader.getHarness(MatInputHarness)).setValue('amortized');
+
+    const table = await loader.getHarness(MatTableHarness);
+    expect((await table.getCellTextByColumnName())['provider_name'].text).toEqual(['PCComponentes']);
   });
 
   it('shows an empty state when the entity has no gastos', async () => {
@@ -304,6 +330,24 @@ describe('ExpenseList', () => {
       expect(root.querySelector('table')).toBeNull();
     });
 
+    it('shows the translated reason, not the backend text, when a gasto with an asset is refused', async () => {
+      await flushRows(await open(), [expense('1', { provider_name: 'Landlord SL', asset_id: 'a1' })]);
+
+      await (await loader.getHarness(MatButtonHarness.with({ selector: '[aria-label="Delete expense from Landlord SL"]' }))).click();
+      await (await (await overlay().getHarness(MatDialogHarness)).getHarness(MatButtonHarness.with({ text: 'Delete' }))).click();
+      await settle();
+      backend
+        .expectOne({ method: 'DELETE', url: '/api/v1/entities/a/expenses/1' })
+        .flush({ detail: 'Delete the asset of this gasto first' }, { status: 409, statusText: 'Conflict' });
+      await settle();
+
+      const message = await (await overlay().getHarness(MatSnackBarHarness)).getMessage();
+      expect(message).toContain('Delete its asset in Bienes first');
+      backend.expectNone(() => true);
+      const table = await loader.getHarness(MatTableHarness);
+      expect((await table.getCellTextByColumnName())['provider_name'].text).toEqual(['Landlord SL']);
+    });
+
     it('keeps the gasto and shows why when deleting fails', async () => {
       await flushRows(await open(), [expense('1', { provider_name: 'Landlord SL' })]);
 
@@ -322,6 +366,30 @@ describe('ExpenseList', () => {
 
   describe('in Spanish', () => {
     beforeEach(() => localStorage.removeItem(LOCALE_KEY));
+
+    const overlay = () => TestbedHarnessEnvironment.documentRootLoader(fixture);
+
+    it('marks a gasto that has an asset in Spanish', async () => {
+      const req = await open();
+      await flushRows(req, [expense('1', { category: 'material_oficina', asset_id: 'a1' })]);
+
+      const table = await loader.getHarness(MatTableHarness);
+      expect((await table.getCellTextByColumnName())['category'].text).toEqual(['Material de oficina · amortizado']);
+    });
+
+    it('explains in Spanish why a gasto with an asset cannot be deleted', async () => {
+      await flushRows(await open(), [expense('1', { provider_name: 'Landlord SL', asset_id: 'a1' })]);
+
+      await (await loader.getHarness(MatButtonHarness.with({ selector: '[aria-label="Eliminar gasto de Landlord SL"]' }))).click();
+      await (await (await overlay().getHarness(MatDialogHarness)).getHarness(MatButtonHarness.with({ text: 'Eliminar' }))).click();
+      await settle();
+      backend
+        .expectOne({ method: 'DELETE', url: '/api/v1/entities/a/expenses/1' })
+        .flush({ detail: 'Delete the asset of this gasto first' }, { status: 409, statusText: 'Conflict' });
+      await settle();
+
+      expect(await (await overlay().getHarness(MatSnackBarHarness)).getMessage()).toContain('Elimina primero ese bien');
+    });
 
     it('words the heading, columns, rows, count and row actions in Spanish', async () => {
       const req = await open();

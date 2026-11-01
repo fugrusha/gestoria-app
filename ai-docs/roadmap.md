@@ -24,9 +24,12 @@ operation type, IRPF, description, category, deductible percentage): picking one
 ingreso or gasto copies its details into the form, so entering data is quicker (see
 `openspec/changes/add-contacts/`).
 Asset amortization feeds Modelo 130 (per-asset method: monthly, quarterly or full
-year in the acquisition year, capped at cost). Still missing: real
-deployment to a VPS. Known gaps behind the IVA views: the 303 does not carry
-negative results forward and ignores IVA on investment goods, and the
+year in the acquisition year, capped at cost). A purchase that is an asset is
+entered once, as a gasto with its amortization: its IVA reaches the 303 and only
+the amortization counts in the 130 (see `openspec/changes/link-asset-to-expense/`).
+Still missing: real deployment to a VPS. Known gaps behind the IVA views: the 303
+does not carry negative results forward and does not split or regularise IVA on
+investment goods above EUR 3,005.06 (casillas 30/31), and the
 full-vs-proportional soportado base for partially deductible expenses is
 unverified against AEAT. Two implementation notes
 worth keeping in mind: the scaffold needs Python 3.12+ (not yet the

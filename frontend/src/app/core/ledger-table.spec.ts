@@ -41,6 +41,7 @@ const thing = (id: string, over: Partial<Thing> = {}): Thing => ({ id, name: `Th
       filterPlaceholder="Name, note"
       [rowLabel]="rowLabel"
       [deleteMessage]="deleteMessage"
+      [deleteErrors]="deleteErrors"
       (add)="added = added + 1"
       (edit)="edited.push($event)"
     />
@@ -62,6 +63,7 @@ class Host {
   readonly defaultSort = { active: 'name', direction: 'asc' as const };
   readonly rowLabel = (row: Thing) => `thing ${row.name}`;
   readonly deleteMessage = (row: Thing) => `Delete ${row.name}? This cannot be undone.`;
+  deleteErrors: Record<number, string> = {};
   readonly remove = async (row: Thing): Promise<void> => {
     if (this.removeError) {
       throw this.removeError;
@@ -258,6 +260,21 @@ describe('LedgerTable', () => {
 
       expect(await (await overlay().getHarness(MatSnackBarHarness)).getMessage()).toContain('Thing is in use');
       backend.expectNone(() => true);
+      expect(await names()).toEqual(['Alpha']);
+    });
+
+    it('shows the translated message for a status the ledger maps instead of the backend text', async () => {
+      await flushRows(await open(), [thing('1', { name: 'Alpha' })]);
+      host.deleteErrors = { 409: 'expenses.deleteHasAsset' };
+      host.removeError = new HttpErrorResponse({ status: 409, error: { detail: 'Delete the asset of this gasto first' } });
+
+      await (await loader.getHarness(MatButtonHarness.with({ selector: '[aria-label="Delete thing Alpha"]' }))).click();
+      await (await (await overlay().getHarness(MatDialogHarness)).getHarness(MatButtonHarness.with({ text: 'Delete' }))).click();
+      await settle();
+
+      const message = await (await overlay().getHarness(MatSnackBarHarness)).getMessage();
+      expect(message).toContain('Delete its asset in Bienes first');
+      expect(message).not.toContain('Delete the asset of this gasto first');
       expect(await names()).toEqual(['Alpha']);
     });
   });
