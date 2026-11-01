@@ -23,3 +23,4 @@ class LegalEntity(Base, TimestampMixin):
     incomes: Mapped[list["Income"]] = relationship(back_populates="entity", cascade="all, delete-orphan")
     expenses: Mapped[list["Expense"]] = relationship(back_populates="entity", cascade="all, delete-orphan")
     assets: Mapped[list["Asset"]] = relationship(back_populates="entity", cascade="all, delete-orphan")
+    contacts: Mapped[list["Contact"]] = relationship(back_populates="entity", cascade="all, delete-orphan")

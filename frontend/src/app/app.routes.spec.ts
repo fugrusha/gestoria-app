@@ -6,6 +6,7 @@ import { RouterTestingHarness } from '@angular/router/testing';
 import { routes } from './app.routes';
 import { authGuard } from './core/auth-guard';
 import { AssetList } from './assets/asset-list';
+import { ContactList } from './contacts/contact-list';
 import { IncomeList } from './incomes/income-list';
 import { Modelo303View } from './reports/modelo-303-view';
 import { Modelo349View } from './reports/modelo-349-view';
@@ -25,6 +26,14 @@ describe('app routes', () => {
 
     const ingresos = gate.children!.find((route) => route.path === 'ingresos')!;
     expect(await ingresos.loadComponent!()).toBe(IncomeList);
+  });
+
+  it('serves the contacts screen at /contactos behind the same gate', async () => {
+    const gate = routes.find((route) => route.children)!;
+    expect(gate.canActivate).toContain(authGuard);
+
+    const contactos = gate.children!.find((route) => route.path === 'contactos')!;
+    expect(await contactos.loadComponent!()).toBe(ContactList);
   });
 
   it('serves the assets screen at /bienes behind the same gate', async () => {
@@ -55,7 +64,7 @@ describe('app routes', () => {
     expect(await modelo349.loadComponent!()).toBe(Modelo349View);
   });
 
-  it.each(['/modelo-303', '/modelo-349', '/modelo-390'])('sends a visitor without a session who opens %s to sign-in', async (url) => {
+  it.each(['/contactos', '/modelo-303', '/modelo-349', '/modelo-390'])('sends a visitor without a session who opens %s to sign-in', async (url) => {
     const harness = await RouterTestingHarness.create();
     await harness.navigateByUrl(url);
     expect(TestBed.inject(Router).url).toBe('/login');

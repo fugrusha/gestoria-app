@@ -1,6 +1,6 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, TestRequest, provideHttpClientTesting } from '@angular/common/http/testing';
-import { HarnessLoader } from '@angular/cdk/testing';
+import { HarnessLoader, manualChangeDetection } from '@angular/cdk/testing';
 import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MatButtonHarness } from '@angular/material/button/testing';
@@ -75,6 +75,20 @@ describe('ExpenseList', () => {
     req.flush(rows);
     await settle();
     await fixture.whenStable();
+  }
+
+  /**
+   * Clicks an add button. The create dialog's contact picker then asks for the entity's contacts;
+   * answering here lets the harness settle (it would wait on the pending request forever).
+   */
+  async function clickAdd(text: string | RegExp): Promise<void> {
+    const add = await loader.getHarness(MatButtonHarness.with({ text }));
+    await manualChangeDetection(async () => {
+      await add.click();
+    });
+    await settle();
+    backend.expectOne('/api/v1/entities/a/contacts').flush([]);
+    await settle();
   }
 
   beforeEach(() => {
@@ -219,7 +233,7 @@ describe('ExpenseList', () => {
     it('opens an empty dialog from "Add gasto" and does not reload if it is cancelled', async () => {
       await flushRows(await open(), [expense('1')]);
 
-      await (await loader.getHarness(MatButtonHarness.with({ text: /Add expense$/ }))).click();
+      await clickAdd(/Add expense$/);
       const dialog = await overlay().getHarness(MatDialogHarness);
       expect(await dialog.getText()).toContain('New expense');
 
@@ -231,14 +245,14 @@ describe('ExpenseList', () => {
     it('offers to add the first gasto from the empty state', async () => {
       await flushRows(await open(), []);
 
-      await (await loader.getHarness(MatButtonHarness.with({ text: 'Add your first expense' }))).click();
+      await clickAdd('Add your first expense');
       expect(await (await overlay().getHarness(MatDialogHarness)).getText()).toContain('New expense');
       await (await overlay().getHarness(MatButtonHarness.with({ text: 'Cancel' }))).click();
     });
 
     it('reloads the list with the backend\'s computed amounts after a gasto is saved', async () => {
       await flushRows(await open(), []);
-      await (await loader.getHarness(MatButtonHarness.with({ text: 'Add your first expense' }))).click();
+      await clickAdd('Add your first expense');
 
       const field = async (label: RegExp) =>
         (await (await overlay().getHarness(MatFormFieldHarness.with({ floatingLabelText: label }))).getControl()) as MatInputHarness;

@@ -11,7 +11,7 @@ cross-tenant isolation and report figures (SQLite-backed), with a single
 initial Alembic migration verified by an upgrade/downgrade/upgrade cycle
 and `alembic check` against Postgres 16. The Angular frontend (`frontend/`)
 has a first slice: sign-in/registration, legal-entity switcher and
-creation, the gastos, ingresos and bienes (assets) ledgers (list, add, edit,
+creation, the gastos, ingresos, bienes (assets) and contactos ledgers (list, add, edit,
 delete), the Modelo 130 view with a year/quarter selector, the Modelo 303
 view (same selector; devengado in fixed 4/10/21 % rows, soportado as one
 base and cuota) and the Modelo 390 annual view with each quarter's result.
@@ -19,6 +19,10 @@ The Modelo 349 (EU operations summary) covers the services the entity provides t
 EU businesses: incomes record an optional client country, and the quarter's
 operators are listed with a "to review" list for incomes that cannot be placed
 (see `openspec/changes/add-modelo-349/`).
+Contacts (clients and proveedores) are saved per legal entity with optional defaults (IVA,
+operation type, IRPF, description, category, deductible percentage): picking one when creating an
+ingreso or gasto copies its details into the form, so entering data is quicker (see
+`openspec/changes/add-contacts/`).
 Asset amortization feeds Modelo 130 (per-asset method: monthly, quarterly or full
 year in the acquisition year, capped at cost). Still missing: real
 deployment to a VPS. Known gaps behind the IVA views: the 303 does not carry

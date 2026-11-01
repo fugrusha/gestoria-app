@@ -21,11 +21,13 @@ PAYLOADS = {
         "acquisition_cost": "2400.00",
         "annual_amortization_amount": "200.00",
     },
+    "contacts": {"name": "Acme GmbH", "tax_id": "DE123456789", "country": "DE"},
 }
 PATCHES = {
     "incomes": {"client_name": "Hijacked"},
     "expenses": {"provider_name": "Hijacked"},
     "assets": {"description": "Hijacked"},
+    "contacts": {"name": "Hijacked"},
 }
 REPORTS = ["modelo-130", "modelo-303", "modelo-390"]
 

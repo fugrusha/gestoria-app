@@ -4,7 +4,7 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.api.deps import get_owned_entity
+from app.api.deps import ensure_contact_in_entity, get_owned_entity
 from app.core.eu import vat_matches_country
 from app.database import get_db
 from app.models.entity import LegalEntity
@@ -20,6 +20,7 @@ def create_income(
     entity: LegalEntity = Depends(get_owned_entity),
     db: Session = Depends(get_db),
 ) -> Income:
+    ensure_contact_in_entity(db, entity, payload.contact_id)
     income = Income(entity_id=entity.id, **payload.model_dump())
     db.add(income)
     db.commit()
@@ -56,6 +57,7 @@ def update_income(
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Income not found")
 
     changes = payload.model_dump(exclude_unset=True)
+    ensure_contact_in_entity(db, entity, changes.get("contact_id"))
     # The prefix rule is judged on the values the income would have afterwards, which needs the
     # stored value of whichever of country and tax id the patch leaves out.
     if "client_country" in changes or "client_tax_id" in changes:

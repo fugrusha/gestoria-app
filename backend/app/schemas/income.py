@@ -11,6 +11,7 @@ COUNTRY_PATTERN = r"^[A-Z]{2}$"
 
 
 class IncomeBase(BaseModel):
+    contact_id: uuid.UUID | None = None
     invoice_number: str
     issue_date: date
     client_name: str
@@ -32,6 +33,7 @@ class IncomeCreate(IncomeBase):
 
 
 class IncomeUpdate(BaseModel):
+    contact_id: uuid.UUID | None = None
     invoice_number: str | None = None
     issue_date: date | None = None
     client_name: str | None = None

@@ -6,6 +6,8 @@ import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
 import { expenseCategoryValues, operationTypeValues } from '../api/schema';
+import { Contact } from '../contacts/contacts-data';
+import { ContactPicker } from '../contacts/contact-picker';
 import { httpErrorMessage } from '../core/http-error';
 import { I18n } from '../core/i18n';
 import { parseDecimalInput, parsePercentageInput } from '../core/money';
@@ -26,7 +28,7 @@ type OperationType = NonNullable<ExpenseInput['operation_type']>;
 /** Closes with the saved gasto, or with nothing when cancelled. */
 @Component({
   selector: 'app-expense-dialog',
-  imports: [FormField, MatButtonModule, MatDialogModule, MatFormFieldModule, MatInputModule, MatSelectModule, TranslatePipe],
+  imports: [ContactPicker, FormField, MatButtonModule, MatDialogModule, MatFormFieldModule, MatInputModule, MatSelectModule, TranslatePipe],
   templateUrl: './expense-dialog.html',
   styleUrl: './expense-dialog.scss',
 })
@@ -60,6 +62,30 @@ export class ExpenseDialog {
 
   protected readonly error = signal('');
   protected readonly submitting = signal(false);
+
+  /** The contact picked when creating; the gasto keeps its own copy of the values and only points back. */
+  protected readonly entityId = this.data.entityId;
+  private readonly contactId = signal<string | undefined>(undefined);
+
+  protected pick(contact: Contact): void {
+    this.contactId.set(contact.id);
+    // The contact's identity replaces what was there; a default fills a field only where the contact has one.
+    this.model.update((form) => ({
+      ...form,
+      providerName: contact.name,
+      providerTaxId: contact.tax_id ?? '',
+      category: contact.default_category ?? form.category,
+      ivaRate: contact.default_iva_rate ?? form.ivaRate,
+      deductiblePercentage: contact.default_deductible_percentage ?? form.deductiblePercentage,
+      operationType: contact.default_operation_type ?? form.operationType,
+      description: contact.default_description ?? form.description,
+    }));
+  }
+
+  /** Emptying the picker drops the link and keeps what was filled in. */
+  protected unpick(): void {
+    this.contactId.set(undefined);
+  }
 
   protected onSubmit(event: Event): void {
     event.preventDefault();
@@ -103,6 +129,7 @@ export class ExpenseDialog {
       provider_name: form.providerName.trim(),
       expense_date: form.expenseDate,
       base_amount: decimal(parseDecimalInput(form.baseAmount)),
+      ...(this.contactId() && { contact_id: this.contactId() }),
       ...(form.providerTaxId.trim() && { provider_tax_id: form.providerTaxId.trim() }),
       ...(form.description.trim() && { description: form.description.trim() }),
       ...(form.ivaRate.trim() && { iva_rate: decimal(parsePercentageInput(form.ivaRate)) }),

@@ -1,0 +1,103 @@
+<h2 mat-dialog-title>{{ (editing ? 'contacts.dialog.edit' : 'contacts.dialog.new') | t }}</h2>
+
+<form (submit)="onSubmit($event)" novalidate>
+  <mat-dialog-content>
+    <div class="field-grid">
+      <mat-form-field appearance="outline" class="wide">
+        <mat-label>{{ 'contacts.field.name' | t }}</mat-label>
+        <input matInput [formField]="contactForm.name" />
+        @if (contactForm.name().touched() && contactForm.name().errors().length) {
+          <mat-error>{{ contactForm.name().errors()[0].message | t }}</mat-error>
+        }
+      </mat-form-field>
+
+      <mat-form-field appearance="outline">
+        <mat-label>{{ 'contacts.field.country' | t }}</mat-label>
+        <mat-select [formField]="contactForm.country">
+          <mat-option value="">{{ 'contacts.field.country.none' | t }}</mat-option>
+          <mat-optgroup [label]="'countryGroup.eu' | t">
+            @for (country of euCountries(); track country.code) {
+              <mat-option [value]="country.code">{{ country.name }}</mat-option>
+            }
+          </mat-optgroup>
+          <mat-optgroup [label]="'countryGroup.rest' | t">
+            @for (country of otherCountries(); track country.code) {
+              <mat-option [value]="country.code">{{ country.name }}</mat-option>
+            }
+          </mat-optgroup>
+        </mat-select>
+      </mat-form-field>
+
+      <mat-form-field appearance="outline">
+        <mat-label>{{ 'contacts.field.taxId' | t }}</mat-label>
+        @if (taxIdPrefix(); as prefix) {
+          <mat-hint>{{ 'contacts.field.taxId.prefix' | t: { prefix } }}</mat-hint>
+        }
+        <input matInput [formField]="contactForm.taxId" />
+      </mat-form-field>
+    </div>
+
+    <h3 class="defaults-title">{{ 'contacts.defaults.title' | t }}</h3>
+    <p class="defaults-note">{{ 'contacts.defaults.note' | t }}</p>
+
+    <div class="field-grid">
+      <mat-form-field appearance="outline">
+        <mat-label>{{ 'field.operationType' | t }}</mat-label>
+        <mat-select [formField]="contactForm.defaultOperationType">
+          <mat-option value="">{{ 'contacts.defaults.none' | t }}</mat-option>
+          @for (type of operationTypes; track type) {
+            <mat-option [value]="type">{{ operationLabels[type] | t }}</mat-option>
+          }
+        </mat-select>
+      </mat-form-field>
+
+      <mat-form-field appearance="outline">
+        <mat-label>{{ 'field.ivaRate' | t }}</mat-label>
+        <input matInput inputmode="decimal" [formField]="contactForm.defaultIvaRate" />
+        @if (contactForm.defaultIvaRate().touched() && contactForm.defaultIvaRate().errors().length) {
+          <mat-error>{{ contactForm.defaultIvaRate().errors()[0].message | t }}</mat-error>
+        }
+      </mat-form-field>
+
+      <mat-form-field appearance="outline">
+        <mat-label>{{ 'incomes.field.irpf' | t }}</mat-label>
+        <input matInput inputmode="decimal" [formField]="contactForm.defaultIrpfRate" />
+        @if (contactForm.defaultIrpfRate().touched() && contactForm.defaultIrpfRate().errors().length) {
+          <mat-error>{{ contactForm.defaultIrpfRate().errors()[0].message | t }}</mat-error>
+        }
+      </mat-form-field>
+
+      <mat-form-field appearance="outline">
+        <mat-label>{{ 'expenses.field.category' | t }}</mat-label>
+        <mat-select [formField]="contactForm.defaultCategory">
+          <mat-option value="">{{ 'contacts.defaults.none' | t }}</mat-option>
+          @for (category of categories; track category) {
+            <mat-option [value]="category">{{ categoryLabels[category] | t }}</mat-option>
+          }
+        </mat-select>
+      </mat-form-field>
+
+      <mat-form-field appearance="outline">
+        <mat-label>{{ 'expenses.field.deductible' | t }}</mat-label>
+        <input matInput inputmode="decimal" [formField]="contactForm.defaultDeductiblePercentage" />
+        @if (contactForm.defaultDeductiblePercentage().touched() && contactForm.defaultDeductiblePercentage().errors().length) {
+          <mat-error>{{ contactForm.defaultDeductiblePercentage().errors()[0].message | t }}</mat-error>
+        }
+      </mat-form-field>
+
+      <mat-form-field appearance="outline" class="wide">
+        <mat-label>{{ 'field.descriptionOptional' | t }}</mat-label>
+        <input matInput [formField]="contactForm.defaultDescription" />
+      </mat-form-field>
+    </div>
+
+    @if (error()) {
+      <p class="form-error" role="alert">{{ error() }}</p>
+    }
+  </mat-dialog-content>
+
+  <mat-dialog-actions align="end">
+    <button mat-button type="button" [mat-dialog-close]="undefined">{{ 'common.cancel' | t }}</button>
+    <button mat-flat-button type="submit" [disabled]="submitting()">{{ 'common.save' | t }}</button>
+  </mat-dialog-actions>
+</form>

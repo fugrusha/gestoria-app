@@ -1,0 +1,15 @@
+mat-dialog-content {
+  // room for the hints under the fields
+  padding-bottom: 8px;
+}
+
+.defaults-title {
+  margin: 16px 0 4px;
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+.defaults-note {
+  margin: 0 0 12px;
+  color: var(--gs-text-2);
+}

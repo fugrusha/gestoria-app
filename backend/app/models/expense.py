@@ -17,6 +17,10 @@ class Expense(Base, TimestampMixin):
 
     id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
     entity_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("legal_entities.id"), index=True)
+    # Where the provider values were copied from; the row keeps its own copy, so this is only a pointer.
+    contact_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("contacts.id", ondelete="SET NULL"), index=True, default=None
+    )
     category: Mapped[ExpenseCategory] = mapped_column(Enum(ExpenseCategory, native_enum=False, length=50))
     provider_name: Mapped[str] = mapped_column(String(255))
     provider_tax_id: Mapped[str | None] = mapped_column(String(32), default=None)

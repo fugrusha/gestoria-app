@@ -26,6 +26,7 @@ const NAV: ReadonlyArray<{ heading: string; links: NavLink[] }> = [
       { path: '/gastos', label: 'nav.expenses', icon: 'receipt_long' },
       { path: '/ingresos', label: 'nav.incomes', icon: 'request_quote' },
       { path: '/bienes', label: 'nav.assets', icon: 'inventory_2' },
+      { path: '/contactos', label: 'nav.contacts', icon: 'contacts' },
     ],
   },
   {

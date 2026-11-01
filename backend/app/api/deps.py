@@ -6,6 +6,7 @@ from sqlalchemy.orm import Session
 
 from app.core.security import decode_access_token
 from app.database import get_db
+from app.models.contact import Contact
 from app.models.entity import LegalEntity
 from app.models.user import User
 
@@ -41,3 +42,14 @@ def get_owned_entity(
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Legal entity not found")
 
     return entity
+
+
+def ensure_contact_in_entity(db: Session, entity: LegalEntity, contact_id: uuid.UUID | None) -> None:
+    """A contact link must point at a contact of the entity in the request path. Anything else
+    (another entity's contact, even the same user's, or an unknown id) is a bad field, not a 404."""
+
+    if contact_id is None:
+        return
+    contact = db.get(Contact, contact_id)
+    if contact is None or contact.entity_id != entity.id:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "contact_id must be a contact of this entity")

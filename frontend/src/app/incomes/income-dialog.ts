@@ -6,6 +6,8 @@ import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
 import { operationTypeValues } from '../api/schema';
+import { Contact } from '../contacts/contacts-data';
+import { ContactPicker } from '../contacts/contact-picker';
 import { countryOptions, vatPrefix } from '../core/countries';
 import { httpErrorMessage } from '../core/http-error';
 import { I18n } from '../core/i18n';
@@ -26,7 +28,7 @@ type OperationType = NonNullable<IncomeInput['operation_type']>;
 /** Closes with the saved income, or with nothing when cancelled. */
 @Component({
   selector: 'app-income-dialog',
-  imports: [FormField, MatButtonModule, MatDialogModule, MatFormFieldModule, MatInputModule, MatSelectModule, TranslatePipe],
+  imports: [ContactPicker, FormField, MatButtonModule, MatDialogModule, MatFormFieldModule, MatInputModule, MatSelectModule, TranslatePipe],
   templateUrl: './income-dialog.html',
   styleUrl: './income-dialog.scss',
 })
@@ -66,6 +68,30 @@ export class IncomeDialog {
 
   protected readonly error = signal('');
   protected readonly submitting = signal(false);
+
+  /** The contact picked when creating; the income keeps its own copy of the values and only points back. */
+  protected readonly entityId = this.data.entityId;
+  private readonly contactId = signal<string | undefined>(undefined);
+
+  protected pick(contact: Contact): void {
+    this.contactId.set(contact.id);
+    // The contact's identity replaces what was there; a default fills a field only where the contact has one.
+    this.model.update((form) => ({
+      ...form,
+      clientName: contact.name,
+      clientTaxId: contact.tax_id ?? '',
+      clientCountry: contact.country ?? '',
+      ivaRate: contact.default_iva_rate ?? form.ivaRate,
+      operationType: contact.default_operation_type ?? form.operationType,
+      irpfWithholdingRate: contact.default_irpf_rate ?? form.irpfWithholdingRate,
+      description: contact.default_description ?? form.description,
+    }));
+  }
+
+  /** Emptying the picker drops the link and keeps what was filled in. */
+  protected unpick(): void {
+    this.contactId.set(undefined);
+  }
 
   protected onSubmit(event: Event): void {
     event.preventDefault();
@@ -110,6 +136,7 @@ export class IncomeDialog {
       issue_date: form.issueDate,
       client_name: form.clientName.trim(),
       base_amount: decimal(parseDecimalInput(form.baseAmount)),
+      ...(this.contactId() && { contact_id: this.contactId() }),
       ...(form.clientTaxId.trim() && { client_tax_id: form.clientTaxId.trim() }),
       ...(form.clientCountry && { client_country: form.clientCountry }),
       ...(form.description.trim() && { description: form.description.trim() }),

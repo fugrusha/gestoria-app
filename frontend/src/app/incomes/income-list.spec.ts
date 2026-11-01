@@ -1,6 +1,6 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, TestRequest, provideHttpClientTesting } from '@angular/common/http/testing';
-import { HarnessLoader } from '@angular/cdk/testing';
+import { HarnessLoader, manualChangeDetection } from '@angular/cdk/testing';
 import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MatButtonHarness } from '@angular/material/button/testing';
@@ -78,6 +78,20 @@ describe('IncomeList', () => {
   const overlay = () => TestbedHarnessEnvironment.documentRootLoader(fixture);
   const column = async (name: string) => (await (await loader.getHarness(MatTableHarness)).getCellTextByColumnName())[name].text;
 
+  /**
+   * Clicks an add button. The create dialog's contact picker then asks for the entity's contacts;
+   * answering here lets the harness settle (it would wait on the pending request forever).
+   */
+  async function clickAdd(text: string | RegExp): Promise<void> {
+    const add = await loader.getHarness(MatButtonHarness.with({ text }));
+    await manualChangeDetection(async () => {
+      await add.click();
+    });
+    await settle();
+    backend.expectOne('/api/v1/entities/a/contacts').flush([]);
+    await settle();
+  }
+
   beforeEach(() => {
     localStorage.clear();
     localStorage.setItem(LOCALE_KEY, 'en');
@@ -118,7 +132,7 @@ describe('IncomeList', () => {
       expect(root.textContent).toContain('No income records yet');
       expect(root.querySelector('table')).toBeNull();
 
-      await (await loader.getHarness(MatButtonHarness.with({ text: 'Add your first income record' }))).click();
+      await clickAdd('Add your first income record');
       expect(await (await overlay().getHarness(MatDialogHarness)).getText()).toContain('New income record');
       await (await overlay().getHarness(MatButtonHarness.with({ text: 'Cancel' }))).click();
     });
@@ -196,7 +210,7 @@ describe('IncomeList', () => {
 
     it('reloads the list with the backend\'s computed amounts after an income is created', async () => {
       await flushRows(await open(), []);
-      await (await loader.getHarness(MatButtonHarness.with({ text: 'Add your first income record' }))).click();
+      await clickAdd('Add your first income record');
 
       await (await field(/^Invoice number/)).setValue('2026-002');
       await (await field(/^Date/)).setValue('2026-04-01');
@@ -240,7 +254,7 @@ describe('IncomeList', () => {
     it('does not reload if the dialog is cancelled', async () => {
       await flushRows(await open(), [income('1')]);
 
-      await (await loader.getHarness(MatButtonHarness.with({ text: /Add income record$/ }))).click();
+      await clickAdd(/Add income record$/);
       expect(await (await overlay().getHarness(MatDialogHarness)).getText()).toContain('New income record');
       await (await overlay().getHarness(MatButtonHarness.with({ text: 'Cancel' }))).click();
       await settle();

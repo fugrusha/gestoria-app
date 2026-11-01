@@ -149,6 +149,43 @@ export interface paths {
         patch: operations["update_expense_api_v1_entities__entity_id__expenses__expense_id__patch"];
         trace?: never;
     };
+    "/api/v1/entities/{entity_id}/contacts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Contacts */
+        get: operations["list_contacts_api_v1_entities__entity_id__contacts_get"];
+        put?: never;
+        /** Create Contact */
+        post: operations["create_contact_api_v1_entities__entity_id__contacts_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/entities/{entity_id}/contacts/{contact_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Contact */
+        get: operations["get_contact_api_v1_entities__entity_id__contacts__contact_id__get"];
+        put?: never;
+        post?: never;
+        /** Delete Contact */
+        delete: operations["delete_contact_api_v1_entities__entity_id__contacts__contact_id__delete"];
+        options?: never;
+        head?: never;
+        /** Update Contact */
+        patch: operations["update_contact_api_v1_entities__entity_id__contacts__contact_id__patch"];
+        trace?: never;
+    };
     "/api/v1/entities/{entity_id}/assets": {
         parameters: {
             query?: never;
@@ -360,6 +397,77 @@ export interface components {
              */
             client_secret?: string | null;
         };
+        /** ContactCreate */
+        ContactCreate: {
+            /** Name */
+            name: string;
+            /** Tax Id */
+            tax_id?: string | null;
+            /** Country */
+            country?: string | null;
+            /** Default Iva Rate */
+            default_iva_rate?: number | string | null;
+            default_operation_type?: components["schemas"]["OperationType"] | null;
+            /** Default Irpf Rate */
+            default_irpf_rate?: number | string | null;
+            /** Default Description */
+            default_description?: string | null;
+            default_category?: components["schemas"]["ExpenseCategory"] | null;
+            /** Default Deductible Percentage */
+            default_deductible_percentage?: number | string | null;
+        };
+        /** ContactRead */
+        ContactRead: {
+            /** Name */
+            name: string;
+            /** Tax Id */
+            tax_id?: string | null;
+            /** Country */
+            country?: string | null;
+            /** Default Iva Rate */
+            default_iva_rate?: string | null;
+            default_operation_type?: components["schemas"]["OperationType"] | null;
+            /** Default Irpf Rate */
+            default_irpf_rate?: string | null;
+            /** Default Description */
+            default_description?: string | null;
+            default_category?: components["schemas"]["ExpenseCategory"] | null;
+            /** Default Deductible Percentage */
+            default_deductible_percentage?: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Entity Id
+             * Format: uuid
+             */
+            entity_id: string;
+            /** Income Count */
+            income_count: number;
+            /** Expense Count */
+            expense_count: number;
+        };
+        /** ContactUpdate */
+        ContactUpdate: {
+            /** Name */
+            name?: string | null;
+            /** Tax Id */
+            tax_id?: string | null;
+            /** Country */
+            country?: string | null;
+            /** Default Iva Rate */
+            default_iva_rate?: number | string | null;
+            default_operation_type?: components["schemas"]["OperationType"] | null;
+            /** Default Irpf Rate */
+            default_irpf_rate?: number | string | null;
+            /** Default Description */
+            default_description?: string | null;
+            default_category?: components["schemas"]["ExpenseCategory"] | null;
+            /** Default Deductible Percentage */
+            default_deductible_percentage?: number | string | null;
+        };
         /**
          * ExpenseCategory
          * @description Fixed gasto categories, mirroring ContaSimple's own picklist and
@@ -369,6 +477,8 @@ export interface components {
         ExpenseCategory: "alquiler" | "suministros" | "material_oficina" | "cuota_autonomos" | "servicios_profesionales" | "dietas_y_manutencion" | "desplazamientos" | "seguros" | "publicidad_y_marketing" | "software_y_suscripciones" | "formacion" | "amortizaciones" | "otros_gastos";
         /** ExpenseCreate */
         ExpenseCreate: {
+            /** Contact Id */
+            contact_id?: string | null;
             category: components["schemas"]["ExpenseCategory"];
             /** Provider Name */
             provider_name: string;
@@ -398,6 +508,8 @@ export interface components {
         };
         /** ExpenseRead */
         ExpenseRead: {
+            /** Contact Id */
+            contact_id?: string | null;
             category: components["schemas"]["ExpenseCategory"];
             /** Provider Name */
             provider_name: string;
@@ -443,6 +555,8 @@ export interface components {
         };
         /** ExpenseUpdate */
         ExpenseUpdate: {
+            /** Contact Id */
+            contact_id?: string | null;
             category?: components["schemas"]["ExpenseCategory"] | null;
             /** Provider Name */
             provider_name?: string | null;
@@ -467,6 +581,8 @@ export interface components {
         };
         /** IncomeCreate */
         IncomeCreate: {
+            /** Contact Id */
+            contact_id?: string | null;
             /** Invoice Number */
             invoice_number: string;
             /**
@@ -499,6 +615,8 @@ export interface components {
         };
         /** IncomeRead */
         IncomeRead: {
+            /** Contact Id */
+            contact_id?: string | null;
             /** Invoice Number */
             invoice_number: string;
             /**
@@ -547,6 +665,8 @@ export interface components {
         };
         /** IncomeUpdate */
         IncomeUpdate: {
+            /** Contact Id */
+            contact_id?: string | null;
             /** Invoice Number */
             invoice_number?: string | null;
             /** Issue Date */
@@ -1364,6 +1484,170 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ExpenseRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_contacts_api_v1_entities__entity_id__contacts_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                entity_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContactRead"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_contact_api_v1_entities__entity_id__contacts_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                entity_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ContactCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContactRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_contact_api_v1_entities__entity_id__contacts__contact_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                contact_id: string;
+                entity_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContactRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_contact_api_v1_entities__entity_id__contacts__contact_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                contact_id: string;
+                entity_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_contact_api_v1_entities__entity_id__contacts__contact_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                contact_id: string;
+                entity_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ContactUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContactRead"];
                 };
             };
             /** @description Validation Error */

@@ -1,0 +1,18 @@
+<mat-form-field appearance="outline" class="wide">
+  <mat-label>{{ 'contactPicker.label' | t }}</mat-label>
+  <input
+    matInput
+    autocomplete="off"
+    [matAutocomplete]="auto"
+    [value]="text()"
+    (input)="onInput($event)"
+  />
+  <mat-hint>{{ (noContacts() ? 'contactPicker.empty' : 'contactPicker.hint') | t }}</mat-hint>
+  <mat-autocomplete #auto="matAutocomplete" [displayWith]="display" (optionSelected)="onSelected($event)">
+    @for (contact of matches(); track contact.id) {
+      <mat-option [value]="contact">
+        {{ contact.name }}@if (contact.tax_id) {<span class="pick-tax-id"> · {{ contact.tax_id }}</span>}
+      </mat-option>
+    }
+  </mat-autocomplete>
+</mat-form-field>

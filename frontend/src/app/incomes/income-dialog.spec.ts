@@ -3,6 +3,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { HarnessLoader } from '@angular/cdk/testing';
 import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { MatAutocompleteHarness } from '@angular/material/autocomplete/testing';
 import { MatButtonHarness } from '@angular/material/button/testing';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { MatFormFieldHarness } from '@angular/material/form-field/testing';
@@ -11,6 +12,7 @@ import { MatSelectHarness } from '@angular/material/select/testing';
 import { vi } from 'vitest';
 import { IncomeDialog, IncomeDialogData } from './income-dialog';
 import { Income } from './incomes-data';
+import { Contact } from '../contacts/contacts-data';
 import { LOCALE_KEY } from '../core/storage-keys';
 
 // The specs read the English copy; Spanish, the default, is covered where it matters.
@@ -44,7 +46,7 @@ describe('IncomeDialog', () => {
   let loader: HarnessLoader;
   let close: ReturnType<typeof vi.fn>;
 
-  async function open(data: IncomeDialogData): Promise<void> {
+  async function open(data: IncomeDialogData, contacts: Contact[] = []): Promise<void> {
     close = vi.fn();
     TestBed.configureTestingModule({
       providers: [
@@ -57,6 +59,11 @@ describe('IncomeDialog', () => {
     backend = TestBed.inject(HttpTestingController);
     fixture = TestBed.createComponent(IncomeDialog);
     loader = TestbedHarnessEnvironment.loader(fixture);
+    // not whenStable() yet: it waits for pending HTTP, and the contact picker's request is flushed here
+    await settle();
+    if (!data.income) {
+      backend.expectOne('/api/v1/entities/e1/contacts').flush(contacts);
+    }
     await fixture.whenStable();
   }
 
@@ -430,6 +437,205 @@ describe('IncomeDialog', () => {
         await field.clickOptions({ text: 'Grecia' });
 
         expect(await (await formField(/^NIF del cliente/)).getTextHints()).toEqual(['Empieza por EL']);
+      });
+    });
+  });
+
+  describe('contact picker', () => {
+    const acme: Contact = {
+      id: 'c1',
+      entity_id: 'e1',
+      name: 'Acme GmbH',
+      tax_id: 'DE123456789',
+      country: 'DE',
+      default_iva_rate: '0.00',
+      default_operation_type: 'non_subject',
+      default_irpf_rate: '0.00',
+      default_description: 'Consulting',
+      income_count: 0,
+      expense_count: 0,
+    };
+    const beta: Contact = { id: 'c2', entity_id: 'e1', name: 'Beta SL', tax_id: 'B12345678', country: 'ES', income_count: 0, expense_count: 0 };
+    const plain: Contact = { id: 'c3', entity_id: 'e1', name: 'Plain Co', tax_id: null, country: null, income_count: 0, expense_count: 0 };
+
+    const picker = () => loader.getHarness(MatAutocompleteHarness);
+    const optionTexts = async () => Promise.all((await (await picker()).getOptions()).map((option) => option.getText()));
+    const pick = async (name: string) => (await picker()).selectOption({ text: new RegExp(`^${name}`) });
+
+    async function fillRest(): Promise<void> {
+      await (await input(/^Invoice number/)).setValue('2026-001');
+      await (await input(/^Date/)).setValue('2026-03-31');
+      await (await input(/^Base amount/)).setValue('1000.00');
+    }
+
+    describe('searching', () => {
+      beforeEach(() => open({ entityId: 'e1' }, [acme, beta, plain]));
+
+      it("offers the entity's contacts and narrows them by what is typed, by name or tax id", async () => {
+        const field = await picker();
+        await field.focus();
+        expect(await optionTexts()).toEqual(['Acme GmbH · DE123456789', 'Beta SL · B12345678', 'Plain Co']);
+
+        await field.enterText('beta');
+        expect(await optionTexts()).toEqual(['Beta SL · B12345678']);
+        await field.clear();
+        await field.enterText('DE1234');
+        expect(await optionTexts()).toEqual(['Acme GmbH · DE123456789']);
+      });
+
+      it('fills the client fields from the contact and leaves them editable', async () => {
+        await pick('Acme GmbH');
+
+        expect(await (await input(/^Client$/)).getValue()).toBe('Acme GmbH');
+        expect(await (await input(/^Client tax id/)).getValue()).toBe('DE123456789');
+        expect(await (await select(/^Client country/)).getValueText()).toBe('Germany');
+
+        await (await input(/^Client$/)).setValue('Acme Holding GmbH');
+        expect(await (await input(/^Client$/)).getValue()).toBe('Acme Holding GmbH');
+      });
+
+      it("shows the contact's defaults in the form before anything is submitted", async () => {
+        await pick('Acme GmbH');
+
+        expect(await (await input(/^IVA rate/)).getValue()).toBe('0.00');
+        expect(await (await input(/^IRPF withholding/)).getValue()).toBe('0.00');
+        expect(await (await select(/^Operation type/)).getValueText()).toBe('Non-subject');
+        expect(await (await input(/^Description/)).getValue()).toBe('Consulting');
+        backend.expectNone(() => true);
+      });
+
+      it('creates the income with the contact id and the values shown in the form', async () => {
+        await pick('Acme GmbH');
+        await fillRest();
+        await save();
+
+        const req = backend.expectOne({ method: 'POST', url: '/api/v1/entities/e1/incomes' });
+        expect(req.request.body).toEqual({
+          contact_id: 'c1',
+          invoice_number: '2026-001',
+          issue_date: '2026-03-31',
+          client_name: 'Acme GmbH',
+          client_tax_id: 'DE123456789',
+          client_country: 'DE',
+          description: 'Consulting',
+          base_amount: '1000.00',
+          iva_rate: '0.00',
+          irpf_withholding_rate: '0.00',
+          operation_type: 'non_subject',
+        });
+        req.flush({ ...saved, contact_id: 'c1' }, { status: 201, statusText: 'Created' });
+        await settle();
+      });
+
+      it('saves a changed pre-filled value, not the contact\'s default', async () => {
+        await pick('Acme GmbH');
+        await fillRest();
+        await (await input(/^IVA rate/)).setValue('10');
+        await save();
+
+        const req = backend.expectOne({ method: 'POST', url: '/api/v1/entities/e1/incomes' });
+        expect(req.request.body.iva_rate).toBe('10');
+        expect(req.request.body.contact_id).toBe('c1');
+        req.flush(saved, { status: 201, statusText: 'Created' });
+        await settle();
+      });
+
+      it('leaves the rates, type and description alone when the contact has no defaults', async () => {
+        await (await input(/^IVA rate/)).setValue('7');
+        await (await input(/^Description/)).setValue('Typed first');
+        await pick('Beta SL');
+
+        expect(await (await input(/^Client$/)).getValue()).toBe('Beta SL');
+        expect(await (await input(/^IVA rate/)).getValue()).toBe('7');
+        expect(await (await input(/^IRPF withholding/)).getValue()).toBe('');
+        expect(await (await select(/^Operation type/)).getValueText()).toBe('Default (taxable)');
+        expect(await (await input(/^Description/)).getValue()).toBe('Typed first');
+      });
+
+      it('replaces the identity and the link when a second contact is picked', async () => {
+        await pick('Acme GmbH');
+        // search again by typing over the name (an emptied box would drop the link instead)
+        const host = await (await picker()).host();
+        await host.setInputValue('Plain');
+        await host.dispatchEvent('input');
+        await pick('Plain Co');
+
+        expect(await (await input(/^Client$/)).getValue()).toBe('Plain Co');
+        expect(await (await input(/^Client tax id/)).getValue()).toBe('');
+        expect(await (await select(/^Client country/)).getValueText()).toBe('No country');
+
+        await fillRest();
+        await save();
+        const req = backend.expectOne({ method: 'POST', url: '/api/v1/entities/e1/incomes' });
+        expect(req.request.body.contact_id).toBe('c3');
+        req.flush(saved, { status: 201, statusText: 'Created' });
+        await settle();
+      });
+
+      it('drops the link but keeps the filled-in values when the picker is emptied', async () => {
+        await pick('Acme GmbH');
+        await (await picker()).clear();
+        await fillRest();
+        await save();
+
+        const req = backend.expectOne({ method: 'POST', url: '/api/v1/entities/e1/incomes' });
+        expect(req.request.body.contact_id).toBeUndefined();
+        expect(req.request.body.client_name).toBe('Acme GmbH');
+        req.flush(saved, { status: 201, statusText: 'Created' });
+        await settle();
+      });
+
+      it('creates without a link when the client is typed by hand', async () => {
+        await fillRest();
+        await (await input(/^Client$/)).setValue('Typed Client');
+        await save();
+
+        const req = backend.expectOne({ method: 'POST', url: '/api/v1/entities/e1/incomes' });
+        expect(req.request.body.contact_id).toBeUndefined();
+        expect(req.request.body.client_name).toBe('Typed Client');
+        req.flush(saved, { status: 201, statusText: 'Created' });
+        await settle();
+      });
+    });
+
+    describe('without contacts', () => {
+      beforeEach(() => open({ entityId: 'e1' }));
+
+      it('says there are none and leaves the client fields working', async () => {
+        expect(await (await formField(/^Contact/)).getTextHints()).toEqual(['You have no contacts yet. Add them under Contacts.']);
+        const field = await picker();
+        await field.focus();
+        expect(await field.isOpen()).toBe(false);
+
+        await (await input(/^Client$/)).setValue('By hand');
+        expect(await (await input(/^Client$/)).getValue()).toBe('By hand');
+      });
+    });
+
+    describe('editing', () => {
+      beforeEach(() => open({ entityId: 'e1', income: { ...saved, contact_id: 'c1' } }));
+
+      it('offers no picker and keeps the link without resending it', async () => {
+        expect(await loader.getAllHarnesses(MatAutocompleteHarness)).toHaveLength(0);
+        backend.expectNone(() => true);
+
+        await save();
+
+        const req = backend.expectOne({ method: 'PATCH', url: '/api/v1/entities/e1/incomes/i1' });
+        expect('contact_id' in req.request.body).toBe(false);
+        req.flush({ ...saved, contact_id: 'c1' });
+        await settle();
+      });
+    });
+
+    describe('in Spanish', () => {
+      beforeEach(() => {
+        localStorage.removeItem(LOCALE_KEY);
+        return open({ entityId: 'e1' });
+      });
+
+      it('words the picker in Spanish', async () => {
+        expect(await (await formField(/^Contacto/)).getTextHints()).toEqual(['Aún no tienes contactos. Créalos en Contactos.']);
       });
     });
   });

@@ -9,6 +9,7 @@ from app.core.operations import OperationType
 
 
 class ExpenseBase(BaseModel):
+    contact_id: uuid.UUID | None = None
     category: ExpenseCategory
     provider_name: str
     provider_tax_id: str | None = None
@@ -25,6 +26,7 @@ class ExpenseCreate(ExpenseBase):
 
 
 class ExpenseUpdate(BaseModel):
+    contact_id: uuid.UUID | None = None
     category: ExpenseCategory | None = None
     provider_name: str | None = None
     provider_tax_id: str | None = None

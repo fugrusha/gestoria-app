@@ -69,7 +69,7 @@ describe('App shell', () => {
     expect(toolbar.textContent).not.toContain('Sign out');
   });
 
-  it('links Gastos, Ingresos, Bienes and the Modelo screens and offers sign-out when signed in', async () => {
+  it('links Gastos, Ingresos, Bienes, Contactos and the Modelo screens and offers sign-out when signed in', async () => {
     const fixture = await signedInApp();
 
     const links = [...(fixture.nativeElement as HTMLElement).querySelectorAll('nav a')].map((a) => [label(a), a.getAttribute('href')]);
@@ -77,6 +77,7 @@ describe('App shell', () => {
       ['Expenses', '/gastos'],
       ['Income', '/ingresos'],
       ['Investment assets', '/bienes'],
+      ['Contacts', '/contactos'],
       ['Modelo 130', '/modelo-130'],
       ['Modelo 303', '/modelo-303'],
       ['Modelo 349', '/modelo-349'],
@@ -157,10 +158,11 @@ describe('App shell', () => {
     localStorage.removeItem(LOCALE_KEY);
     const fixture = await signedInApp();
     const root = fixture.nativeElement as HTMLElement;
-    expect([...root.querySelectorAll('nav .nav-label')].map((el) => el.textContent?.trim()).slice(0, 3)).toEqual([
+    expect([...root.querySelectorAll('nav .nav-label')].map((el) => el.textContent?.trim()).slice(0, 4)).toEqual([
       'Gastos',
       'Ingresos',
       'Bienes de inversión',
+      'Contactos',
     ]);
     expect(document.documentElement.lang).toBe('es');
 

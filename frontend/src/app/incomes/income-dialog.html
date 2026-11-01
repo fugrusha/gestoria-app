@@ -3,6 +3,10 @@
 <form (submit)="onSubmit($event)" novalidate>
   <mat-dialog-content>
     <div class="field-grid">
+      @if (!editing) {
+        <app-contact-picker [entityId]="entityId" (picked)="pick($event)" (cleared)="unpick()" />
+      }
+
       <mat-form-field appearance="outline">
         <mat-label>{{ 'incomes.field.invoiceNumber' | t }}</mat-label>
         <input matInput [formField]="incomeForm.invoiceNumber" />

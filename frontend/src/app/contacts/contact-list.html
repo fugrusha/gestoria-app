@@ -1,0 +1,16 @@
+<app-ledger-table
+  [list]="list"
+  [columns]="columns"
+  [searchText]="searchText"
+  [defaultSort]="defaultSort"
+  [remove]="remove"
+  [title]="'contacts.title' | t"
+  [singular]="'contacts.singular' | t"
+  [plural]="'contacts.plural' | t"
+  [filterPlaceholder]="'contacts.filterPlaceholder' | t"
+  [lede]="'contacts.lede' | t"
+  [rowLabel]="rowLabel"
+  [deleteMessage]="deleteMessage"
+  (add)="edit()"
+  (edit)="edit($event)"
+/>

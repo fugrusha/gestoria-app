@@ -4,7 +4,7 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.api.deps import get_owned_entity
+from app.api.deps import ensure_contact_in_entity, get_owned_entity
 from app.database import get_db
 from app.models.entity import LegalEntity
 from app.models.expense import Expense
@@ -19,6 +19,7 @@ def create_expense(
     entity: LegalEntity = Depends(get_owned_entity),
     db: Session = Depends(get_db),
 ) -> Expense:
+    ensure_contact_in_entity(db, entity, payload.contact_id)
     expense = Expense(entity_id=entity.id, **payload.model_dump())
     db.add(expense)
     db.commit()
@@ -54,7 +55,9 @@ def update_expense(
     if expense is None or expense.entity_id != entity.id:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Expense not found")
 
-    for field, value in payload.model_dump(exclude_unset=True).items():
+    changes = payload.model_dump(exclude_unset=True)
+    ensure_contact_in_entity(db, entity, changes.get("contact_id"))
+    for field, value in changes.items():
         setattr(expense, field, value)
     db.commit()
     db.refresh(expense)

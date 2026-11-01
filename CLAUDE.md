@@ -14,7 +14,7 @@ in `ai-docs/tech-stack.md`; phased plan and current status in
 
 The Phase 1 FastAPI backend (`backend/`) and a first slice of the Angular
 frontend (`frontend/`: sign-in, legal-entity switcher, gastos, ingresos,
-bienes, Modelo 130/303/349/390) exist so far. The LangChain/Claude RAG assistant
+bienes, contactos, Modelo 130/303/349/390) exist so far. The LangChain/Claude RAG assistant
 and the Telegram ingestion bot described in the tech stack and roadmap docs
 are later phases — don't assume their code exists.
 
@@ -132,6 +132,23 @@ The `amortizaciones` category overlaps with assets: Modelo 130 already deducts
 asset amortization, so the same depreciation must not also be entered as a
 gasto (the assets screen says so).
 
+**Contacts** (`Contact`, `app/api/v1/endpoints/contacts.py`): the clients and
+proveedores of one legal entity, under `/entities/{id}/contacts` like the
+ledgers. A contact holds name, optional tax id and country (same VAT-prefix
+rule as incomes, via `vat_matches_country`) and optional defaults: IVA rate,
+operation type, IRPF rate, description, expense category, deductible
+percentage. A null default means "no preference", so the backend's own
+defaults still apply. Picking a contact in a *create* dialog **copies** its
+values into the form; the income or expense keeps its own `client_*` /
+`provider_*` columns and only gains a nullable `contact_id` pointer
+(validated to belong to the same entity, else 422). Never join to the
+contact for a filed record: renaming a contact or changing its tax id must not
+change past invoices or Modelo 349. Contact reads carry `income_count` and
+`expense_count` (a correlated subquery, not stored). Deleting a contact is
+always allowed; the delete endpoint nulls `contact_id` on that entity's
+incomes and expenses itself (the FK also says `SET NULL`, but the SQLite test
+engine does not enforce FKs), and the screen warns with the counts first.
+
 **Layering**: `app/models` (SQLAlchemy) → `app/schemas` (Pydantic, request/
 response) → `app/api/v1/endpoints` (one module per resource) → `app/services`
 (cross-model computation, currently just reports). `app/models/base.py`'s
@@ -141,7 +158,7 @@ response) → `app/api/v1/endpoints` (one module per resource) → `app/services
 
 Angular SPA with standalone components, signals, Signal Forms and Angular
 Material, in feature folders (`auth`, `entities`, `expenses`, `incomes`,
-`assets`, `reports`) over a `core/` of shared pieces (token store, HTTP interceptor,
+`assets`, `contacts`, `reports`) over a `core/` of shared pieces (token store, HTTP interceptor,
 entity context, money and date helpers, i18n). Versions are pinned exactly in
 `package.json`. The visual rules (tokens, shell, components, accessibility,
 number and date formats) are in `frontend/DESIGN.md`; follow it rather than
@@ -168,6 +185,19 @@ service a ledger extends with its path and types. A new ledger is a data
 service, a column config and wording, and its own create/edit dialog — the
 dialogs are deliberately not abstracted. The page opens the dialog and
 reloads its list when it saves; `LedgerTable` only emits `add` / `edit`.
+
+**Contacts screen and picker**: `contacts/` is a `ContactsData` (`CrudData`), a
+`ContactList` over `LedgerTable` (the delete message is built from the row's
+`income_count` / `expense_count`, so `LedgerTable` needed no change) and a
+`ContactDialog` for the identity and the optional defaults. `ContactPicker` is
+an autocomplete shown in the income and expense *create* dialogs only: it
+reports the choice and each dialog decides which fields to fill (identity is
+replaced; a default is written only where the contact has one). It keeps the
+chosen id apart from the form model and sends it as `contact_id`; emptying the
+box drops the link and keeps the filled values. Edit dialogs show no picker and
+never resend `contact_id`. A spec that opens a create dialog must answer the
+picker's `GET .../contacts` (see `open` in the dialog specs and `clickAdd` in
+the list specs), or `whenStable()` waits on it forever.
 
 **Report views**: `reports/` has one view per model over `ReportsData`
 (`httpResource`, keyed on entity and period) and a `PeriodSelector`
@@ -237,7 +267,7 @@ the UI hides nothing it relies on.
 `localStorage.clear()`), so assertions read the English copy and formats
 (`1,234.50`, `31/03/2026`). A Spanish test removes that key (or calls
 `TestBed.inject(I18n).use('es')`) and asserts the Spanish copy and formats
-(expenses, assets, sign-in, the four Modelo views, the period selector and the
+(expenses, assets, contacts, sign-in, the four Modelo views, the period selector and the
 income dialog's country field have one; add one when you add a screen). `core/i18n-keys.spec.ts` reads the sources and
 fails on a key used but absent from the catalogue (a typo would otherwise
 render as the raw key), on a catalogue key nothing uses, and on a plural
