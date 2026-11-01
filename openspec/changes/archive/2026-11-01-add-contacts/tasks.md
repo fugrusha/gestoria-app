@@ -37,7 +37,7 @@
 ## 6. Docs and final checks
 
 - [x] 6.1 Update `CLAUDE.md` (architecture: contacts, snapshot-plus-link semantics, delete behaviour, frontend feature folder and the `contactos` screen) and `ai-docs/roadmap.md`; verify by reading both against the implemented behaviour
-- [ ] 6.2 Run `make test` and `npm run build`, then do a manual pass with `make api` and `make web`: create an EU client contact with defaults, create an income from it and confirm it appears on Modelo 349, create a gasto from a supplier contact, then delete a linked contact and confirm the warning and that both entries are intact
+- [x] 6.2 Run `make test` and `npm run build`, then do a manual pass with `make api` and `make web`: create an EU client contact with defaults, create an income from it and confirm it appears on Modelo 349, create a gasto from a supplier contact, then delete a linked contact and confirm the warning and that both entries are intact
 - [x] 6.3 Run `openspec validate add-contacts --strict` and verify it passes
 
 ## Workflow follow-up
