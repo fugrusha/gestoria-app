@@ -20,6 +20,19 @@ are later phases — don't assume their code exists.
 
 ## Commands
 
+### Make targets (run from the repo root; `make help` lists them)
+
+- First run: `make setup db migrate` (venv from `PYTHON ?= python3.12`, `.env`
+  from `.env.example`, both sets of dependencies, Postgres, migrations), then
+  `make api` (migrates, then uvicorn on `:8000`) and `make web` (`ng serve` on
+  `:4200`) in two terminals
+- Tests: `make test` (backend then frontend), `make test-backend ARGS="..."`
+  (extra pytest arguments), `make test-frontend`. No Docker or running server
+  needed
+- `make clean-deps` removes `backend/.venv` and `frontend/node_modules`
+
+The manual commands below are what the targets run.
+
 ### Backend (run from `backend/`)
 
 - Install deps: `pip install -e ".[dev]"` (requires Python 3.12+ — check

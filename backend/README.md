@@ -7,6 +7,10 @@ scaffold follows.
 
 ## Setup
 
+From the repo root, `make setup db migrate` does steps 1 to 4 below and
+`make api` runs step 5 (`make help` lists every target; `make test` runs
+step 6 together with the frontend tests). The manual steps:
+
 1. Copy `.env.example` to `.env` and adjust if needed.
 2. Start Postgres: `docker compose up -d`
 3. Install dependencies: `pip install -e ".[dev]"`

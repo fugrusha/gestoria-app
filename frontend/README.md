@@ -6,6 +6,10 @@ guidelines are in [DESIGN.md](DESIGN.md).
 
 ## Setup
 
+From the repo root, `make setup` installs the dependencies and `make web` runs
+the app (`make api` starts the backend; `make help` lists every target). The
+manual steps:
+
 1. Install dependencies: `npm ci`
 2. Start the backend (see `../backend/README.md`) on `http://localhost:8000`.
 3. Run the app: `npm start` (serves on `http://localhost:4200`)
