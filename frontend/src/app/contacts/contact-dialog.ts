@@ -6,6 +6,7 @@ import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
 import { expenseCategoryValues, operationTypeValues } from '../api/schema';
+import { DYNAMIC_SUBSCRIPT } from '../core/form-field-defaults';
 import { countryOptions, vatPrefix } from '../core/countries';
 import { httpErrorMessage } from '../core/http-error';
 import { I18n } from '../core/i18n';
@@ -28,6 +29,7 @@ type ExpenseCategory = NonNullable<ContactInput['default_category']>;
 @Component({
   selector: 'app-contact-dialog',
   imports: [FormField, MatButtonModule, MatDialogModule, MatFormFieldModule, MatInputModule, MatSelectModule, TranslatePipe],
+  providers: [DYNAMIC_SUBSCRIPT],
   templateUrl: './contact-dialog.html',
   styleUrl: './contact-dialog.scss',
 })

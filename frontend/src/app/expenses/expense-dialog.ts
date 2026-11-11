@@ -9,6 +9,7 @@ import { MatSelectModule } from '@angular/material/select';
 import { amortizationMethodValues, expenseCategoryValues, operationTypeValues } from '../api/schema';
 import { Contact } from '../contacts/contacts-data';
 import { ContactPicker } from '../contacts/contact-picker';
+import { DYNAMIC_SUBSCRIPT } from '../core/form-field-defaults';
 import { httpErrorMessage } from '../core/http-error';
 import { I18n } from '../core/i18n';
 import { compareMoney, parseDecimalInput, parsePercentageInput } from '../core/money';
@@ -31,6 +32,7 @@ type AmortizationMethod = NonNullable<NonNullable<ExpenseInput['asset']>['amorti
 @Component({
   selector: 'app-expense-dialog',
   imports: [ContactPicker, FormField, MatButtonModule, MatCheckboxModule, MatDialogModule, MatFormFieldModule, MatInputModule, MatSelectModule, TranslatePipe],
+  providers: [DYNAMIC_SUBSCRIPT],
   templateUrl: './expense-dialog.html',
   styleUrl: './expense-dialog.scss',
 })

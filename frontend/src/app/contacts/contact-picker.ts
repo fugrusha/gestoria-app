@@ -14,7 +14,12 @@ import { Contact, ContactsData } from './contacts-data';
   selector: 'app-contact-picker',
   imports: [MatAutocompleteModule, MatFormFieldModule, MatInputModule, TranslatePipe],
   templateUrl: './contact-picker.html',
-  styles: '.pick-tax-id { color: var(--gs-text-3); }',
+  // The field is not itself a grid item, so it must fill the picker's cell on its own (an inline-flex
+  // field shrinks to its content and wraps its hint).
+  styles: `
+    mat-form-field { display: flex; }
+    .pick-tax-id { color: var(--gs-text-3); }
+  `,
   // a grid item of the dialogs' .field-grid, across both columns
   host: { class: 'wide' },
 })

@@ -5,6 +5,7 @@ import { MatCardModule } from '@angular/material/card';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { Router, RouterLink } from '@angular/router';
+import { DYNAMIC_SUBSCRIPT } from '../core/form-field-defaults';
 import { AuthService } from '../core/auth';
 import { httpErrorMessage } from '../core/http-error';
 import { I18n } from '../core/i18n';
@@ -13,6 +14,7 @@ import { TranslatePipe } from '../core/translate.pipe';
 @Component({
   selector: 'app-register',
   imports: [FormField, MatButtonModule, MatCardModule, MatFormFieldModule, MatInputModule, RouterLink, TranslatePipe],
+  providers: [DYNAMIC_SUBSCRIPT],
   templateUrl: './register.html',
   styleUrl: './auth-card.scss',
 })

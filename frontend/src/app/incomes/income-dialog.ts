@@ -8,6 +8,7 @@ import { MatSelectModule } from '@angular/material/select';
 import { operationTypeValues } from '../api/schema';
 import { Contact } from '../contacts/contacts-data';
 import { ContactPicker } from '../contacts/contact-picker';
+import { DYNAMIC_SUBSCRIPT } from '../core/form-field-defaults';
 import { countryOptions, vatPrefix } from '../core/countries';
 import { httpErrorMessage } from '../core/http-error';
 import { I18n } from '../core/i18n';
@@ -29,6 +30,7 @@ type OperationType = NonNullable<IncomeInput['operation_type']>;
 @Component({
   selector: 'app-income-dialog',
   imports: [ContactPicker, FormField, MatButtonModule, MatDialogModule, MatFormFieldModule, MatInputModule, MatSelectModule, TranslatePipe],
+  providers: [DYNAMIC_SUBSCRIPT],
   templateUrl: './income-dialog.html',
   styleUrl: './income-dialog.scss',
 })

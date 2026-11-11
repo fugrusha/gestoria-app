@@ -90,3 +90,19 @@ Global utilities in `styles.scss`: `.num`, `.mono`, `.visually-hidden`, `.page-h
 - Colour is never the only signal: outcomes and states are also written out.
 - Icon-only buttons have an accessible name; errors use `role="alert"`, live counts and copy
   feedback use polite live regions.
+
+## Checking the UI in a browser
+
+The Vitest suite runs in jsdom, which has no layout, so overlap, clipping and scrolling are only
+visible in a real browser. The repo registers the Playwright MCP server in `.mcp.json` (approve it
+the first time Claude Code asks), so an agent can drive the running app.
+
+- Start `make db`, `make api` and `make web`, then open `http://localhost:4200`. Sign-in needs a
+  user: register one on the dev database.
+- Check at 1280px and 390px wide, in both colour schemes (emulate `prefers-color-scheme`) and both
+  languages (`gestoria.locale` in `localStorage`).
+- For a dialog, check every field focused, with its hint visible and with its validation error
+  showing: no field, label, hint, error or action button covers another, and at 390px the dialog
+  scrolls with its actions still reachable.
+- This complements `make test` and does not replace it: behaviour stays covered by Vitest.
+- Screenshots and snapshots land in `.playwright-mcp/` at the repo root; do not commit them.

@@ -260,6 +260,8 @@ body {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   column-gap: 16px;
+  // Fields reserve no space below them (dynamic subscript sizing), so the rows are spaced here.
+  row-gap: 16px;
   padding-top: 8px;
 
   .wide {

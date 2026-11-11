@@ -31,6 +31,11 @@ are later phases — don't assume their code exists.
   needed
 - `make clean-deps` removes `backend/.venv` and `frontend/node_modules`
 
+A Playwright MCP server (`.mcp.json`, version pinned) lets Claude Code drive the running app in a
+real browser to check layout, which the jsdom tests cannot. It needs `make db`, `make api` and
+`make web` running and a registered user; the recipe (widths, colour schemes, languages) is in
+`frontend/DESIGN.md`, "Checking the UI in a browser". It does not replace `make test`.
+
 The manual commands below are what the targets run.
 
 Never prefix commands with `cd`. Use paths relative to the repo root (e.g.

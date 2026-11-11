@@ -7,6 +7,7 @@ import { MatInputModule } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
 import { RouterLink } from '@angular/router';
 import { amortizationMethodValues } from '../api/schema';
+import { DYNAMIC_SUBSCRIPT } from '../core/form-field-defaults';
 import { httpErrorMessage } from '../core/http-error';
 import { I18n } from '../core/i18n';
 import { AMORTIZATION_DESCRIPTIONS, AMORTIZATION_LABELS } from '../core/labels';
@@ -27,6 +28,7 @@ type AmortizationMethod = AssetInput['amortization_method'] & string;
 @Component({
   selector: 'app-asset-dialog',
   imports: [FormField, MatButtonModule, MatDialogModule, MatFormFieldModule, MatInputModule, MatSelectModule, RouterLink, TranslatePipe],
+  providers: [DYNAMIC_SUBSCRIPT],
   templateUrl: './asset-dialog.html',
   styleUrl: './asset-dialog.scss',
 })

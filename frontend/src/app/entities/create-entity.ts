@@ -5,6 +5,7 @@ import { MatCardModule } from '@angular/material/card';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { Router } from '@angular/router';
+import { DYNAMIC_SUBSCRIPT } from '../core/form-field-defaults';
 import { EntityContext, LegalEntityCreate } from '../core/entity-context';
 import { httpErrorMessage } from '../core/http-error';
 import { I18n } from '../core/i18n';
@@ -13,6 +14,7 @@ import { TranslatePipe } from '../core/translate.pipe';
 @Component({
   selector: 'app-create-entity',
   imports: [FormField, MatButtonModule, MatCardModule, MatFormFieldModule, MatInputModule, TranslatePipe],
+  providers: [DYNAMIC_SUBSCRIPT],
   templateUrl: './create-entity.html',
   styleUrl: './create-entity.scss',
 })
