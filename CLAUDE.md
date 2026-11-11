@@ -33,6 +33,9 @@ are later phases — don't assume their code exists.
 
 The manual commands below are what the targets run.
 
+Never prefix commands with `cd`. Use paths relative to the repo root (e.g.
+`frontend/src/...`).
+
 ### Backend (run from `backend/`)
 
 - Install deps: `pip install -e ".[dev]"` (requires Python 3.12+ — check
