@@ -8,6 +8,9 @@ import { TokenStore } from './token-store';
 
 export type LegalEntity = components['schemas']['LegalEntityRead'];
 export type LegalEntityCreate = components['schemas']['LegalEntityCreate'];
+export type LegalEntityUpdate = components['schemas']['LegalEntityUpdate'];
+/** What deleting an entity would remove. */
+export type LegalEntitySummary = components['schemas']['LegalEntitySummary'];
 
 /** What entity-scoped screens can rely on: render them only when `ready`. */
 export type EntityState = 'signed-out' | 'loading' | 'error' | 'empty' | 'ready';
@@ -79,6 +82,31 @@ export class EntityContext {
     this.list.value.set([...this.entities(), created]);
     this.select(created.id);
     return created;
+  }
+
+  /**
+   * Saves changes to an entity and replaces it in the list, so the switcher and every screen showing it
+   * update without a reload. Rejects with the backend's error and changes nothing.
+   */
+  async update(id: string, changes: LegalEntityUpdate): Promise<LegalEntity> {
+    const updated = await firstValueFrom(this.http.patch<LegalEntity>(`${API_BASE}/entities/${id}`, changes));
+    this.list.value.set(this.entities().map((entity) => (entity.id === id ? updated : entity)));
+    return updated;
+  }
+
+  /**
+   * Deletes an entity with everything it owns and removes it from the list. A selected entity falls back to
+   * the first one left (or to the empty state), and the effect above forgets the remembered id. Rejects with
+   * the backend's error and changes nothing.
+   */
+  async delete(id: string): Promise<void> {
+    await firstValueFrom(this.http.delete<void>(`${API_BASE}/entities/${id}`));
+    this.list.value.set(this.entities().filter((entity) => entity.id !== id));
+  }
+
+  /** How many incomes, gastos, assets and contacts an entity holds. Asked fresh each time, never cached. */
+  summary(id: string): Promise<LegalEntitySummary> {
+    return firstValueFrom(this.http.get<LegalEntitySummary>(`${API_BASE}/entities/${id}/summary`));
   }
 
   reload(): void {

@@ -27,6 +27,10 @@ Asset amortization feeds Modelo 130 (per-asset method: monthly, quarterly or ful
 year in the acquisition year, capped at cost). A purchase that is an asset is
 entered once, as a gasto with its amortization: its IVA reaches the 303 and only
 the amortization counts in the 130 (see `openspec/changes/link-asset-to-expense/`).
+A legal entity can be edited and deleted from a settings page (Settings item in the entity switcher):
+its name, NIF, CNAE and IAE, plus the address, email, phone and IBAN that invoices will print. Deleting
+it asks for its name to be typed and lists how many incomes, gastos, bienes and contactos go with it
+(see `openspec/changes/add-entity-settings/`).
 Still missing: real deployment to a VPS. Known gaps behind the IVA views: the 303
 does not carry negative results forward and does not split or regularise IVA on
 investment goods above EUR 3,005.06 (casillas 30/31), and the

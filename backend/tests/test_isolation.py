@@ -89,3 +89,25 @@ def test_isolation_unauthenticated_requests_return_401(client, tenants, kind):
     response = client.get(f"/api/v1/entities/{entity_id}/{kind}", params={"year": 2026, "quarter": 1})
 
     assert response.status_code == 401
+
+
+def test_isolation_other_users_entity_itself_returns_404(client, tenants):
+    owner, intruder, entity_id = tenants
+    base = f"/api/v1/entities/{entity_id}"
+
+    assert client.get(base, headers=intruder).status_code == 404
+    assert client.patch(base, json={"name": "Hijacked"}, headers=intruder).status_code == 404
+    assert client.get(f"{base}/summary", headers=intruder).status_code == 404
+    assert client.delete(base, headers=intruder).status_code == 404
+
+    untouched = client.get(base, headers=owner)
+    assert untouched.status_code == 200
+    assert untouched.json()["name"] == "Mi actividad"
+
+
+def test_isolation_entity_list_contains_only_own_entities(client, tenants):
+    owner, intruder, entity_id = tenants
+    own = create_entity(client, intruder, name="Intruder activity", nif="99999999R")
+
+    assert [entity["id"] for entity in client.get("/api/v1/entities", headers=intruder).json()] == [own]
+    assert [entity["id"] for entity in client.get("/api/v1/entities", headers=owner).json()] == [entity_id]

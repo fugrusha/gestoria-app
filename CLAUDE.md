@@ -13,7 +13,7 @@ in `ai-docs/tech-stack.md`; phased plan and current status in
 `ai-docs/roadmap.md`.
 
 The Phase 1 FastAPI backend (`backend/`) and a first slice of the Angular
-frontend (`frontend/`: sign-in, legal-entity switcher, gastos, ingresos,
+frontend (`frontend/`: sign-in, legal-entity switcher and settings, gastos, ingresos,
 bienes, contactos, Modelo 130/303/349/390) exist so far. The LangChain/Claude RAG assistant
 and the Telegram ingestion bot described in the tech stack and roadmap docs
 are later phases — don't assume their code exists.
@@ -77,6 +77,17 @@ route is nested under `/entities/{entity_id}/...` and depends on
 isolation. It 404s (not 403) when the entity doesn't belong to the current
 user, so a caller can't even confirm another tenant's entity exists.
 Isolation is enforced at this application layer, not via Postgres RLS.
+
+**Legal entity** (`app/models/entity.py`, `app/api/v1/endpoints/entities.py`): besides name, NIF, CNAE and
+IAE it carries four optional invoice details, `address` (free text, line breaks kept), `email`, `phone` and
+`iban`, stored trimmed and cleared with `null`. `PATCH /entities/{id}` edits all of them including the NIF
+(the ledgers hold the *client's* or *provider's* tax id, never the entity's, so a new NIF rewrites no row),
+and answers 422 to an explicit `null` for `name` or `nif` (the columns are NOT NULL). The IVA and IRPF regime
+columns are stored but nothing reads them, so no screen offers them. `GET /entities/{id}/summary` counts the
+entity's incomes, expenses, assets and contacts on request, so the delete warning is current. `DELETE` goes
+through the ORM cascade, takes everything with it and has no undo. The SQLite tests do not enforce FKs, so they
+cannot show an asset-to-gasto `RESTRICT` ordering failure; deleting an entity with a gasto, its linked asset, an
+income and a contact was tried once on the Postgres container and succeeded.
 
 **Auth**: minimal JWT bearer flow (`app/core/security.py`,
 `OAuth2PasswordBearer` in `deps.py`), no password reset/email verification —
@@ -217,6 +228,19 @@ translation key shown when a delete fails with it (gastos use it for the 409 of 
 asset). The create gasto dialog has an "amortized" choice that sends the nested `asset`; it is
 offered only while the gasto is taxable, 100 % deductible and outside `amortizaciones`, mirroring
 the backend, and a linked asset's cost is read-only in the asset dialog.
+
+**Entity settings** (`entities/entity-settings`, route `ajustes` under `EntityGate`, reached from the Settings
+item of the entity switcher menu, not the main nav): a Signal Form over the selected entity, refilled
+(`linkedSignal`) whenever the selection changes or a save replaces the entity. It sends every field, an
+emptied optional one as `null`, never the regimes; name and NIF are rejected when blank (`required` alone lets
+spaces through). `EntityContext` has `update(id, changes)` (replaces the entity in its list, like `create`
+appends, so the switcher changes without a reload), `delete(id)` (removes it; `selected` falls back to the first
+entity left, an empty list shows the first-entity state, and the effect forgets the remembered id) and
+`summary(id)`. `DeleteEntityDialog` fetches the summary each time it opens, states the four counts, and enables
+Delete only when the typed text, trimmed, equals the entity's name exactly (case counts) and the counts have
+loaded. The name field takes the initial focus (plain confirmations focus Cancel, see `DESIGN.md`) since typing
+is the safeguard. A failed delete keeps the dialog open; after a successful one the page navigates to `/gastos`. A spec that opens the
+dialog must answer `GET /entities/{id}/summary`.
 
 **Contacts screen and picker**: `contacts/` is a `ContactsData` (`CrudData`), a
 `ContactList` over `LedgerTable` (the delete message is built from the row's

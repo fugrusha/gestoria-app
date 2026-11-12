@@ -1,6 +1,6 @@
 import uuid
 
-from sqlalchemy import ForeignKey, String
+from sqlalchemy import ForeignKey, String, Text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.database import Base
@@ -16,6 +16,11 @@ class LegalEntity(Base, TimestampMixin):
     nif: Mapped[str] = mapped_column(String(16))
     cnae_code: Mapped[str | None] = mapped_column(String(10), default=None)
     iae_epigrafe: Mapped[str | None] = mapped_column(String(10), default=None)
+    # Details an issued invoice prints; all optional. The address is free text, kept with its line breaks.
+    address: Mapped[str | None] = mapped_column(Text, default=None)
+    email: Mapped[str | None] = mapped_column(String(255), default=None)
+    phone: Mapped[str | None] = mapped_column(String(32), default=None)
+    iban: Mapped[str | None] = mapped_column(String(34), default=None)
     iva_regime: Mapped[str] = mapped_column(String(50), default="general")
     irpf_regime: Mapped[str] = mapped_column(String(50), default="estimacion_directa_simplificada")
 

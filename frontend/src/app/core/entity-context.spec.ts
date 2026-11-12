@@ -152,4 +152,132 @@ describe('EntityContext', () => {
     expect(context.entities()).toEqual([A]);
     expect(context.selected()).toEqual(A);
   });
+
+  describe('update', () => {
+    it('replaces the entity in the list and keeps it selected', async () => {
+      const context = await load([A, B]);
+      context.select('b');
+
+      const saved = context.update('b', { name: 'Beta SL', nif: 'B9999999Z', phone: '600 000 000' });
+      const req = backend.expectOne({ method: 'PATCH', url: '/api/v1/entities/b' });
+      expect(req.request.body).toEqual({ name: 'Beta SL', nif: 'B9999999Z', phone: '600 000 000' });
+      const renamed = { ...B, name: 'Beta SL', nif: 'B9999999Z', phone: '600 000 000' };
+      req.flush(renamed);
+      await saved;
+      await settle();
+
+      expect(context.entities()).toEqual([A, renamed]);
+      expect(context.selected()).toEqual(renamed);
+      expect(localStorage.getItem(SELECTED_ENTITY_KEY)).toBe('b');
+    });
+
+    it("leaves the user's other entities as they were", async () => {
+      const context = await load([A, B]);
+
+      const saved = context.update('a', { name: 'Alpha 2' });
+      backend.expectOne({ method: 'PATCH', url: '/api/v1/entities/a' }).flush({ ...A, name: 'Alpha 2' });
+      await saved;
+      await settle();
+
+      expect(context.entities()[1]).toBe(B);
+    });
+
+    it('rejects with the backend error and changes nothing when the save fails', async () => {
+      const context = await load([A]);
+
+      const saved = context.update('a', { name: '' });
+      backend.expectOne({ method: 'PATCH', url: '/api/v1/entities/a' }).flush({ detail: [] }, { status: 422, statusText: 'Unprocessable' });
+
+      await expect(saved).rejects.toMatchObject({ status: 422 });
+      expect(context.entities()).toEqual([A]);
+    });
+  });
+
+  describe('delete', () => {
+    it('removes the entity, offers the remaining one and selects it', async () => {
+      const context = await load([A, B]);
+      context.select('a');
+
+      const deleted = context.delete('a');
+      backend.expectOne({ method: 'DELETE', url: '/api/v1/entities/a' }).flush(null, { status: 204, statusText: 'No Content' });
+      await deleted;
+      await settle();
+
+      expect(context.entities()).toEqual([B]);
+      expect(context.selected()).toEqual(B);
+      expect(context.state()).toBe('ready');
+      expect(localStorage.getItem(SELECTED_ENTITY_KEY)).toBeNull();
+    });
+
+    it('keeps the selection when another entity is deleted', async () => {
+      const context = await load([A, B]);
+      context.select('b');
+
+      const deleted = context.delete('a');
+      backend.expectOne({ method: 'DELETE', url: '/api/v1/entities/a' }).flush(null, { status: 204, statusText: 'No Content' });
+      await deleted;
+      await settle();
+
+      expect(context.selected()).toEqual(B);
+      expect(localStorage.getItem(SELECTED_ENTITY_KEY)).toBe('b');
+    });
+
+    it('reaches the empty state after the last entity is deleted', async () => {
+      const context = await load([A]);
+      context.select('a');
+
+      const deleted = context.delete('a');
+      backend.expectOne({ method: 'DELETE', url: '/api/v1/entities/a' }).flush(null, { status: 204, statusText: 'No Content' });
+      await deleted;
+      await settle();
+
+      expect(context.state()).toBe('empty');
+      expect(context.entities()).toEqual([]);
+      expect(context.selected()).toBeUndefined();
+      expect(localStorage.getItem(SELECTED_ENTITY_KEY)).toBeNull();
+    });
+
+    it('does not remember the deleted entity after a reload', async () => {
+      const context = await load([A, B]);
+      context.select('a');
+      const deleted = context.delete('a');
+      backend.expectOne({ method: 'DELETE', url: '/api/v1/entities/a' }).flush(null, { status: 204, statusText: 'No Content' });
+      await deleted;
+      await settle();
+
+      // A new page load: a fresh context, reading what was left in localStorage.
+      TestBed.resetTestingModule();
+      TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting()] });
+      backend = TestBed.inject(HttpTestingController);
+      TestBed.inject(TokenStore).set('tok');
+      const reloaded = await load([B]);
+
+      expect(reloaded.entities()).toEqual([B]);
+      expect(reloaded.selected()).toEqual(B);
+    });
+
+    it('keeps the entity and rejects with the backend error when the deletion fails', async () => {
+      const context = await load([A, B]);
+
+      const deleted = context.delete('a');
+      backend.expectOne({ method: 'DELETE', url: '/api/v1/entities/a' }).flush({ detail: 'x' }, { status: 500, statusText: 'Server Error' });
+
+      await expect(deleted).rejects.toMatchObject({ status: 500 });
+      expect(context.entities()).toEqual([A, B]);
+    });
+  });
+
+  describe('summary', () => {
+    it('asks the backend each time and returns the counts', async () => {
+      const context = await load([A]);
+
+      const first = context.summary('a');
+      backend.expectOne({ method: 'GET', url: '/api/v1/entities/a/summary' }).flush({ income_count: 3, expense_count: 2, asset_count: 1, contact_count: 4 });
+      expect(await first).toEqual({ income_count: 3, expense_count: 2, asset_count: 1, contact_count: 4 });
+
+      const second = context.summary('a');
+      backend.expectOne({ method: 'GET', url: '/api/v1/entities/a/summary' }).flush({ income_count: 4, expense_count: 2, asset_count: 1, contact_count: 4 });
+      expect((await second).income_count).toBe(4);
+    });
+  });
 });

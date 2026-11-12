@@ -75,6 +75,26 @@ export interface paths {
         patch: operations["update_entity_api_v1_entities__entity_id__patch"];
         trace?: never;
     };
+    "/api/v1/entities/{entity_id}/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Entity Summary
+         * @description What deleting the entity would remove. Counted on request, not stored, so it is current when asked.
+         */
+        get: operations["get_entity_summary_api_v1_entities__entity_id__summary_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/entities/{entity_id}/incomes": {
         parameters: {
             query?: never;
@@ -729,6 +749,14 @@ export interface components {
             cnae_code?: string | null;
             /** Iae Epigrafe */
             iae_epigrafe?: string | null;
+            /** Address */
+            address?: string | null;
+            /** Email */
+            email?: string | null;
+            /** Phone */
+            phone?: string | null;
+            /** Iban */
+            iban?: string | null;
             /**
              * Iva Regime
              * @default general
@@ -750,6 +778,14 @@ export interface components {
             cnae_code?: string | null;
             /** Iae Epigrafe */
             iae_epigrafe?: string | null;
+            /** Address */
+            address?: string | null;
+            /** Email */
+            email?: string | null;
+            /** Phone */
+            phone?: string | null;
+            /** Iban */
+            iban?: string | null;
             /**
              * Iva Regime
              * @default general
@@ -771,14 +807,35 @@ export interface components {
              */
             owner_id: string;
         };
+        /** LegalEntitySummary */
+        LegalEntitySummary: {
+            /** Income Count */
+            income_count: number;
+            /** Expense Count */
+            expense_count: number;
+            /** Asset Count */
+            asset_count: number;
+            /** Contact Count */
+            contact_count: number;
+        };
         /** LegalEntityUpdate */
         LegalEntityUpdate: {
             /** Name */
             name?: string | null;
+            /** Nif */
+            nif?: string | null;
             /** Cnae Code */
             cnae_code?: string | null;
             /** Iae Epigrafe */
             iae_epigrafe?: string | null;
+            /** Address */
+            address?: string | null;
+            /** Email */
+            email?: string | null;
+            /** Phone */
+            phone?: string | null;
+            /** Iban */
+            iban?: string | null;
             /** Iva Regime */
             iva_regime?: string | null;
             /** Irpf Regime */
@@ -1179,6 +1236,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["LegalEntityRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_entity_summary_api_v1_entities__entity_id__summary_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                entity_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LegalEntitySummary"];
                 };
             };
             /** @description Validation Error */

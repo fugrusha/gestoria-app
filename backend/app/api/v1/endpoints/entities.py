@@ -1,12 +1,16 @@
 from fastapi import APIRouter, Depends, status
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_current_user, get_owned_entity
 from app.database import get_db
+from app.models.asset import Asset
+from app.models.contact import Contact
 from app.models.entity import LegalEntity
+from app.models.expense import Expense
+from app.models.income import Income
 from app.models.user import User
-from app.schemas.entity import LegalEntityCreate, LegalEntityRead, LegalEntityUpdate
+from app.schemas.entity import LegalEntityCreate, LegalEntityRead, LegalEntitySummary, LegalEntityUpdate
 
 router = APIRouter()
 
@@ -35,6 +39,23 @@ def list_entities(
 @router.get("/{entity_id}", response_model=LegalEntityRead)
 def get_entity(entity: LegalEntity = Depends(get_owned_entity)) -> LegalEntity:
     return entity
+
+
+@router.get("/{entity_id}/summary", response_model=LegalEntitySummary)
+def get_entity_summary(
+    entity: LegalEntity = Depends(get_owned_entity), db: Session = Depends(get_db)
+) -> LegalEntitySummary:
+    """What deleting the entity would remove. Counted on request, not stored, so it is current when asked."""
+
+    def count(model: type) -> int:
+        return db.scalar(select(func.count()).select_from(model).where(model.entity_id == entity.id)) or 0
+
+    return LegalEntitySummary(
+        income_count=count(Income),
+        expense_count=count(Expense),
+        asset_count=count(Asset),
+        contact_count=count(Contact),
+    )
 
 
 @router.patch("/{entity_id}", response_model=LegalEntityRead)

@@ -8,7 +8,7 @@ import { TranslatePipe } from '../core/translate.pipe';
 
 /**
  * Shows the entity the app is working on (name and NIF, so two similar names are told apart),
- * switches between the user's entities, and links to adding another.
+ * switches between the user's entities, and links to adding another and to the settings of the active one.
  */
 @Component({
   selector: 'app-entity-switcher',
@@ -42,6 +42,7 @@ import { TranslatePipe } from '../core/translate.pipe';
         }
         <mat-divider />
         <a mat-menu-item routerLink="/entities/new"><mat-icon>add</mat-icon>{{ 'entity.add' | t }}</a>
+        <a mat-menu-item routerLink="/ajustes"><mat-icon>settings</mat-icon>{{ 'entity.menu.settings' | t }}</a>
       </mat-menu>
     }
   `,

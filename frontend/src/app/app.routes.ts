@@ -19,6 +19,7 @@ export const routes: Routes = [
       { path: 'modelo-303', loadComponent: () => import('./reports/modelo-303-view').then((m) => m.Modelo303View) },
       { path: 'modelo-349', loadComponent: () => import('./reports/modelo-349-view').then((m) => m.Modelo349View) },
       { path: 'modelo-390', loadComponent: () => import('./reports/modelo-390-view').then((m) => m.Modelo390View) },
+      { path: 'ajustes', loadComponent: () => import('./entities/entity-settings').then((m) => m.EntitySettings) },
       { path: 'entities/new', loadComponent: () => import('./entities/create-entity').then((m) => m.CreateEntity) },
     ],
   },

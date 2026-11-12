@@ -1,0 +1,80 @@
+<div class="page-header">
+  <h1>{{ 'settings.title' | t }}</h1>
+  <p class="lede">{{ 'settings.lede' | t }}</p>
+</div>
+
+<form (submit)="onSubmit($event)" novalidate>
+  <section aria-labelledby="settings-identity">
+    <h2 id="settings-identity">{{ 'settings.identity.title' | t }}</h2>
+    <div class="field-grid">
+      <mat-form-field appearance="outline" class="wide">
+        <mat-label>{{ 'entity.field.name' | t }}</mat-label>
+        <input matInput autocomplete="organization" [formField]="settingsForm.name" />
+        @if (settingsForm.name().touched() && settingsForm.name().errors().length) {
+          <mat-error>{{ settingsForm.name().errors()[0].message | t }}</mat-error>
+        }
+      </mat-form-field>
+
+      <mat-form-field appearance="outline">
+        <mat-label>{{ 'entity.field.nif' | t }}</mat-label>
+        <input matInput class="mono" autocapitalize="characters" spellcheck="false" [formField]="settingsForm.nif" />
+        @if (settingsForm.nif().touched() && settingsForm.nif().errors().length) {
+          <mat-error>{{ settingsForm.nif().errors()[0].message | t }}</mat-error>
+        }
+      </mat-form-field>
+
+      <mat-form-field appearance="outline">
+        <mat-label>{{ 'entity.field.cnae' | t }}</mat-label>
+        <input matInput [formField]="settingsForm.cnaeCode" />
+      </mat-form-field>
+
+      <mat-form-field appearance="outline">
+        <mat-label>{{ 'entity.field.iae' | t }}</mat-label>
+        <input matInput [formField]="settingsForm.iaeEpigrafe" />
+      </mat-form-field>
+    </div>
+  </section>
+
+  <section aria-labelledby="settings-invoice">
+    <h2 id="settings-invoice">{{ 'settings.invoice.title' | t }}</h2>
+    <p class="note">{{ 'settings.invoice.note' | t }}</p>
+    <div class="field-grid">
+      <mat-form-field appearance="outline" class="wide">
+        <mat-label>{{ 'settings.field.address' | t }}</mat-label>
+        <mat-hint>{{ 'settings.field.address.hint' | t }}</mat-hint>
+        <textarea matInput rows="3" autocomplete="street-address" [formField]="settingsForm.address"></textarea>
+      </mat-form-field>
+
+      <mat-form-field appearance="outline">
+        <mat-label>{{ 'settings.field.email' | t }}</mat-label>
+        <input matInput type="email" autocomplete="email" spellcheck="false" [formField]="settingsForm.email" />
+      </mat-form-field>
+
+      <mat-form-field appearance="outline">
+        <mat-label>{{ 'settings.field.phone' | t }}</mat-label>
+        <input matInput type="tel" autocomplete="tel" [formField]="settingsForm.phone" />
+      </mat-form-field>
+
+      <mat-form-field appearance="outline" class="wide">
+        <mat-label>{{ 'settings.field.iban' | t }}</mat-label>
+        <input matInput class="mono" autocapitalize="characters" spellcheck="false" [formField]="settingsForm.iban" />
+      </mat-form-field>
+    </div>
+  </section>
+
+  @if (error()) {
+    <p class="form-error" role="alert">{{ error() }}</p>
+  }
+
+  <div class="actions">
+    <button mat-flat-button type="submit" [disabled]="submitting()">{{ 'common.save' | t }}</button>
+    <!-- Always in the page, so a screen reader announces the text when it is filled in. -->
+    <p class="saved" role="status">{{ saved() ? ('settings.saved' | t) : '' }}</p>
+  </div>
+</form>
+
+<section class="danger-zone" aria-labelledby="settings-delete">
+  <h2 id="settings-delete">{{ 'settings.delete.title' | t }}</h2>
+  <p class="note">{{ 'settings.delete.note' | t }}</p>
+  <button mat-flat-button type="button" class="danger" (click)="confirmDelete()">{{ 'settings.delete.action' | t }}</button>
+</section>

@@ -1,3 +1,38 @@
+import pytest
+from sqlalchemy import func, select
+
+from app.models.asset import Asset
+from app.models.contact import Contact
+from app.models.expense import Expense
+from app.models.income import Income
+from tests.conftest import TestingSessionLocal
+
+INCOME = {
+    "invoice_number": "2026-001",
+    "issue_date": "2026-02-01",
+    "client_name": "Acme Corp",
+    "base_amount": "1000.00",
+}
+EXPENSE = {
+    "category": "software_y_suscripciones",
+    "provider_name": "Cloud Inc",
+    "expense_date": "2026-02-10",
+    "base_amount": "100.00",
+}
+ASSET = {
+    "description": "MacBook Pro",
+    "acquisition_date": "2026-01-15",
+    "acquisition_cost": "2400.00",
+    "annual_amortization_amount": "200.00",
+}
+ASSET_LINK = {"annual_amortization_amount": "20.00"}
+
+
+def _count(model):
+    with TestingSessionLocal() as session:
+        return session.scalar(select(func.count()).select_from(model))
+
+
 def _auth_headers(client, email="freelancer@example.com", password="s3cret-pass"):
     client.post("/api/v1/auth/register", json={"email": email, "password": password})
     login_response = client.post("/api/v1/auth/login", data={"username": email, "password": password})
@@ -95,3 +130,227 @@ def test_income_and_expense_feed_modelo_130(client):
     assert report["retenciones_soportadas"] == "150.00"
     assert report["pagos_trimestres_anteriores"] == "0.00"
     assert report["a_ingresar"] == "21.00"
+
+
+# --- invoice details, identity edits, summary and delete (add-entity-settings) ---
+
+DETAILS = {
+    "address": "Calle Mayor 1\n28013 Madrid",
+    "email": "factura@example.com",
+    "phone": "+34 600 000 000",
+    "iban": "ES9121000418450200051332",
+}
+
+
+def _entity(client, headers, **extra):
+    payload = {"name": "Mi actividad", "nif": "12345678Z", **extra}
+    return client.post("/api/v1/entities", json=payload, headers=headers).json()["id"]
+
+
+def test_entity_created_without_invoice_details_has_them_empty(client):
+    headers = _auth_headers(client)
+    entity_id = _entity(client, headers)
+
+    entity = client.get(f"/api/v1/entities/{entity_id}", headers=headers).json()
+
+    for field in DETAILS:
+        assert entity[field] is None
+
+
+def test_invoice_details_are_stored_trimmed_with_address_lines_intact(client):
+    headers = _auth_headers(client)
+    entity_id = _entity(client, headers)
+
+    response = client.patch(
+        f"/api/v1/entities/{entity_id}",
+        json={field: f"  {value}  " for field, value in DETAILS.items()},
+        headers=headers,
+    )
+
+    assert response.status_code == 200
+    assert {field: response.json()[field] for field in DETAILS} == DETAILS
+    assert client.get(f"/api/v1/entities/{entity_id}", headers=headers).json()["address"] == DETAILS["address"]
+
+
+def test_invoice_details_can_be_set_on_create(client):
+    headers = _auth_headers(client)
+    entity_id = _entity(client, headers, **DETAILS)
+
+    entity = client.get(f"/api/v1/entities/{entity_id}", headers=headers).json()
+
+    assert {field: entity[field] for field in DETAILS} == DETAILS
+
+
+def test_null_clears_an_invoice_detail_and_leaves_the_rest(client):
+    headers = _auth_headers(client)
+    entity_id = _entity(client, headers, **DETAILS)
+
+    response = client.patch(f"/api/v1/entities/{entity_id}", json={"phone": None}, headers=headers)
+
+    assert response.status_code == 200
+    entity = response.json()
+    assert entity["phone"] is None
+    assert {field: entity[field] for field in DETAILS if field != "phone"} == {
+        field: value for field, value in DETAILS.items() if field != "phone"
+    }
+    assert entity["name"] == "Mi actividad"
+
+
+def test_oversize_invoice_detail_is_rejected(client):
+    headers = _auth_headers(client)
+    entity_id = _entity(client, headers)
+
+    response = client.patch(f"/api/v1/entities/{entity_id}", json={"iban": "E" * 35}, headers=headers)
+
+    assert response.status_code == 422
+
+
+def test_nif_can_be_corrected_without_touching_the_ledgers(client):
+    headers = _auth_headers(client)
+    entity_id = _entity(client, headers)
+    client.post(f"/api/v1/entities/{entity_id}/incomes", json=INCOME, headers=headers)
+    client.post(f"/api/v1/entities/{entity_id}/contacts", json={"name": "Acme"}, headers=headers)
+
+    response = client.patch(f"/api/v1/entities/{entity_id}", json={"nif": "87654321X"}, headers=headers)
+
+    assert response.status_code == 200
+    assert response.json()["nif"] == "87654321X"
+    assert len(client.get(f"/api/v1/entities/{entity_id}/incomes", headers=headers).json()) == 1
+    assert len(client.get(f"/api/v1/entities/{entity_id}/contacts", headers=headers).json()) == 1
+
+
+def test_partial_update_changes_only_the_fields_sent(client):
+    headers = _auth_headers(client)
+    entity_id = _entity(client, headers, cnae_code="6210", **DETAILS)
+
+    entity = client.patch(f"/api/v1/entities/{entity_id}", json={"phone": "911 111 111"}, headers=headers).json()
+
+    assert entity["phone"] == "911 111 111"
+    assert entity["name"] == "Mi actividad"
+    assert entity["nif"] == "12345678Z"
+    assert entity["cnae_code"] == "6210"
+    assert entity["address"] == DETAILS["address"]
+
+
+@pytest.mark.parametrize("field", ["name", "nif"])
+def test_required_identity_field_cannot_be_nulled(client, field):
+    headers = _auth_headers(client)
+    entity_id = _entity(client, headers)
+
+    response = client.patch(f"/api/v1/entities/{entity_id}", json={field: None}, headers=headers)
+
+    assert response.status_code == 422
+    entity = client.get(f"/api/v1/entities/{entity_id}", headers=headers).json()
+    assert entity["name"] == "Mi actividad"
+    assert entity["nif"] == "12345678Z"
+
+
+def _fill(client, headers, entity_id, incomes=0, expenses=0, assets=0, contacts=0):
+    for number in range(incomes):
+        client.post(
+            f"/api/v1/entities/{entity_id}/incomes", json={**INCOME, "invoice_number": f"2026-{number}"}, headers=headers
+        )
+    for _ in range(expenses):
+        client.post(f"/api/v1/entities/{entity_id}/expenses", json=EXPENSE, headers=headers)
+    for _ in range(assets):
+        client.post(f"/api/v1/entities/{entity_id}/assets", json=ASSET, headers=headers)
+    for number in range(contacts):
+        client.post(f"/api/v1/entities/{entity_id}/contacts", json={"name": f"Contact {number}"}, headers=headers)
+
+
+def _summary(client, headers, entity_id):
+    response = client.get(f"/api/v1/entities/{entity_id}/summary", headers=headers)
+    assert response.status_code == 200
+    return response.json()
+
+
+def test_summary_counts_what_the_entity_holds(client):
+    headers = _auth_headers(client)
+    entity_id = _entity(client, headers)
+    _fill(client, headers, entity_id, incomes=3, expenses=2, assets=1, contacts=4)
+
+    assert _summary(client, headers, entity_id) == {
+        "income_count": 3,
+        "expense_count": 2,
+        "asset_count": 1,
+        "contact_count": 4,
+    }
+
+
+def test_summary_of_an_empty_entity_is_all_zero(client):
+    headers = _auth_headers(client)
+    entity_id = _entity(client, headers)
+
+    assert _summary(client, headers, entity_id) == {
+        "income_count": 0,
+        "expense_count": 0,
+        "asset_count": 0,
+        "contact_count": 0,
+    }
+
+
+def test_summary_counts_only_its_own_entity(client):
+    headers = _auth_headers(client)
+    first = _entity(client, headers)
+    second = _entity(client, headers, name="Otra", nif="87654321X")
+    _fill(client, headers, first, incomes=3)
+    _fill(client, headers, second, incomes=1, contacts=2)
+
+    assert _summary(client, headers, first)["income_count"] == 3
+    assert _summary(client, headers, second)["income_count"] == 1
+    assert _summary(client, headers, second)["contact_count"] == 2
+
+
+def test_delete_removes_the_entity_and_everything_it_owns(client):
+    headers = _auth_headers(client)
+    entity_id = _entity(client, headers)
+    _fill(client, headers, entity_id, incomes=2, expenses=2, assets=1, contacts=2)
+
+    assert client.delete(f"/api/v1/entities/{entity_id}", headers=headers).status_code == 204
+
+    assert client.get(f"/api/v1/entities/{entity_id}", headers=headers).status_code == 404
+    assert client.get("/api/v1/entities", headers=headers).json() == []
+
+
+def test_delete_leaves_no_orphan_rows_behind(client):
+    headers = _auth_headers(client)
+    entity_id = _entity(client, headers)
+    _fill(client, headers, entity_id, incomes=2, expenses=2, assets=1, contacts=2)
+
+    client.delete(f"/api/v1/entities/{entity_id}", headers=headers)
+
+    for model in (Income, Expense, Asset, Contact):
+        assert _count(model) == 0
+
+
+def test_delete_succeeds_for_an_asset_linked_to_a_gasto(client):
+    headers = _auth_headers(client)
+    entity_id = _entity(client, headers)
+    response = client.post(
+        f"/api/v1/entities/{entity_id}/expenses", json={**EXPENSE, "asset": ASSET_LINK}, headers=headers
+    )
+    assert response.status_code == 201, response.text
+    assert response.json()["asset_id"] is not None
+
+    assert client.delete(f"/api/v1/entities/{entity_id}", headers=headers).status_code == 204
+
+    assert _count(Expense) == 0
+    assert _count(Asset) == 0
+
+
+def test_delete_spares_the_users_other_entity(client):
+    headers = _auth_headers(client)
+    doomed = _entity(client, headers)
+    kept = _entity(client, headers, name="Otra", nif="87654321X")
+    _fill(client, headers, doomed, incomes=2, contacts=1)
+    _fill(client, headers, kept, incomes=1, expenses=1, assets=1, contacts=1)
+
+    client.delete(f"/api/v1/entities/{doomed}", headers=headers)
+
+    assert [entity["id"] for entity in client.get("/api/v1/entities", headers=headers).json()] == [kept]
+    assert _summary(client, headers, kept) == {
+        "income_count": 1,
+        "expense_count": 1,
+        "asset_count": 1,
+        "contact_count": 1,
+    }

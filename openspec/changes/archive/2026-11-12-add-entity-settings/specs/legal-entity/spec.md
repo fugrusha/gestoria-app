@@ -1,0 +1,89 @@
+# Spec Delta
+
+## Purpose
+
+Defines what a legal entity stores, how its owner changes or removes it through the API, and what it reports about its contents, including the invoice details that issued invoices print.
+
+## ADDED Requirements
+
+### Requirement: Legal entities belong to their owner
+The system SHALL list, read, update, summarise and delete a legal entity only for the user who owns it, and SHALL answer 404 for another user's entity exactly as for one that does not exist.
+
+#### Scenario: Only own entities are listed
+- **WHEN** a user lists their entities while another user also owns entities
+- **THEN** the list contains only the first user's entities
+
+#### Scenario: Another user's entity is indistinguishable from a missing one
+- **WHEN** a user reads, updates, summarises or deletes an entity owned by someone else
+- **THEN** the system responds 404 and changes nothing
+
+### Requirement: An entity stores optional invoice details
+The system SHALL let a legal entity carry an address (free text, possibly several lines), an email, a phone number and an IBAN, each optional and empty by default, and SHALL return them on read.
+
+#### Scenario: Created without invoice details
+- **WHEN** an entity is created with only a name and NIF
+- **THEN** it is stored and returned with the four invoice details empty
+
+#### Scenario: Invoice details set
+- **WHEN** an entity is created or updated with an address, email, phone and IBAN
+- **THEN** each is stored as given, after trimming surrounding whitespace, and returned on read
+
+#### Scenario: Multi-line address
+- **WHEN** an address containing line breaks is stored
+- **THEN** it is returned with its line breaks intact
+
+#### Scenario: Clearing an invoice detail
+- **WHEN** an update sends an invoice detail as null
+- **THEN** that detail is empty afterwards and the other fields are unchanged
+
+### Requirement: An entity's identity can be corrected
+The system SHALL let the owner update an entity's name, NIF, CNAE code and IAE epígrafe, applying only the fields sent.
+
+#### Scenario: NIF corrected
+- **WHEN** the owner updates an entity's NIF
+- **THEN** the entity is returned with the new NIF and its incomes, expenses, assets and contacts are unchanged
+
+#### Scenario: Partial update
+- **WHEN** an update sends only the phone number
+- **THEN** only the phone number changes
+
+### Requirement: Required identity fields cannot be cleared
+The system SHALL reject an update that sets an entity's name or NIF to null with 422 and SHALL leave the stored entity unchanged.
+
+#### Scenario: Null name
+- **WHEN** an update sends the name as null
+- **THEN** the system responds 422 and the stored name is unchanged
+
+#### Scenario: Null NIF
+- **WHEN** an update sends the NIF as null
+- **THEN** the system responds 422 and the stored NIF is unchanged
+
+### Requirement: An entity reports what it contains
+The system SHALL return, for an owned entity, the number of incomes, expenses, assets and contacts it holds.
+
+#### Scenario: Counts of an entity with data
+- **WHEN** an entity holding 3 incomes, 2 expenses, 1 asset and 4 contacts is summarised
+- **THEN** the counts returned are 3, 2, 1 and 4
+
+#### Scenario: Empty entity
+- **WHEN** an entity with no ledger rows or contacts is summarised
+- **THEN** all four counts are 0
+
+#### Scenario: Counts are the entity's own
+- **WHEN** two entities of the same user hold different numbers of incomes
+- **THEN** each summary counts only its own entity's rows
+
+### Requirement: Deleting an entity removes everything it owns
+The system SHALL delete an owned entity together with its incomes, expenses, assets and contacts, answer 204, and leave other entities, of the same or other users, untouched.
+
+#### Scenario: Entity and its data removed
+- **WHEN** an entity with incomes, expenses, assets and contacts is deleted
+- **THEN** the response is 204, a later read answers 404 and none of its rows remain
+
+#### Scenario: Entity with an asset linked to a gasto
+- **WHEN** an entity that has an asset pointing at one of its gastos is deleted
+- **THEN** the deletion succeeds and neither the asset nor the gasto remains
+
+#### Scenario: Other entities unaffected
+- **WHEN** one of a user's two entities is deleted
+- **THEN** the other entity and all its rows are unchanged

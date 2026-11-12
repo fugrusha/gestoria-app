@@ -1,0 +1,45 @@
+:host {
+  display: block;
+  max-width: 720px;
+}
+
+form {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+
+.danger-zone {
+  margin-top: 24px;
+  border-color: var(--gs-error);
+}
+
+section {
+  padding: 16px;
+  border: 1px solid var(--gs-outline-variant);
+  border-radius: var(--gs-radius-lg);
+  background: var(--gs-surface);
+
+  h2 {
+    margin: 0 0 4px;
+    font-size: 1.125rem;
+    font-weight: 600;
+  }
+}
+
+.note {
+  margin: 0 0 8px;
+  color: var(--gs-text-2);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+}
+
+.saved {
+  margin: 0;
+  color: var(--gs-text-2);
+}
