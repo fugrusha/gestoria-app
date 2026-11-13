@@ -1,12 +1,16 @@
+import itertools
 from decimal import Decimal
 
 import pytest
 
 from tests.helpers import auth_headers, create_entity
 
+# The invoice number is unique within an entity, so each helper call needs its own.
+_numbers = itertools.count(1)
+
 
 def _income(client, headers, entity_id, base="1000.00", on="2026-02-01", **extra):
-    payload = {"invoice_number": "N", "issue_date": on, "client_name": "Acme", "base_amount": base, **extra}
+    payload = {"invoice_number": f"N{next(_numbers)}", "issue_date": on, "client_name": "Acme", "base_amount": base, **extra}
     response = client.post(f"/api/v1/entities/{entity_id}/incomes", json=payload, headers=headers)
     assert response.status_code == 201, response.text
 

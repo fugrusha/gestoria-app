@@ -1,0 +1,16 @@
+from datetime import date
+from decimal import Decimal
+
+from app.core.money import money
+
+
+def format_amount(value: Decimal | str) -> str:
+    """The Spanish way, as the invoice template prints it: a dot for thousands, a comma for the two decimals
+    (1.234,50). Taken from the decimal the ledger holds, never through a float, so cents stay exact."""
+    grouped = f"{money(Decimal(value)):,f}"
+    return grouped.translate({ord(","): ".", ord("."): ","})
+
+
+def format_date(value: date) -> str:
+    """DD.MM.YYYY, the template's date format."""
+    return f"{value.day:02d}.{value.month:02d}.{value.year:04d}"

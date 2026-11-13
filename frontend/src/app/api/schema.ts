@@ -113,6 +113,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/entities/{entity_id}/incomes/next-number": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Next Invoice Number
+         * @description YY plus the highest YYNNNN of that year plus one, or YY0001. Computed, never stored: a number typed by
+         *     hand moves the sequence, a deleted highest number becomes suggestible again. Declared before /{income_id}.
+         */
+        get: operations["next_invoice_number_api_v1_entities__entity_id__incomes_next_number_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/entities/{entity_id}/incomes/{income_id}": {
         parameters: {
             query?: never;
@@ -130,6 +151,48 @@ export interface paths {
         head?: never;
         /** Update Income */
         patch: operations["update_income_api_v1_entities__entity_id__incomes__income_id__patch"];
+        trace?: never;
+    };
+    "/api/v1/entities/{entity_id}/incomes/{income_id}/pdf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Income Pdf
+         * @description The invoice as a PDF, rendered from the stored income and the entity's current details. Rendering changes
+         *     nothing; downloading it does not issue the invoice.
+         */
+        get: operations["get_income_pdf_api_v1_entities__entity_id__incomes__income_id__pdf_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/entities/{entity_id}/incomes/{income_id}/issue": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Issue Income
+         * @description Stamp the income as issued. The first stamp stays on a repeat and nothing clears it; it locks nothing and
+         *     no report reads it.
+         */
+        post: operations["issue_income_api_v1_entities__entity_id__incomes__income_id__issue_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/v1/entities/{entity_id}/expenses": {
@@ -445,6 +508,8 @@ export interface components {
             tax_id?: string | null;
             /** Country */
             country?: string | null;
+            /** Address */
+            address?: string | null;
             /** Default Iva Rate */
             default_iva_rate?: number | string | null;
             default_operation_type?: components["schemas"]["OperationType"] | null;
@@ -464,6 +529,8 @@ export interface components {
             tax_id?: string | null;
             /** Country */
             country?: string | null;
+            /** Address */
+            address?: string | null;
             /** Default Iva Rate */
             default_iva_rate?: string | null;
             default_operation_type?: components["schemas"]["OperationType"] | null;
@@ -497,6 +564,8 @@ export interface components {
             tax_id?: string | null;
             /** Country */
             country?: string | null;
+            /** Address */
+            address?: string | null;
             /** Default Iva Rate */
             default_iva_rate?: number | string | null;
             default_operation_type?: components["schemas"]["OperationType"] | null;
@@ -639,6 +708,8 @@ export interface components {
             client_tax_id?: string | null;
             /** Client Country */
             client_country?: string | null;
+            /** Client Address */
+            client_address?: string | null;
             /** Description */
             description?: string | null;
             /** Base Amount */
@@ -655,6 +726,8 @@ export interface components {
             irpf_withholding_rate?: number | string;
             /** @default taxable */
             operation_type?: components["schemas"]["OperationType"];
+            /** Notes */
+            notes?: string | null;
         };
         /** IncomeRead */
         IncomeRead: {
@@ -673,6 +746,8 @@ export interface components {
             client_tax_id?: string | null;
             /** Client Country */
             client_country?: string | null;
+            /** Client Address */
+            client_address?: string | null;
             /** Description */
             description?: string | null;
             /** Base Amount */
@@ -689,6 +764,8 @@ export interface components {
             irpf_withholding_rate?: string;
             /** @default taxable */
             operation_type?: components["schemas"]["OperationType"];
+            /** Notes */
+            notes?: string | null;
             /**
              * Id
              * Format: uuid
@@ -705,6 +782,8 @@ export interface components {
             irpf_withholding_amount: string;
             /** Total Amount */
             total_amount: string;
+            /** Issued At */
+            issued_at?: string | null;
         };
         /** IncomeUpdate */
         IncomeUpdate: {
@@ -720,6 +799,8 @@ export interface components {
             client_tax_id?: string | null;
             /** Client Country */
             client_country?: string | null;
+            /** Client Address */
+            client_address?: string | null;
             /** Description */
             description?: string | null;
             /** Base Amount */
@@ -729,6 +810,8 @@ export interface components {
             /** Irpf Withholding Rate */
             irpf_withholding_rate?: number | string | null;
             operation_type?: components["schemas"]["OperationType"] | null;
+            /** Notes */
+            notes?: string | null;
         };
         /** IvaRateLine */
         IvaRateLine: {
@@ -974,6 +1057,11 @@ export interface components {
             inversion_sujeto_pasivo_gastos: string;
             /** Trimestres */
             trimestres: components["schemas"]["Modelo303Summary"][];
+        };
+        /** NextInvoiceNumber */
+        NextInvoiceNumber: {
+            /** Invoice Number */
+            invoice_number: string;
         };
         /**
          * OperationType
@@ -1346,6 +1434,39 @@ export interface operations {
             };
         };
     };
+    next_invoice_number_api_v1_entities__entity_id__incomes_next_number_get: {
+        parameters: {
+            query: {
+                issue_date: string;
+            };
+            header?: never;
+            path: {
+                entity_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NextInvoiceNumber"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     get_income_api_v1_entities__entity_id__incomes__income_id__get: {
         parameters: {
             query?: never;
@@ -1423,6 +1544,70 @@ export interface operations {
                 "application/json": components["schemas"]["IncomeUpdate"];
             };
         };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IncomeRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_income_pdf_api_v1_entities__entity_id__incomes__income_id__pdf_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                income_id: string;
+                entity_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    issue_income_api_v1_entities__entity_id__incomes__income_id__issue_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                income_id: string;
+                entity_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
         responses: {
             /** @description Successful Response */
             200: {

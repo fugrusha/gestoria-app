@@ -46,8 +46,10 @@ def test_zero_rate_taxable_stays_distinct_from_exempt(client, kind, payload):
     zero_rate = client.post(
         f"/api/v1/entities/{entity_id}/{kind}", json={**payload, "iva_rate": "0.00"}, headers=headers
     ).json()
+    # An income's number is unique within its entity.
+    second = {"invoice_number": "2026-002"} if kind == "incomes" else {}
     exempt = client.post(
-        f"/api/v1/entities/{entity_id}/{kind}", json={**payload, "operation_type": "exempt"}, headers=headers
+        f"/api/v1/entities/{entity_id}/{kind}", json={**payload, **second, "operation_type": "exempt"}, headers=headers
     ).json()
 
     assert zero_rate["operation_type"] == "taxable"

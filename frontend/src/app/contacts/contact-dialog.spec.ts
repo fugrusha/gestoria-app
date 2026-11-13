@@ -22,6 +22,7 @@ const saved: Contact = {
   name: 'Acme GmbH',
   tax_id: 'DE123456789',
   country: 'DE',
+  address: 'Hauptstraße 1\n10115 Berlin',
   default_iva_rate: '0.00',
   default_operation_type: 'non_subject',
   default_irpf_rate: '0.00',
@@ -69,6 +70,14 @@ describe('ContactDialog', () => {
     await field.clickOptions({ text: option });
   };
 
+  /** Sets the multi-line address: the harness types key by key, so a line break is set on the element instead. */
+  async function typeAddress(text: string): Promise<void> {
+    const area = (fixture.nativeElement as HTMLElement).querySelector('textarea')!;
+    area.value = text;
+    area.dispatchEvent(new Event('input'));
+    await fixture.whenStable();
+  }
+
   async function save(label = 'Save'): Promise<void> {
     await (await button(label)).click();
     await settle();
@@ -78,6 +87,28 @@ describe('ContactDialog', () => {
 
   describe('creating', () => {
     beforeEach(() => open({ entityId: 'e1' }));
+
+    it('creates with a two-line address, line breaks kept and the text trimmed', async () => {
+      await (await input(/^Name/)).setValue('Acme GmbH');
+      await typeAddress('  Hauptstraße 1\n10115 Berlin  ');
+      await save();
+
+      const req = backend.expectOne({ method: 'POST', url: '/api/v1/entities/e1/contacts' });
+      expect(req.request.body).toEqual({ name: 'Acme GmbH', address: 'Hauptstraße 1\n10115 Berlin' });
+      req.flush({ ...saved }, { status: 201, statusText: 'Created' });
+      await settle();
+    });
+
+    it('sends no address when it is left empty or only spaces', async () => {
+      await (await input(/^Name/)).setValue('Acme GmbH');
+      await typeAddress('  \n ');
+      await save();
+
+      const req = backend.expectOne({ method: 'POST', url: '/api/v1/entities/e1/contacts' });
+      expect('address' in req.request.body).toBe(false);
+      req.flush({ ...saved }, { status: 201, statusText: 'Created' });
+      await settle();
+    });
 
     it('requires the name and sends nothing otherwise', async () => {
       await save();
@@ -231,6 +262,10 @@ describe('ContactDialog', () => {
       expect(await (await input(/^Description/)).getValue()).toBe('Consulting');
     });
 
+    it('pre-fills the stored address with its line breaks', async () => {
+      expect(await (await input(/^Address/)).getValue()).toBe('Hauptstraße 1\n10115 Berlin');
+    });
+
     it('patches the contact under its entity with every field and the changed name', async () => {
       await (await input(/^Name/)).setValue('Acme Holding');
       await save();
@@ -240,6 +275,7 @@ describe('ContactDialog', () => {
         name: 'Acme Holding',
         tax_id: 'DE123456789',
         country: 'DE',
+        address: 'Hauptstraße 1\n10115 Berlin',
         default_iva_rate: '0.00',
         default_operation_type: 'non_subject',
         default_irpf_rate: '0.00',
@@ -261,6 +297,7 @@ describe('ContactDialog', () => {
       await (await input(/^IRPF withholding/)).setValue('');
       await (await input(/^Deductible/)).setValue('');
       await (await input(/^Description/)).setValue('');
+      await typeAddress('');
       await save();
 
       const req = backend.expectOne({ method: 'PATCH', url: '/api/v1/entities/e1/contacts/c1' });
@@ -268,6 +305,7 @@ describe('ContactDialog', () => {
         name: 'Acme GmbH',
         tax_id: null,
         country: null,
+        address: null,
         default_iva_rate: null,
         default_operation_type: null,
         default_irpf_rate: null,
@@ -316,6 +354,12 @@ describe('ContactDialog', () => {
 
       await choose(/^País/, 'Grecia');
       expect(await (await formField(/^NIF/)).getTextHints()).toEqual(['Empieza por EL']);
+    });
+
+    it('labels the address in Spanish', async () => {
+      expect(await (await formField(/^Dirección/)).getTextHints()).toEqual([
+        'Se copia a la dirección del cliente de un ingreso nuevo. Se conservan los saltos de línea.',
+      ]);
     });
 
     it('explains the percentage rule in Spanish', async () => {

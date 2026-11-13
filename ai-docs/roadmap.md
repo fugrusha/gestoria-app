@@ -31,6 +31,10 @@ A legal entity can be edited and deleted from a settings page (Settings item in 
 its name, NIF, CNAE and IAE, plus the address, email, phone and IBAN that invoices will print. Deleting
 it asks for its name to be typed and lists how many incomes, gastos, bienes and contactos go with it
 (see `openspec/changes/add-entity-settings/`).
+An ingreso is also the invoice: the next number (`YYNNNN`) is suggested and unique per entity, the client
+address and notes (with a suggested legal mention) are recorded, and the edit dialog opens a PDF in
+English and can stamp the invoice as issued. VeriFactu and any locking stay deferred (see Deferred
+below; see `openspec/changes/add-invoice-pdf/`).
 Still missing: real deployment to a VPS. Known gaps behind the IVA views: the 303
 does not carry negative results forward and does not split or regularise IVA on
 investment goods above EUR 3,005.06 (casillas 30/31), and the
@@ -54,6 +58,16 @@ against modern `bcrypt` releases.
 - Compute quarterly/annual totals matching AEAT's actual Modelo 130/303/390
   web-form boxes, displayed for manual entry into AEAT's Sede Electrónica.
 - Built on FastAPI (Python) + Angular + PostgreSQL.
+
+### Next up (Phase 1 follow-ups)
+
+- **Group modelos by tax type in the left side menu**: the Modelo 130, 303, 349 and 390 views are
+  listed together today; group them under their tax (IRPF, IVA, operaciones intracomunitarias) so
+  the menu scales as more modelos are added.
+- **Tooltips with the casilla number on modelo fields**: each figure in the Modelo views shows
+  which casilla of the AEAT form it goes into, so it can be copied into the Sede Electrónica
+  without looking the box up. Casillas not yet verified against AEAT's instructions stay unlabelled
+  rather than guessed.
 
 ## Phase 2 — AEAT export upgrade + AI assistant
 

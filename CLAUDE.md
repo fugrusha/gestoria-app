@@ -174,7 +174,8 @@ separate asset.
 **Contacts** (`Contact`, `app/api/v1/endpoints/contacts.py`): the clients and
 proveedores of one legal entity, under `/entities/{id}/contacts` like the
 ledgers. A contact holds name, optional tax id and country (same VAT-prefix
-rule as incomes, via `vat_matches_country`) and optional defaults: IVA rate,
+rule as incomes, via `vat_matches_country`), an optional address (free text, copied into a new income's
+`client_address`, not a default) and optional defaults: IVA rate,
 operation type, IRPF rate, description, expense category, deductible
 percentage. A null default means "no preference", so the backend's own
 defaults still apply. Picking a contact in a *create* dialog **copies** its
@@ -187,6 +188,32 @@ change past invoices or Modelo 349. Contact reads carry `income_count` and
 always allowed; the delete endpoint nulls `contact_id` on that entity's
 incomes and expenses itself (the FK also says `SET NULL`, but the SQLite test
 engine does not enforce FKs), and the screen warns with the counts first.
+
+**Invoices** (`Income`, `app/services/invoice_pdf.py`): an income is also the invoice. `invoice_number` is
+trimmed, required and unique per entity (constraint `uq_incomes_entity_id_invoice_number` plus a pre-check,
+409 on create and update; the migration stops and lists duplicates instead of renumbering). The API never
+assigns a number: `GET /entities/{id}/incomes/next-number?issue_date=` only suggests `YY` plus the highest
+`YYNNNN` of that year plus one (computed, not stored, declared before `/{income_id}`), and the create dialog
+prefills it until the user types in the field. An income also carries `client_address` and `notes` (free
+text, trimmed, line breaks kept, blank stored as null; neither enters any Modelo figure) and `issued_at`,
+set only by `POST .../{id}/issue` (current UTC time, the first value kept on a repeat, accepted on no
+create/update, cleared by nothing). It locks nothing and no report reads it.
+`GET .../{id}/pdf` renders the stored income with `fpdf2` and a bundled OFL font (Noto Sans, licence beside
+it in `app/assets/fonts/`, so any script renders and no system library is needed). Labels are English
+whatever the app language; amounts and dates keep the template's Spanish formats (`1.234,50`, `31.07.2026`,
+`app/core/formatting.py`, from the decimals, never floats). The issuer block is the entity's *current* data
+(VAT number `ES` + NIF), the client block what the income holds (the country as its ISO code); empty
+optional values are left out, and with no IBAN there is no payment section. An exempt, non-subject or
+reverse-charge income prints "VAT not applicable" with no rate or amount whatever rate it stores, a taxable
+one prints its rate (also 0 %), the withholding line appears only above 0, and `notes` sit under the totals.
+In the edit dialog only, a PDF button (fetched as a blob through the interceptor, opened by `OPEN_BLOB` in
+`core/open-blob.ts`) and "Mark as issued" (plain confirmation, then an "Issued on" badge and a notice) are
+disabled while the form differs from the saved income. The notes get a suggested English legal mention
+(`incomes/legal-mention.ts`: non-subject to an EU business, non-subject to a non-EU one, exempt; sources in
+`ai-docs/invoice-legal-research.md`, several points there are unverified) in the create dialog and when the
+operation type, country or tax id changes, replacing notes only while they are empty or still the previous
+suggestion. VeriFactu and any locking are still deferred while the roadmap's date is 1 Jul 2027; an issued
+invoice can be edited and re-downloaded. See `openspec/changes/add-invoice-pdf/`.
 
 **Layering**: `app/models` (SQLAlchemy) → `app/schemas` (Pydantic, request/
 response) → `app/api/v1/endpoints` (one module per resource) → `app/services`
@@ -252,8 +279,9 @@ replaced; a default is written only where the contact has one). It keeps the
 chosen id apart from the form model and sends it as `contact_id`; emptying the
 box drops the link and keeps the filled values. Edit dialogs show no picker and
 never resend `contact_id`. A spec that opens a create dialog must answer the
-picker's `GET .../contacts` (see `open` in the dialog specs and `clickAdd` in
-the list specs), or `whenStable()` waits on it forever.
+picker's `GET .../contacts` and, for an income, `GET .../incomes/next-number` (see `open` in the dialog specs
+and `clickAdd` in the list specs), or `whenStable()` waits on it forever; the income specs pin the date so
+"the current year" does not depend on when they run.
 
 **Report views**: `reports/` has one view per model over `ReportsData`
 (`httpResource`, keyed on entity and period) and a `PeriodSelector`

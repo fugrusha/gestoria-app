@@ -57,6 +57,11 @@
       </mat-form-field>
 
       <mat-form-field appearance="outline" class="wide">
+        <mat-label>{{ 'incomes.field.clientAddress' | t }}</mat-label>
+        <textarea matInput rows="3" [formField]="incomeForm.clientAddress"></textarea>
+      </mat-form-field>
+
+      <mat-form-field appearance="outline" class="wide">
         <mat-label>{{ 'field.descriptionOptional' | t }}</mat-label>
         <input matInput [formField]="incomeForm.description" />
       </mat-form-field>
@@ -105,7 +110,50 @@
           <mat-error>{{ incomeForm.irpfWithholdingRate().errors()[0].message | t }}</mat-error>
         }
       </mat-form-field>
+
+      <mat-form-field appearance="outline" class="wide">
+        <mat-label>{{ 'incomes.field.notes' | t }}</mat-label>
+        <mat-hint>{{ 'incomes.field.notes.hint' | t }}</mat-hint>
+        <textarea matInput rows="4" [formField]="incomeForm.notes"></textarea>
+      </mat-form-field>
     </div>
+
+    @if (editing) {
+      <section class="invoice-actions">
+        <div class="invoice-buttons">
+          <button mat-stroked-button type="button" class="pdf-action" [disabled]="unsaved() || pdfBusy()" (click)="openPdf()">
+            <mat-icon aria-hidden="true">picture_as_pdf</mat-icon>{{ 'incomes.pdf.button' | t }}
+          </button>
+
+          @if (issuedAt()) {
+            <span class="issued-badge">
+              <mat-icon aria-hidden="true">check_circle</mat-icon>{{ 'incomes.issue.badge' | t: { date: issuedDate() } }}
+            </span>
+          } @else {
+            <!-- the tooltip sits on the wrapper: a disabled button receives no pointer events -->
+            <span class="issue-action" [matTooltip]="'incomes.issue.tooltip' | t">
+              <button
+                mat-stroked-button
+                type="button"
+                aria-describedby="issue-help"
+                [disabled]="unsaved() || issuing()"
+                (click)="markIssued()"
+              >
+                {{ 'incomes.issue.button' | t }}
+              </button>
+            </span>
+            <span id="issue-help" class="visually-hidden">{{ 'incomes.issue.tooltip' | t }}</span>
+          }
+        </div>
+
+        @if (unsaved()) {
+          <p class="unsaved-hint">{{ 'incomes.unsavedHint' | t }}</p>
+        }
+        @if (issuedAt()) {
+          <p class="notice info issued-notice">{{ 'incomes.issue.notice' | t }}</p>
+        }
+      </section>
+    }
 
     @if (error()) {
       <p class="form-error" role="alert">{{ error() }}</p>
@@ -113,7 +161,7 @@
   </mat-dialog-content>
 
   <mat-dialog-actions align="end">
-    <button mat-button type="button" [mat-dialog-close]="undefined">{{ 'common.cancel' | t }}</button>
+    <button mat-button type="button" (click)="cancel()">{{ 'common.cancel' | t }}</button>
     <button mat-flat-button type="submit" [disabled]="submitting()">{{ 'common.save' | t }}</button>
   </mat-dialog-actions>
 </form>

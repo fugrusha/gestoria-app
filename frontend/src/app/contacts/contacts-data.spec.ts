@@ -84,4 +84,18 @@ describe('ContactsData', () => {
     await new Promise((resolve) => setTimeout(resolve));
     expect(list.value()).toEqual([contact]);
   });
+
+  it('sends a multi-line address and null to clear it', async () => {
+    const created = data.create('e1', { name: 'Acme GmbH', address: 'Hauptstraße 1\n10115 Berlin' });
+    const post = backend.expectOne({ method: 'POST', url: '/api/v1/entities/e1/contacts' });
+    expect(post.request.body.address).toBe('Hauptstraße 1\n10115 Berlin');
+    post.flush({ ...contact, address: 'Hauptstraße 1\n10115 Berlin' }, { status: 201, statusText: 'Created' });
+    expect((await created).address).toBe('Hauptstraße 1\n10115 Berlin');
+
+    const updated = data.update('e1', 'c1', { address: null });
+    const patch = backend.expectOne({ method: 'PATCH', url: '/api/v1/entities/e1/contacts/c1' });
+    expect(patch.request.body).toEqual({ address: null });
+    patch.flush(contact);
+    await updated;
+  });
 });

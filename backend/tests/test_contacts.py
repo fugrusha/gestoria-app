@@ -369,3 +369,56 @@ def test_deleting_a_contact_leaves_other_contacts_and_entities_alone(client):
         == other_income
     )
     assert [c["id"] for c in client.get(_url(entity_id), headers=headers).json()] == [kept_id]
+
+
+# --- address (contacts: a contact can carry an address) ---
+
+
+def test_address_is_stored_trimmed_with_its_line_breaks(client):
+    headers, entity_id = _setup(client)
+
+    body = _create(client, headers, entity_id, address="  Calle Mayor 1\n28001 Madrid  ")
+
+    assert body["address"] == "Calle Mayor 1\n28001 Madrid"
+    stored = client.get(_url(entity_id, f"/{body['id']}"), headers=headers).json()
+    assert stored["address"] == "Calle Mayor 1\n28001 Madrid"
+
+
+def test_created_without_an_address_it_is_empty(client):
+    headers, entity_id = _setup(client)
+
+    assert _create(client, headers, entity_id)["address"] is None
+
+
+def test_a_blank_address_is_stored_as_empty(client):
+    headers, entity_id = _setup(client)
+
+    assert _create(client, headers, entity_id, address="  \n ")["address"] is None
+
+
+def test_address_is_cleared_with_null_and_nothing_else_changes(client):
+    headers, entity_id = _setup(client)
+    contact = _create(client, headers, entity_id, address="Calle Mayor 1", country="DE", tax_id="DE123456789")
+
+    response = client.patch(_url(entity_id, f"/{contact['id']}"), json={"address": None}, headers=headers)
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["address"] is None
+    assert (body["name"], body["country"], body["tax_id"]) == ("Acme GmbH", "DE", "DE123456789")
+
+
+def test_changing_the_address_leaves_linked_incomes_alone(client):
+    headers, entity_id = _setup(client)
+    contact = _create(client, headers, entity_id, address="Old street 1")
+    income = client.post(
+        f"/api/v1/entities/{entity_id}/incomes",
+        json={**INCOME, "contact_id": contact["id"], "client_address": "Old street 1"},
+        headers=headers,
+    ).json()
+
+    client.patch(_url(entity_id, f"/{contact['id']}"), json={"address": "New street 2"}, headers=headers)
+
+    stored = client.get(f"/api/v1/entities/{entity_id}/incomes/{income['id']}", headers=headers).json()
+    assert stored["client_address"] == "Old street 1"
+    assert stored["contact_id"] == contact["id"]

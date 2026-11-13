@@ -8,7 +8,7 @@ import { API_BASE } from './api';
  * writes go through HttpClient. A ledger extends this with its `path` and its types.
  */
 export abstract class CrudData<Read, Input, Changes> {
-  private readonly http = inject(HttpClient);
+  protected readonly http = inject(HttpClient);
 
   /** The resource segment after the entity, e.g. `expenses`. */
   protected abstract readonly path: string;
@@ -37,7 +37,7 @@ export abstract class CrudData<Read, Input, Changes> {
     await firstValueFrom(this.http.delete<void>(`${this.url(entityId)}/${id}`));
   }
 
-  private url(entityId: string): string {
+  protected url(entityId: string): string {
     return `${API_BASE}/entities/${entityId}/${this.path}`;
   }
 }

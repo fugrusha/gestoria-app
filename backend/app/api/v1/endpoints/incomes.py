@@ -1,7 +1,10 @@
+import re
 import uuid
+from datetime import UTC, date, datetime
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Response, status
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.api.deps import ensure_contact_in_entity, get_owned_entity
@@ -9,9 +12,29 @@ from app.core.eu import vat_matches_country
 from app.database import get_db
 from app.models.entity import LegalEntity
 from app.models.income import Income
-from app.schemas.income import IncomeCreate, IncomeRead, IncomeUpdate
+from app.schemas.income import IncomeCreate, IncomeRead, IncomeUpdate, NextInvoiceNumber
+from app.services.invoice_pdf import render_invoice
 
 router = APIRouter()
+
+NUMBER_IN_USE = "Invoice number already in use"
+
+
+def _ensure_number_free(db: Session, entity: LegalEntity, number: str, own_id: uuid.UUID | None = None) -> None:
+    """The friendly 409; the unique constraint is the guarantee when two requests race."""
+    query = select(Income.id).where(Income.entity_id == entity.id, Income.invoice_number == number)
+    if own_id is not None:
+        query = query.where(Income.id != own_id)
+    if db.scalar(query.limit(1)) is not None:
+        raise HTTPException(status.HTTP_409_CONFLICT, NUMBER_IN_USE)
+
+
+def _commit(db: Session) -> None:
+    try:
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(status.HTTP_409_CONFLICT, NUMBER_IN_USE) from None
 
 
 @router.post("", response_model=IncomeRead, status_code=status.HTTP_201_CREATED)
@@ -21,9 +44,10 @@ def create_income(
     db: Session = Depends(get_db),
 ) -> Income:
     ensure_contact_in_entity(db, entity, payload.contact_id)
+    _ensure_number_free(db, entity, payload.invoice_number)
     income = Income(entity_id=entity.id, **payload.model_dump())
     db.add(income)
-    db.commit()
+    _commit(db)
     db.refresh(income)
     return income
 
@@ -31,6 +55,23 @@ def create_income(
 @router.get("", response_model=list[IncomeRead])
 def list_incomes(entity: LegalEntity = Depends(get_owned_entity), db: Session = Depends(get_db)) -> list[Income]:
     return list(db.scalars(select(Income).where(Income.entity_id == entity.id).order_by(Income.issue_date)))
+
+
+@router.get("/next-number", response_model=NextInvoiceNumber)
+def next_invoice_number(
+    issue_date: date,
+    entity: LegalEntity = Depends(get_owned_entity),
+    db: Session = Depends(get_db),
+) -> NextInvoiceNumber:
+    """YY plus the highest YYNNNN of that year plus one, or YY0001. Computed, never stored: a number typed by
+    hand moves the sequence, a deleted highest number becomes suggestible again. Declared before /{income_id}."""
+    prefix = f"{issue_date.year % 100:02d}"
+    shape = re.compile(rf"{prefix}([0-9]{{4}})", re.ASCII)
+    numbers = db.scalars(
+        select(Income.invoice_number).where(Income.entity_id == entity.id, Income.invoice_number.like(f"{prefix}%"))
+    )
+    highest = max((int(m.group(1)) for n in numbers if (m := shape.fullmatch(n))), default=0)
+    return NextInvoiceNumber(invoice_number=f"{prefix}{highest + 1:04d}")
 
 
 @router.get("/{income_id}", response_model=IncomeRead)
@@ -43,6 +84,26 @@ def get_income(
     if income is None or income.entity_id != entity.id:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Income not found")
     return income
+
+
+@router.get("/{income_id}/pdf", response_class=Response, responses={200: {"content": {"application/pdf": {}}}})
+def get_income_pdf(
+    income_id: uuid.UUID,
+    entity: LegalEntity = Depends(get_owned_entity),
+    db: Session = Depends(get_db),
+) -> Response:
+    """The invoice as a PDF, rendered from the stored income and the entity's current details. Rendering changes
+    nothing; downloading it does not issue the invoice."""
+    income = db.get(Income, income_id)
+    if income is None or income.entity_id != entity.id:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Income not found")
+
+    filename = re.sub(r"[^A-Za-z0-9._-]+", "-", income.invoice_number).strip("-") or "invoice"
+    return Response(
+        render_invoice(income, entity),
+        media_type="application/pdf",
+        headers={"Content-Disposition": f'inline; filename="invoice-{filename}.pdf"'},
+    )
 
 
 @router.patch("/{income_id}", response_model=IncomeRead)
@@ -58,6 +119,8 @@ def update_income(
 
     changes = payload.model_dump(exclude_unset=True)
     ensure_contact_in_entity(db, entity, changes.get("contact_id"))
+    if "invoice_number" in changes:
+        _ensure_number_free(db, entity, changes["invoice_number"], own_id=income.id)
     # The prefix rule is judged on the values the income would have afterwards, which needs the
     # stored value of whichever of country and tax id the patch leaves out.
     if "client_country" in changes or "client_tax_id" in changes:
@@ -70,8 +133,27 @@ def update_income(
 
     for field, value in changes.items():
         setattr(income, field, value)
-    db.commit()
+    _commit(db)
     db.refresh(income)
+    return income
+
+
+@router.post("/{income_id}/issue", response_model=IncomeRead)
+def issue_income(
+    income_id: uuid.UUID,
+    entity: LegalEntity = Depends(get_owned_entity),
+    db: Session = Depends(get_db),
+) -> Income:
+    """Stamp the income as issued. The first stamp stays on a repeat and nothing clears it; it locks nothing and
+    no report reads it."""
+    income = db.get(Income, income_id)
+    if income is None or income.entity_id != entity.id:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Income not found")
+
+    if income.issued_at is None:
+        income.issued_at = datetime.now(UTC)
+        db.commit()
+        db.refresh(income)
     return income
 
 

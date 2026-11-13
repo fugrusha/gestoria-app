@@ -1,3 +1,5 @@
+import itertools
+
 import pytest
 
 from app.core.operations import OperationType
@@ -6,11 +8,14 @@ from app.schemas.report import Modelo349ReviewReason
 from app.services.reports import _classify_349
 from tests.helpers import auth_headers, create_entity
 
+# The invoice number is unique within an entity, so each helper call needs its own.
+_numbers = itertools.count(1)
+
 
 def _income(client, headers, entity_id, base="1000.00", on="2026-02-01", **extra):
     """A non-subject income to a German client unless told otherwise."""
     payload = {
-        "invoice_number": "N",
+        "invoice_number": f"N{next(_numbers)}",
         "issue_date": on,
         "client_name": "Acme GmbH",
         "client_country": "DE",

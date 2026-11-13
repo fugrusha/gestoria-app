@@ -1,27 +1,34 @@
 import uuid
-from datetime import date
+from datetime import date, datetime
 from decimal import Decimal
+from typing import Annotated
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
 
 from app.core.eu import vat_matches_country
 from app.core.operations import OperationType
+from app.schemas.types import FreeText
 
 COUNTRY_PATTERN = r"^[A-Z]{2}$"
+
+# Trimmed, so "260001 " and "260001" cannot both exist; blank is a 422. The limit matches the column.
+InvoiceNumber = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=50)]
 
 
 class IncomeBase(BaseModel):
     contact_id: uuid.UUID | None = None
-    invoice_number: str
+    invoice_number: InvoiceNumber
     issue_date: date
     client_name: str
     client_tax_id: str | None = None
     client_country: str | None = Field(default=None, pattern=COUNTRY_PATTERN)
+    client_address: FreeText | None = None
     description: str | None = None
     base_amount: Decimal
     iva_rate: Decimal = Decimal("21.00")
     irpf_withholding_rate: Decimal = Decimal("15.00")
     operation_type: OperationType = OperationType.TAXABLE
+    notes: FreeText | None = None
 
 
 class IncomeCreate(IncomeBase):
@@ -34,16 +41,25 @@ class IncomeCreate(IncomeBase):
 
 class IncomeUpdate(BaseModel):
     contact_id: uuid.UUID | None = None
-    invoice_number: str | None = None
+    invoice_number: InvoiceNumber | None = None
     issue_date: date | None = None
     client_name: str | None = None
     client_tax_id: str | None = None
     client_country: str | None = Field(default=None, pattern=COUNTRY_PATTERN)
+    client_address: FreeText | None = None
     description: str | None = None
     base_amount: Decimal | None = None
     iva_rate: Decimal | None = None
     irpf_withholding_rate: Decimal | None = None
     operation_type: OperationType | None = None
+    notes: FreeText | None = None
+
+    @model_validator(mode="after")
+    def invoice_number_cannot_be_null(self) -> "IncomeUpdate":
+        # The column is NOT NULL: an explicit null would reach the database and fail with a 500.
+        if "invoice_number" in self.model_fields_set and self.invoice_number is None:
+            raise ValueError("invoice_number cannot be null")
+        return self
 
 
 class IncomeRead(IncomeBase):
@@ -54,3 +70,9 @@ class IncomeRead(IncomeBase):
     iva_amount: Decimal
     irpf_withholding_amount: Decimal
     total_amount: Decimal
+    # Read only: set by POST .../issue, never accepted on create or update.
+    issued_at: datetime | None = None
+
+
+class NextInvoiceNumber(BaseModel):
+    invoice_number: str

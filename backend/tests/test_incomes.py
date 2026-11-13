@@ -1,3 +1,5 @@
+from datetime import UTC, datetime, timedelta
+
 import pytest
 
 from tests.helpers import auth_headers, create_entity
@@ -162,7 +164,10 @@ def test_greek_vat_prefix_is_el_not_gr(client):
     entity_id = create_entity(client, headers)
 
     assert _create(client, headers, entity_id, client_country="GR", client_tax_id="EL123456789").status_code == 201
-    assert _create(client, headers, entity_id, client_country="GR", client_tax_id="GR123456789").status_code == 422
+    assert (
+        _create(client, headers, entity_id, invoice_number="2", client_country="GR", client_tax_id="GR123456789").status_code
+        == 422
+    )
 
 
 def test_mismatching_vat_prefix_is_rejected(client):
@@ -248,3 +253,476 @@ def test_clearing_the_country_lifts_the_prefix_check(client):
     )
 
     assert response.status_code == 200
+
+
+# --- invoice numbers (invoice-numbering) ---
+
+
+def _next_number(client, headers, entity_id, issue_date="2026-02-01"):
+    return client.get(_url(entity_id, "/next-number"), params={"issue_date": issue_date}, headers=headers)
+
+
+def _numbers(client, headers, entity_id):
+    return sorted(income["invoice_number"] for income in client.get(_url(entity_id), headers=headers).json())
+
+
+def test_own_number_of_any_shape_is_accepted(client):
+    headers = auth_headers(client)
+    entity_id = create_entity(client, headers)
+
+    response = _create(client, headers, entity_id, invoice_number="A-17")
+
+    assert response.status_code == 201
+    assert response.json()["invoice_number"] == "A-17"
+
+
+def test_missing_number_is_rejected_and_nothing_is_stored(client):
+    headers = auth_headers(client)
+    entity_id = create_entity(client, headers)
+    payload = {key: value for key, value in INCOME.items() if key != "invoice_number"}
+
+    response = client.post(_url(entity_id), json=payload, headers=headers)
+
+    assert response.status_code == 422
+    assert client.get(_url(entity_id), headers=headers).json() == []
+
+
+@pytest.mark.parametrize("number", ["", "   ", "\t\n"])
+def test_blank_number_is_rejected_on_create_and_update(client, number):
+    headers = auth_headers(client)
+    entity_id = create_entity(client, headers)
+    income_id = _create(client, headers, entity_id).json()["id"]
+
+    created = _create(client, headers, entity_id, invoice_number=number)
+    patched = client.patch(_url(entity_id, f"/{income_id}"), json={"invoice_number": number}, headers=headers)
+
+    assert created.status_code == 422
+    assert patched.status_code == 422
+    assert _numbers(client, headers, entity_id) == ["2026-001"]
+
+
+def test_null_number_is_rejected_on_update(client):
+    headers = auth_headers(client)
+    entity_id = create_entity(client, headers)
+    income_id = _create(client, headers, entity_id).json()["id"]
+
+    response = client.patch(_url(entity_id, f"/{income_id}"), json={"invoice_number": None}, headers=headers)
+
+    assert response.status_code == 422
+    assert _stored(client, headers, entity_id, income_id)["invoice_number"] == "2026-001"
+
+
+def test_duplicate_number_on_create_is_409(client):
+    headers = auth_headers(client)
+    entity_id = create_entity(client, headers)
+    _create(client, headers, entity_id, invoice_number="260001")
+
+    response = _create(client, headers, entity_id, invoice_number="260001")
+
+    assert response.status_code == 409
+    assert _numbers(client, headers, entity_id) == ["260001"]
+
+
+def test_duplicate_number_on_update_is_409_and_keeps_the_old_number(client):
+    headers = auth_headers(client)
+    entity_id = create_entity(client, headers)
+    _create(client, headers, entity_id, invoice_number="260001")
+    income_id = _create(client, headers, entity_id, invoice_number="260002").json()["id"]
+
+    response = client.patch(_url(entity_id, f"/{income_id}"), json={"invoice_number": "260001"}, headers=headers)
+
+    assert response.status_code == 409
+    assert _stored(client, headers, entity_id, income_id)["invoice_number"] == "260002"
+
+
+def test_an_income_may_keep_its_own_number_on_update(client):
+    headers = auth_headers(client)
+    entity_id = create_entity(client, headers)
+    income_id = _create(client, headers, entity_id, invoice_number="260001").json()["id"]
+
+    response = client.patch(
+        _url(entity_id, f"/{income_id}"), json={"invoice_number": "260001", "base_amount": "5.00"}, headers=headers
+    )
+
+    assert response.status_code == 200
+    assert response.json()["base_amount"] == "5.00"
+
+
+def test_whitespace_does_not_make_a_number_different(client):
+    headers = auth_headers(client)
+    entity_id = create_entity(client, headers)
+    _create(client, headers, entity_id, invoice_number="260001")
+
+    duplicate = _create(client, headers, entity_id, invoice_number="260001 ")
+    stored = _create(client, headers, entity_id, invoice_number="  260002  ")
+
+    assert duplicate.status_code == 409
+    assert stored.json()["invoice_number"] == "260002"
+    assert _numbers(client, headers, entity_id) == ["260001", "260002"]
+
+
+def test_the_same_number_is_fine_in_another_entity(client):
+    headers = auth_headers(client)
+    first = create_entity(client, headers)
+    second = create_entity(client, headers, name="Otra", nif="87654321X")
+
+    assert _create(client, headers, first, invoice_number="260001").status_code == 201
+    assert _create(client, headers, second, invoice_number="260001").status_code == 201
+
+
+def test_numbers_differing_only_in_case_are_different(client):
+    headers = auth_headers(client)
+    entity_id = create_entity(client, headers)
+
+    assert _create(client, headers, entity_id, invoice_number="A-17").status_code == 201
+    assert _create(client, headers, entity_id, invoice_number="a-17").status_code == 201
+
+
+def test_a_deleted_number_can_be_used_again(client):
+    headers = auth_headers(client)
+    entity_id = create_entity(client, headers)
+    income_id = _create(client, headers, entity_id, invoice_number="260004").json()["id"]
+    client.delete(_url(entity_id, f"/{income_id}"), headers=headers)
+
+    assert _create(client, headers, entity_id, invoice_number="260004").status_code == 201
+
+
+def test_two_simultaneous_creates_leave_one_income_and_a_409(client, monkeypatch):
+    """Both requests pass the pre-check before either commits; only the unique constraint is left to decide."""
+    headers = auth_headers(client)
+    entity_id = create_entity(client, headers)
+    monkeypatch.setattr("app.api.v1.endpoints.incomes._ensure_number_free", lambda *args, **kwargs: None)
+
+    first = _create(client, headers, entity_id, invoice_number="260001")
+    second = _create(client, headers, entity_id, invoice_number="260001")
+
+    assert (first.status_code, second.status_code) == (201, 409)
+    assert _numbers(client, headers, entity_id) == ["260001"]
+
+
+def test_the_constraint_also_decides_an_update_that_passed_the_pre_check(client, monkeypatch):
+    headers = auth_headers(client)
+    entity_id = create_entity(client, headers)
+    _create(client, headers, entity_id, invoice_number="260001")
+    income_id = _create(client, headers, entity_id, invoice_number="260002").json()["id"]
+    monkeypatch.setattr("app.api.v1.endpoints.incomes._ensure_number_free", lambda *args, **kwargs: None)
+
+    response = client.patch(_url(entity_id, f"/{income_id}"), json={"invoice_number": "260001"}, headers=headers)
+
+    assert response.status_code == 409
+    assert _stored(client, headers, entity_id, income_id)["invoice_number"] == "260002"
+
+
+# --- the suggested next number ---
+
+
+def test_first_number_of_a_year(client):
+    headers = auth_headers(client)
+    entity_id = create_entity(client, headers)
+
+    response = _next_number(client, headers, entity_id)
+
+    assert response.status_code == 200
+    assert response.json() == {"invoice_number": "260001"}
+
+
+def test_next_number_follows_the_highest(client):
+    headers = auth_headers(client)
+    entity_id = create_entity(client, headers)
+    for number in ("260001", "260002", "260005"):
+        _create(client, headers, entity_id, invoice_number=number)
+
+    assert _next_number(client, headers, entity_id).json()["invoice_number"] == "260006"
+
+
+def test_the_year_comes_from_the_issue_date(client):
+    headers = auth_headers(client)
+    entity_id = create_entity(client, headers)
+    _create(client, headers, entity_id, invoice_number="260014")
+
+    assert _next_number(client, headers, entity_id, "2027-01-02").json()["invoice_number"] == "270001"
+    assert _next_number(client, headers, entity_id, "2026-12-31").json()["invoice_number"] == "260015"
+
+
+def test_a_manually_chosen_high_number_moves_the_sequence(client):
+    headers = auth_headers(client)
+    entity_id = create_entity(client, headers)
+    _create(client, headers, entity_id, invoice_number="260100")
+
+    assert _next_number(client, headers, entity_id).json()["invoice_number"] == "260101"
+
+
+def test_numbers_of_other_shapes_are_ignored(client):
+    headers = auth_headers(client)
+    entity_id = create_entity(client, headers)
+    for number in ("2026-001", "A-17", "26001", "2600001", "26000A", "26٠٠٠٩"):
+        _create(client, headers, entity_id, invoice_number=number)
+
+    assert _next_number(client, headers, entity_id).json()["invoice_number"] == "260001"
+
+
+def test_deleting_the_highest_number_makes_it_suggestible_again(client):
+    headers = auth_headers(client)
+    entity_id = create_entity(client, headers)
+    ids = {number: _create(client, headers, entity_id, invoice_number=number).json()["id"] for number in ("260001", "260002", "260003")}
+
+    client.delete(_url(entity_id, f"/{ids['260003']}"), headers=headers)
+
+    assert _next_number(client, headers, entity_id).json()["invoice_number"] == "260003"
+
+
+def test_a_gap_left_by_a_deleted_middle_number_is_not_refilled(client):
+    headers = auth_headers(client)
+    entity_id = create_entity(client, headers)
+    ids = {number: _create(client, headers, entity_id, invoice_number=number).json()["id"] for number in ("260001", "260002", "260003")}
+
+    client.delete(_url(entity_id, f"/{ids['260002']}"), headers=headers)
+
+    assert _next_number(client, headers, entity_id).json()["invoice_number"] == "260004"
+
+
+def test_other_entities_do_not_count_toward_the_suggestion(client):
+    headers = auth_headers(client)
+    entity_id = create_entity(client, headers)
+    other_own = create_entity(client, headers, name="Otra", nif="87654321X")
+    other_user_headers = auth_headers(client, email="other@example.com")
+    other_user_entity = create_entity(client, other_user_headers)
+    _create(client, headers, other_own, invoice_number="260009")
+    _create(client, other_user_headers, other_user_entity, invoice_number="260009")
+
+    assert _next_number(client, headers, entity_id).json()["invoice_number"] == "260001"
+
+
+@pytest.mark.parametrize("params", [{}, {"issue_date": "not-a-date"}, {"issue_date": "2026-13-01"}, {"issue_date": ""}])
+def test_next_number_needs_a_valid_date(client, params):
+    headers = auth_headers(client)
+    entity_id = create_entity(client, headers)
+
+    response = client.get(_url(entity_id, "/next-number"), params=params, headers=headers)
+
+    assert response.status_code == 422
+
+
+def test_next_number_is_not_read_as_an_income_id(client):
+    headers = auth_headers(client)
+    entity_id = create_entity(client, headers)
+
+    assert _next_number(client, headers, entity_id).status_code != 404
+
+
+def test_next_number_of_another_users_entity_is_404_and_needs_a_token(client):
+    headers = auth_headers(client)
+    entity_id = create_entity(client, headers)
+    other_headers = auth_headers(client, email="other@example.com")
+
+    assert _next_number(client, other_headers, entity_id).status_code == 404
+    assert client.get(_url(entity_id, "/next-number"), params={"issue_date": "2026-02-01"}).status_code == 401
+
+
+# --- client address and notes (ledger-entries) ---
+
+
+def _income_url(entity_id, income_id, suffix=""):
+    return _url(entity_id, f"/{income_id}{suffix}")
+
+
+def test_client_address_and_notes_are_stored_trimmed_with_their_line_breaks(client):
+    headers = auth_headers(client)
+    entity_id = create_entity(client, headers)
+
+    response = _create(
+        client,
+        headers,
+        entity_id,
+        client_address="  Street 1\nTown\nCountry  ",
+        notes="\nFirst line\nSecond line ",
+    )
+
+    assert response.status_code == 201
+    body = _stored(client, headers, entity_id, response.json()["id"])
+    assert body["client_address"] == "Street 1\nTown\nCountry"
+    assert body["notes"] == "First line\nSecond line"
+
+
+def test_created_without_client_address_or_notes_both_are_empty(client):
+    headers = auth_headers(client)
+    entity_id = create_entity(client, headers)
+
+    body = _create(client, headers, entity_id).json()
+
+    assert body["client_address"] is None
+    assert body["notes"] is None
+
+
+def test_null_clears_client_address_or_notes_and_changes_nothing_else(client):
+    headers = auth_headers(client)
+    entity_id = create_entity(client, headers)
+    income_id = _create(client, headers, entity_id, client_address="Street 1", notes="A note").json()["id"]
+
+    response = client.patch(_income_url(entity_id, income_id), json={"notes": None}, headers=headers)
+    assert response.status_code == 200
+    assert response.json()["notes"] is None
+    assert response.json()["client_address"] == "Street 1"
+    assert response.json()["client_name"] == "Acme Corp"
+
+    response = client.patch(_income_url(entity_id, income_id), json={"client_address": None}, headers=headers)
+    assert response.json()["client_address"] is None
+
+
+def test_an_income_keeps_its_own_address_when_the_patch_leaves_it_out(client):
+    headers = auth_headers(client)
+    entity_id = create_entity(client, headers)
+    income_id = _create(client, headers, entity_id, client_address="Street 1", notes="A note").json()["id"]
+
+    client.patch(_income_url(entity_id, income_id), json={"base_amount": "5.00"}, headers=headers)
+
+    stored = _stored(client, headers, entity_id, income_id)
+    assert (stored["client_address"], stored["notes"]) == ("Street 1", "A note")
+
+
+def _all_reports(client, headers, entity_id):
+    base = f"/api/v1/entities/{entity_id}/reports"
+    reports = {}
+    for name, params in (
+        ("modelo-130", {"year": 2026, "quarter": 1}),
+        ("modelo-303", {"year": 2026, "quarter": 1}),
+        ("modelo-349", {"year": 2026, "quarter": 1}),
+        ("modelo-390", {"year": 2026}),
+    ):
+        response = client.get(f"{base}/{name}", params=params, headers=headers)
+        assert response.status_code == 200, response.text
+        reports[name] = response.json()
+    return reports
+
+
+def test_client_address_and_notes_change_no_report_figure(client):
+    headers = auth_headers(client)
+    entity_id = create_entity(client, headers)
+    income_id = _create(client, headers, entity_id, client_country="DE", client_tax_id="DE123456789").json()["id"]
+    before = _all_reports(client, headers, entity_id)
+
+    client.patch(
+        _income_url(entity_id, income_id), json={"client_address": "Street 1", "notes": "Reverse charge"}, headers=headers
+    )
+    client.patch(_income_url(entity_id, income_id), json={"client_address": "Elsewhere 2", "notes": "Other"}, headers=headers)
+
+    assert _all_reports(client, headers, entity_id) == before
+
+
+# --- issued stamp (ledger-entries: an income can be marked as issued) ---
+
+
+def _issue(client, headers, entity_id, income_id):
+    return client.post(_income_url(entity_id, income_id, "/issue"), headers=headers)
+
+
+def test_an_income_is_not_issued_by_default(client):
+    headers = auth_headers(client)
+    entity_id = create_entity(client, headers)
+
+    body = _create(client, headers, entity_id).json()
+
+    assert body["issued_at"] is None
+    assert _stored(client, headers, entity_id, body["id"])["issued_at"] is None
+
+
+def test_marking_as_issued_records_the_current_time(client):
+    headers = auth_headers(client)
+    entity_id = create_entity(client, headers)
+    income_id = _create(client, headers, entity_id).json()["id"]
+    before = datetime.now(UTC).replace(tzinfo=None) - timedelta(seconds=5)
+
+    response = _issue(client, headers, entity_id, income_id)
+
+    assert response.status_code == 200
+    assert response.json()["id"] == income_id
+    stamp = datetime.fromisoformat(response.json()["issued_at"]).replace(tzinfo=None)
+    assert before <= stamp <= datetime.now(UTC).replace(tzinfo=None) + timedelta(seconds=5)
+    assert _stored(client, headers, entity_id, income_id)["issued_at"] == response.json()["issued_at"]
+
+
+def test_marking_again_keeps_the_first_stamp(client):
+    headers = auth_headers(client)
+    entity_id = create_entity(client, headers)
+    income_id = _create(client, headers, entity_id).json()["id"]
+    first = _issue(client, headers, entity_id, income_id).json()["issued_at"]
+
+    second = _issue(client, headers, entity_id, income_id)
+
+    assert second.status_code == 200
+    assert second.json()["issued_at"] == first
+
+
+def test_the_stamp_is_not_accepted_on_create_or_update(client):
+    headers = auth_headers(client)
+    entity_id = create_entity(client, headers)
+    stamp = "2020-01-01T00:00:00Z"
+
+    created = _create(client, headers, entity_id, issued_at=stamp)
+    income_id = created.json()["id"]
+    patched = client.patch(_income_url(entity_id, income_id), json={"issued_at": stamp}, headers=headers)
+
+    assert created.status_code == 201
+    assert created.json()["issued_at"] is None
+    assert patched.status_code == 200
+    assert patched.json()["issued_at"] is None
+
+    first = _issue(client, headers, entity_id, income_id).json()["issued_at"]
+    again = client.patch(_income_url(entity_id, income_id), json={"issued_at": stamp}, headers=headers)
+    assert again.json()["issued_at"] == first
+
+
+def test_there_is_no_route_that_clears_the_stamp(client):
+    headers = auth_headers(client)
+    entity_id = create_entity(client, headers)
+    income_id = _create(client, headers, entity_id).json()["id"]
+    _issue(client, headers, entity_id, income_id)
+
+    for method in ("delete", "put"):
+        assert getattr(client, method)(_income_url(entity_id, income_id, "/issue"), headers=headers).status_code == 405
+    assert client.patch(_income_url(entity_id, income_id), json={"issued_at": None}, headers=headers).json()["issued_at"]
+
+
+def test_an_issued_income_can_still_be_edited_and_keeps_its_stamp(client):
+    headers = auth_headers(client)
+    entity_id = create_entity(client, headers)
+    income_id = _create(client, headers, entity_id).json()["id"]
+    stamp = _issue(client, headers, entity_id, income_id).json()["issued_at"]
+
+    response = client.patch(_income_url(entity_id, income_id), json={"base_amount": "2000.00"}, headers=headers)
+
+    assert response.status_code == 200
+    assert response.json()["base_amount"] == "2000.00"
+    assert response.json()["issued_at"] == stamp
+
+
+def test_issuing_through_another_entity_or_user_is_404_and_changes_nothing(client):
+    headers = auth_headers(client)
+    entity_id = create_entity(client, headers)
+    other_own = create_entity(client, headers, name="Otra", nif="87654321X")
+    income_id = _create(client, headers, entity_id).json()["id"]
+    other_headers = auth_headers(client, email="other@example.com")
+
+    assert _issue(client, headers, other_own, income_id).status_code == 404
+    assert _issue(client, other_headers, entity_id, income_id).status_code == 404
+    assert _issue(client, headers, entity_id, "00000000-0000-0000-0000-000000000000").status_code == 404
+    assert _stored(client, headers, entity_id, income_id)["issued_at"] is None
+
+
+def test_issuing_needs_a_token(client):
+    headers = auth_headers(client)
+    entity_id = create_entity(client, headers)
+    income_id = _create(client, headers, entity_id).json()["id"]
+
+    assert client.post(_income_url(entity_id, income_id, "/issue")).status_code == 401
+
+
+def test_marking_as_issued_changes_no_report_figure(client):
+    headers = auth_headers(client)
+    entity_id = create_entity(client, headers)
+    income_id = _create(client, headers, entity_id, client_country="DE", client_tax_id="DE123456789").json()["id"]
+    before = _all_reports(client, headers, entity_id)
+
+    _issue(client, headers, entity_id, income_id)
+
+    assert _all_reports(client, headers, entity_id) == before

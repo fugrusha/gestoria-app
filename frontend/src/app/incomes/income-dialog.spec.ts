@@ -1,22 +1,36 @@
-import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { HarnessLoader } from '@angular/cdk/testing';
+import { HarnessLoader, manualChangeDetection } from '@angular/cdk/testing';
 import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MatAutocompleteHarness } from '@angular/material/autocomplete/testing';
 import { MatButtonHarness } from '@angular/material/button/testing';
+import { MATERIAL_ANIMATIONS } from '@angular/material/core';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
+import { MatDialogHarness } from '@angular/material/dialog/testing';
 import { MatFormFieldHarness } from '@angular/material/form-field/testing';
 import { MatInputHarness } from '@angular/material/input/testing';
 import { MatSelectHarness } from '@angular/material/select/testing';
-import { vi } from 'vitest';
+import { MatTooltipHarness } from '@angular/material/tooltip/testing';
+import { provideRouter } from '@angular/router';
+import { type Mock, vi } from 'vitest';
 import { IncomeDialog, IncomeDialogData } from './income-dialog';
 import { Income } from './incomes-data';
+import { legalMention } from './legal-mention';
 import { Contact } from '../contacts/contacts-data';
+import { authInterceptor } from '../core/auth-interceptor';
+import { OPEN_BLOB } from '../core/open-blob';
 import { LOCALE_KEY } from '../core/storage-keys';
+import { TokenStore } from '../core/token-store';
 
-// The specs read the English copy; Spanish, the default, is covered where it matters.
-beforeEach(() => localStorage.setItem(LOCALE_KEY, 'en'));
+// The specs read the English copy; Spanish, the default, is covered where it matters. The date is pinned
+// so "the current year" (the year the invoice number is suggested for) does not depend on when they run.
+beforeEach(() => {
+  localStorage.setItem(LOCALE_KEY, 'en');
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(new Date('2026-06-15T12:00:00Z'));
+});
+afterEach(() => vi.useRealTimers());
 
 const saved: Income = {
   id: 'i1',
@@ -45,32 +59,72 @@ describe('IncomeDialog', () => {
   let fixture: ComponentFixture<IncomeDialog>;
   let loader: HarnessLoader;
   let close: ReturnType<typeof vi.fn>;
+  let openBlob: Mock<(blob: Blob) => boolean>;
+  let firstSuggestionDate: string | null;
 
-  async function open(data: IncomeDialogData, contacts: Contact[] = []): Promise<void> {
+  const NEXT_NUMBER = (request: { url: string }) => request.url === '/api/v1/entities/e1/incomes/next-number';
+
+  /**
+   * Opens the dialog. A create dialog asks for the entity's contacts (the picker) and for the suggested
+   * invoice number; `suggestion` answers the latter, and null fails it, so the field stays empty.
+   */
+  async function open(data: IncomeDialogData, contacts: Contact[] = [], suggestion: string | null = null): Promise<void> {
     close = vi.fn();
+    openBlob = vi.fn<(blob: Blob) => boolean>().mockReturnValue(true);
     TestBed.configureTestingModule({
       providers: [
-        provideHttpClient(),
+        provideHttpClient(withInterceptors([authInterceptor])),
         provideHttpClientTesting(),
+        provideRouter([]),
         { provide: MAT_DIALOG_DATA, useValue: data },
         { provide: MatDialogRef, useValue: { close } },
+        { provide: MATERIAL_ANIMATIONS, useValue: { animationsDisabled: true } },
+        { provide: OPEN_BLOB, useValue: openBlob },
       ],
     });
     backend = TestBed.inject(HttpTestingController);
+    TestBed.inject(TokenStore).set('tok');
     fixture = TestBed.createComponent(IncomeDialog);
     loader = TestbedHarnessEnvironment.loader(fixture);
     // not whenStable() yet: it waits for pending HTTP, and the contact picker's request is flushed here
     await settle();
     if (!data.income) {
       backend.expectOne('/api/v1/entities/e1/contacts').flush(contacts);
+      answerNextNumber(suggestion);
     }
     await fixture.whenStable();
+  }
+
+  /** Answers the pending next-number request: with the suggestion, or with a failure when null. */
+  function answerNextNumber(suggestion: string | null): void {
+    const request = backend.expectOne(NEXT_NUMBER);
+    firstSuggestionDate = request.request.params.get('issue_date');
+    if (suggestion === null) {
+      request.flush(null, { status: 500, statusText: 'Server Error' });
+    } else {
+      request.flush({ invoice_number: suggestion });
+    }
   }
 
   const formField = (label: RegExp) => loader.getHarness(MatFormFieldHarness.with({ floatingLabelText: label }));
   const input = async (label: RegExp) => (await (await formField(label)).getControl()) as MatInputHarness;
   const select = async (label: RegExp) => (await (await formField(label)).getControl()) as MatSelectHarness;
   const button = (text: string) => loader.getHarness(MatButtonHarness.with({ text }));
+  /** The PDF button also holds its icon's ligature text, so it is found by the end of its text. */
+  const pdfButton = (text = /Open PDF$/) => loader.getHarness(MatButtonHarness.with({ text }));
+
+  /** Sets a text field to `text`, line breaks included: the harness types key by key and cannot press Enter in a textarea. */
+  async function typeText(label: RegExp, text: string): Promise<void> {
+    const host = await (await input(label)).host();
+    await host.setInputValue(text);
+    await host.dispatchEvent('input');
+  }
+
+  const choose = async (label: RegExp, option: string) => {
+    const field = await select(label);
+    await field.open();
+    await field.clickOptions({ text: option });
+  };
 
   async function fillRequired(base = '1000.00'): Promise<void> {
     await (await input(/^Invoice number/)).setValue('2026-001');
@@ -79,8 +133,8 @@ describe('IncomeDialog', () => {
     await (await input(/^Base amount/)).setValue(base);
   }
 
-  async function save(): Promise<void> {
-    await (await button('Save')).click();
+  async function save(label = 'Save'): Promise<void> {
+    await (await button(label)).click();
     await settle();
   }
 
@@ -147,6 +201,7 @@ describe('IncomeDialog', () => {
         iva_rate: '10',
         irpf_withholding_rate: '7',
         operation_type: 'exempt',
+        notes: 'VAT-exempt transaction.', // suggested for an exempt operation, sent like any notes
       });
       expect(typeof req.request.body.base_amount).toBe('string');
       expect(typeof req.request.body.irpf_withholding_rate).toBe('string');
@@ -247,11 +302,13 @@ describe('IncomeDialog', () => {
         client_name: 'Acme SL',
         client_tax_id: 'B12345678',
         client_country: null,
+        client_address: null,
         description: 'March retainer',
         base_amount: '99.90',
         iva_rate: '21.00',
         irpf_withholding_rate: '15.00',
         operation_type: 'taxable',
+        notes: null,
       });
       const updated = { ...saved, base_amount: '99.90' };
       req.flush(updated);
@@ -522,6 +579,7 @@ describe('IncomeDialog', () => {
           iva_rate: '0.00',
           irpf_withholding_rate: '0.00',
           operation_type: 'non_subject',
+          notes: legalMention('non_subject', 'DE', 'DE123456789'), // suggested for a non-subject EU client
         });
         req.flush({ ...saved, contact_id: 'c1' }, { status: 201, statusText: 'Created' });
         await settle();
@@ -598,6 +656,49 @@ describe('IncomeDialog', () => {
       });
     });
 
+    describe('address', () => {
+      const withAddress: Contact = { ...acme, address: 'Hauptstraße 1\nBerlin' };
+      beforeEach(() => open({ entityId: 'e1' }, [withAddress, beta, plain]));
+
+      it('copies the contact address into the client address and leaves it editable', async () => {
+        await pick('Acme GmbH');
+
+        expect(await (await input(/^Client address/)).getValue()).toBe('Hauptstraße 1\nBerlin');
+        await typeText(/^Client address/, 'Edited street 2');
+        expect(await (await input(/^Client address/)).getValue()).toBe('Edited street 2');
+      });
+
+      it('empties the field when a contact without an address is picked after one with it', async () => {
+        await pick('Acme GmbH');
+        const host = await (await picker()).host();
+        await host.setInputValue('Plain');
+        await host.dispatchEvent('input');
+        await pick('Plain Co');
+
+        expect(await (await input(/^Client address/)).getValue()).toBe('');
+      });
+
+      it('saves the edited copy and leaves the contact alone', async () => {
+        await pick('Acme GmbH');
+        await fillRest();
+        await typeText(/^Client address/, 'Edited street 2');
+        await save();
+
+        const req = backend.expectOne({ method: 'POST', url: '/api/v1/entities/e1/incomes' });
+        expect(req.request.body.client_address).toBe('Edited street 2');
+        expect(req.request.body.contact_id).toBe('c1');
+        req.flush(saved, { status: 201, statusText: 'Created' });
+        await settle();
+        // verify() in afterEach: nothing was sent to the contact
+      });
+
+      it('applies the legal mention of the contact\'s operation type and country', async () => {
+        await pick('Acme GmbH');
+
+        expect(await (await input(/^Notes/)).getValue()).toBe(legalMention('non_subject', 'DE', 'DE123456789'));
+      });
+    });
+
     describe('without contacts', () => {
       beforeEach(() => open({ entityId: 'e1' }));
 
@@ -637,6 +738,555 @@ describe('IncomeDialog', () => {
       it('words the picker in Spanish', async () => {
         expect(await (await formField(/^Contacto/)).getTextHints()).toEqual(['Aún no tienes contactos. Créalos en Contactos.']);
       });
+    });
+  });
+  describe('invoice number', () => {
+    it('is prefilled with the suggestion for the current year and stays editable', async () => {
+      await open({ entityId: 'e1' }, [], '260005');
+
+      expect(firstSuggestionDate).toBe('2026-01-01');
+      expect(await (await input(/^Invoice number/)).getValue()).toBe('260005');
+      await (await input(/^Invoice number/)).setValue('A-17');
+      expect(await (await input(/^Invoice number/)).getValue()).toBe('A-17');
+    });
+
+    it('suggests again for the new year when the issue date moves to another year and the number was not typed', async () => {
+      await open({ entityId: 'e1' }, [], '260005');
+
+      await manualChangeDetection(async () => {
+        await (await input(/^Date/)).setValue('2027-01-02');
+      });
+      await settle();
+      const request = backend.expectOne(NEXT_NUMBER);
+      expect(request.request.params.get('issue_date')).toBe('2027-01-01');
+      request.flush({ invoice_number: '270001' });
+      await settle();
+
+      expect(await (await input(/^Invoice number/)).getValue()).toBe('270001');
+    });
+
+    it('does not ask again for a date in the same year', async () => {
+      await open({ entityId: 'e1' }, [], '260005');
+
+      await (await input(/^Date/)).setValue('2026-12-31');
+
+      backend.expectNone(NEXT_NUMBER);
+      expect(await (await input(/^Invoice number/)).getValue()).toBe('260005');
+    });
+
+    it('keeps a typed number when the issue date changes year', async () => {
+      await open({ entityId: 'e1' }, [], '260005');
+      await (await input(/^Invoice number/)).setValue('2026-77');
+
+      await (await input(/^Date/)).setValue('2027-01-02');
+
+      backend.expectNone(NEXT_NUMBER);
+      expect(await (await input(/^Invoice number/)).getValue()).toBe('2026-77');
+    });
+
+    it('saves the number the user typed over the suggestion', async () => {
+      await open({ entityId: 'e1' }, [], '260005');
+      await fillRequired();
+      await (await input(/^Invoice number/)).setValue('A-17');
+      await save();
+
+      const req = backend.expectOne({ method: 'POST', url: '/api/v1/entities/e1/incomes' });
+      expect(req.request.body.invoice_number).toBe('A-17');
+      req.flush(saved, { status: 201, statusText: 'Created' });
+      await settle();
+    });
+
+    it('leaves the field empty and the dialog working when the suggestion cannot be fetched', async () => {
+      await open({ entityId: 'e1' }, [], null);
+
+      expect(await (await input(/^Invoice number/)).getValue()).toBe('');
+      await fillRequired();
+      await save();
+      backend.expectOne({ method: 'POST', url: '/api/v1/entities/e1/incomes' }).flush(saved, { status: 201, statusText: 'Created' });
+      await settle();
+      expect(close).toHaveBeenCalledWith(saved);
+    });
+
+    it('stays open with the input intact and says the number is in use when the backend answers 409', async () => {
+      await open({ entityId: 'e1' }, [], '260005');
+      await fillRequired();
+      await save();
+
+      backend
+        .expectOne({ method: 'POST', url: '/api/v1/entities/e1/incomes' })
+        .flush({ detail: 'Invoice number already in use' }, { status: 409, statusText: 'Conflict' });
+      await settle();
+      await fixture.whenStable();
+
+      expect((fixture.nativeElement as HTMLElement).querySelector('[role=alert]')?.textContent).toContain(
+        'Another income record already has this invoice number.',
+      );
+      expect(close).not.toHaveBeenCalled();
+      expect(await (await input(/^Client$/)).getValue()).toBe('Acme SL');
+      expect(await (await input(/^Invoice number/)).getValue()).toBe('2026-001');
+    });
+
+    it('shows the stored number when editing and asks for no suggestion', async () => {
+      await open({ entityId: 'e1', income: saved });
+
+      expect(await (await input(/^Invoice number/)).getValue()).toBe('2026-001');
+      // verify() in afterEach fails on any unexpected request
+    });
+  });
+
+  describe('client address and notes', () => {
+    it('creates with a two-line client address and notes, line breaks kept and the text trimmed', async () => {
+      await open({ entityId: 'e1' });
+      await fillRequired();
+      await typeText(/^Client address/, '  Street 1\nTown  ');
+      await typeText(/^Notes/, 'Line one\nLine two');
+      await save();
+
+      const req = backend.expectOne({ method: 'POST', url: '/api/v1/entities/e1/incomes' });
+      expect(req.request.body.client_address).toBe('Street 1\nTown');
+      expect(req.request.body.notes).toBe('Line one\nLine two');
+      req.flush(saved, { status: 201, statusText: 'Created' });
+      await settle();
+    });
+
+    it('sends neither when both are left empty', async () => {
+      await open({ entityId: 'e1' });
+      await fillRequired();
+      await save();
+
+      const req = backend.expectOne({ method: 'POST', url: '/api/v1/entities/e1/incomes' });
+      expect('client_address' in req.request.body).toBe(false);
+      expect('notes' in req.request.body).toBe(false);
+      req.flush(saved, { status: 201, statusText: 'Created' });
+      await settle();
+    });
+
+    it('pre-fills the stored values when editing and sends null for a notes field that was emptied', async () => {
+      await open({ entityId: 'e1', income: { ...saved, client_address: 'Street 1\nTown', notes: 'A note' } });
+      expect(await (await input(/^Client address/)).getValue()).toBe('Street 1\nTown');
+      expect(await (await input(/^Notes/)).getValue()).toBe('A note');
+
+      await typeText(/^Notes/, '');
+      await save();
+
+      const req = backend.expectOne({ method: 'PATCH', url: '/api/v1/entities/e1/incomes/i1' });
+      expect(req.request.body.notes).toBeNull();
+      expect(req.request.body.client_address).toBe('Street 1\nTown');
+      req.flush({ ...saved, client_address: 'Street 1\nTown', notes: null });
+      await settle();
+    });
+  });
+
+  describe('legal mention', () => {
+    const notes = async () => (await input(/^Notes/)).getValue();
+
+    beforeEach(() => open({ entityId: 'e1' }));
+
+    it('suggests the reverse-charge sentence for a non-subject service to an EU business, with its VAT number', async () => {
+      await choose(/^Operation type/, 'Non-subject');
+      await choose(/^Client country/, 'Germany');
+      await (await input(/^Client tax id/)).setValue('DE123456789');
+
+      const text = await notes();
+      expect(text).toContain('Reverse charge');
+      expect(text).toContain('Inversión del sujeto pasivo');
+      expect(text).toContain('VAT not charged');
+      expect(text).toContain('place of supply is the customer’s establishment');
+      expect(text).toContain('art. 69.Uno.1.º Ley 37/1992');
+      expect(text).toContain('art. 44 Directive 2006/112/EC');
+      expect(text).toContain('art. 196 Directive 2006/112/EC');
+      expect(text).toContain('Customer VAT no.: DE123456789');
+    });
+
+    it('suggests the not-subject sentence for a business outside the EU, never reverse charge', async () => {
+      await choose(/^Operation type/, 'Non-subject');
+      await choose(/^Client country/, 'United Kingdom');
+
+      const text = await notes();
+      expect(text).toContain('Not subject to Spanish VAT');
+      expect(text).toContain('established outside the European Union');
+      expect(text).toContain('arts. 4 and 69.Uno.1.º Ley 37/1992');
+      expect(text.toLowerCase()).not.toContain('reverse charge');
+      expect(text.toLowerCase()).not.toContain('inversión del sujeto pasivo');
+    });
+
+    it('suggests the plain sentence for an exempt operation', async () => {
+      await choose(/^Operation type/, 'Exempt');
+
+      expect(await notes()).toBe('VAT-exempt transaction.');
+    });
+
+    it('suggests nothing otherwise and empties a suggestion that no longer applies', async () => {
+      await choose(/^Operation type/, 'Non-subject');
+      await choose(/^Client country/, 'United Kingdom');
+      expect(await notes()).not.toBe('');
+
+      await choose(/^Operation type/, 'Taxable');
+      expect(await notes()).toBe('');
+
+      await choose(/^Operation type/, 'Non-subject');
+      expect(await notes()).not.toBe('');
+      await choose(/^Client country/, 'Spain');
+      expect(await notes()).toBe('');
+
+      await choose(/^Client country/, 'No country');
+      expect(await notes()).toBe('');
+      await choose(/^Operation type/, 'Reverse charge (inversión del sujeto pasivo)');
+      expect(await notes()).toBe('');
+    });
+
+    it('updates the sentence while the notes still equal the previous suggestion', async () => {
+      await choose(/^Operation type/, 'Non-subject');
+      await choose(/^Client country/, 'Germany');
+      expect(await notes()).toContain('Reverse charge');
+
+      await choose(/^Client country/, 'United Kingdom');
+
+      expect(await notes()).toContain('Not subject to Spanish VAT');
+      expect(await notes()).not.toContain('Reverse charge');
+    });
+
+    it('never overwrites notes the user wrote, nor a suggestion the user edited', async () => {
+      await typeText(/^Notes/, 'My own sentence');
+      await choose(/^Operation type/, 'Exempt');
+      expect(await notes()).toBe('My own sentence');
+
+      await typeText(/^Notes/, '');
+      await choose(/^Operation type/, 'Non-subject');
+      await choose(/^Client country/, 'Germany');
+      await typeText(/^Notes/, `${await notes()} Plus my addition.`);
+      await choose(/^Client country/, 'United Kingdom');
+
+      expect(await notes()).toContain('Plus my addition.');
+      expect(await notes()).toContain('Reverse charge');
+    });
+  });
+
+  describe('legal mention when editing', () => {
+    const notes = async () => (await input(/^Notes/)).getValue();
+    const stored = (over: Partial<Income>): Income => ({ ...saved, ...over });
+
+    it('leaves stored notes alone on open and when an unrelated field changes', async () => {
+      await open({
+        entityId: 'e1',
+        income: stored({ operation_type: 'non_subject', client_country: 'DE', client_tax_id: 'DE1', notes: 'Stored text' }),
+      });
+      expect(await notes()).toBe('Stored text');
+
+      await (await input(/^Base amount/)).setValue('5');
+      expect(await notes()).toBe('Stored text');
+    });
+
+    it('does not fill empty notes on open, but does once the operation type, country or tax id changes', async () => {
+      await open({
+        entityId: 'e1',
+        income: stored({ operation_type: 'non_subject', client_country: 'DE', client_tax_id: 'DE1', notes: null }),
+      });
+      expect(await notes()).toBe('');
+
+      await (await input(/^Client tax id/)).setValue('DE123456789');
+
+      expect(await notes()).toContain('Customer VAT no.: DE123456789');
+    });
+
+    it('keeps a typed sentence through a later change', async () => {
+      await open({ entityId: 'e1', income: stored({ operation_type: 'taxable', notes: 'Typed before' }) });
+
+      await choose(/^Operation type/, 'Exempt');
+      await choose(/^Operation type/, 'Non-subject');
+
+      expect(await notes()).toBe('Typed before');
+    });
+
+    it('replaces a stored sentence that is still the suggestion for the stored values', async () => {
+      const sentence = legalMention('non_subject', 'DE', 'DE123456789');
+      await open({
+        entityId: 'e1',
+        income: stored({ operation_type: 'non_subject', client_country: 'DE', client_tax_id: 'DE123456789', notes: sentence }),
+      });
+
+      await choose(/^Client country/, 'United Kingdom');
+
+      expect(await notes()).toContain('Not subject to Spanish VAT');
+    });
+  });
+
+  describe('PDF button', () => {
+    const pdfButtons = () => loader.getAllHarnesses(MatButtonHarness.with({ text: /Open PDF$/ }));
+
+    it('is not offered when creating', async () => {
+      await open({ entityId: 'e1' });
+
+      expect(await pdfButtons()).toHaveLength(0);
+      expect((fixture.nativeElement as HTMLElement).textContent).not.toContain('Save your changes first');
+    });
+
+    it("fetches the saved income's PDF with the session's credentials and shows it in a new tab", async () => {
+      await open({ entityId: 'e1', income: saved });
+      expect(await (await pdfButton()).isDisabled()).toBe(false);
+
+      await manualChangeDetection(async () => {
+        await (await pdfButton()).click();
+      });
+      await settle();
+      const req = backend.expectOne({ method: 'GET', url: '/api/v1/entities/e1/incomes/i1/pdf' });
+      expect(req.request.responseType).toBe('blob');
+      expect(req.request.headers.get('Authorization')).toBe('Bearer tok');
+      req.flush(new Blob(['%PDF-1.7'], { type: 'application/pdf' }));
+      await settle();
+
+      expect(openBlob).toHaveBeenCalledTimes(1);
+      expect(openBlob.mock.calls[0][0]).toBeInstanceOf(Blob);
+      expect(close).not.toHaveBeenCalled();
+    });
+
+    it('is disabled with a hint to save first while the form has unsaved changes', async () => {
+      await open({ entityId: 'e1', income: saved });
+      expect((fixture.nativeElement as HTMLElement).textContent).not.toContain('Save your changes first');
+
+      await (await input(/^Base amount/)).setValue('5');
+
+      expect(await (await pdfButton()).isDisabled()).toBe(true);
+      expect((fixture.nativeElement as HTMLElement).textContent).toContain('Save your changes first');
+
+      await (await input(/^Base amount/)).setValue('1000.00');
+      expect(await (await pdfButton()).isDisabled()).toBe(false);
+    });
+
+    it('shows the failure inside the dialog and opens nothing when the backend fails', async () => {
+      await open({ entityId: 'e1', income: saved });
+
+      await manualChangeDetection(async () => {
+        await (await pdfButton()).click();
+      });
+      await settle();
+      backend
+        .expectOne({ method: 'GET', url: '/api/v1/entities/e1/incomes/i1/pdf' })
+        .flush(new Blob(['x']), { status: 404, statusText: 'Not Found' });
+      await settle();
+      await fixture.whenStable();
+
+      expect((fixture.nativeElement as HTMLElement).querySelector('[role=alert]')?.textContent).toContain(
+        'The server returned an error (404).',
+      );
+      expect(openBlob).not.toHaveBeenCalled();
+      expect(close).not.toHaveBeenCalled();
+    });
+
+    it('says so when the browser blocks the new tab', async () => {
+      await open({ entityId: 'e1', income: saved });
+      openBlob.mockReturnValue(false);
+
+      await manualChangeDetection(async () => {
+        await (await pdfButton()).click();
+      });
+      await settle();
+      backend.expectOne('/api/v1/entities/e1/incomes/i1/pdf').flush(new Blob(['%PDF']));
+      await settle();
+      await fixture.whenStable();
+
+      expect((fixture.nativeElement as HTMLElement).querySelector('[role=alert]')?.textContent).toContain('blocked the new tab');
+    });
+  });
+
+  describe('Mark as issued', () => {
+    const issuedSaved: Income = { ...saved, issued_at: '2026-07-31T10:00:00Z' };
+    const root = () => TestbedHarnessEnvironment.documentRootLoader(fixture);
+    const confirmation = () => root().getHarness(MatDialogHarness);
+    const text = () => (fixture.nativeElement as HTMLElement).textContent;
+    const issueButtons = () => loader.getAllHarnesses(MatButtonHarness.with({ text: 'Mark as issued' }));
+
+    /** Chooses Mark as issued and confirms; the request is left pending for the caller to answer. */
+    async function confirmIssue(): Promise<void> {
+      await (await button('Mark as issued')).click();
+      const dialog = await confirmation();
+      await manualChangeDetection(async () => {
+        await (await dialog.getHarness(MatButtonHarness.with({ text: 'Mark as issued' }))).click();
+      });
+      await settle();
+    }
+
+    it('is not offered when creating, and neither is the badge', async () => {
+      await open({ entityId: 'e1' });
+
+      expect(await issueButtons()).toHaveLength(0);
+      expect(text()).not.toContain('Issued on');
+    });
+
+    it('is offered on an income that is not issued, with a tooltip saying it cannot be reverted', async () => {
+      await open({ entityId: 'e1', income: saved });
+
+      expect(await (await button('Mark as issued')).isDisabled()).toBe(false);
+      const tooltip = await loader.getHarness(MatTooltipHarness.with({ selector: '.issue-action' }));
+      await tooltip.show();
+      expect(await tooltip.getTooltipText()).toBe('This cannot be reverted.');
+      expect(text()).not.toContain('Issued on');
+    });
+
+    it('asks for a confirmation that says it cannot be undone, focuses Cancel and sends nothing yet', async () => {
+      await open({ entityId: 'e1', income: saved });
+
+      await (await button('Mark as issued')).click();
+
+      const dialog = await confirmation();
+      expect(await dialog.getText()).toContain('cannot be undone');
+      // jsdom has no layout, so the focus trap cannot move focus here; what marks Cancel as the initial focus is checked
+      const cancel = await dialog.getHarness(MatButtonHarness.with({ text: 'Cancel' }));
+      expect(await (await cancel.host()).getAttribute('cdkfocusinitial')).not.toBeNull();
+      backend.expectNone(() => true);
+    });
+
+    it('sends nothing and leaves the income not issued when the confirmation is cancelled', async () => {
+      await open({ entityId: 'e1', income: saved });
+      await (await button('Mark as issued')).click();
+
+      const dialog = await confirmation();
+      await (await dialog.getHarness(MatButtonHarness.with({ text: 'Cancel' }))).click();
+      await settle();
+
+      backend.expectNone(() => true);
+      expect(await (await button('Mark as issued')).isDisabled()).toBe(false);
+      expect(text()).not.toContain('Issued on');
+    });
+
+    it('sends the stamp request once confirmed, then shows the date as a badge instead of the button', async () => {
+      await open({ entityId: 'e1', income: saved });
+
+      await confirmIssue();
+      const req = backend.expectOne({ method: 'POST', url: '/api/v1/entities/e1/incomes/i1/issue' });
+      expect(req.request.headers.get('Authorization')).toBe('Bearer tok');
+      req.flush(issuedSaved);
+      await settle();
+      await fixture.whenStable();
+
+      expect(text()).toContain('Issued on 31/07/2026');
+      expect(text()).toContain('does not change the copies of the invoice you already sent');
+      expect(await issueButtons()).toHaveLength(0);
+      expect(close).not.toHaveBeenCalled();
+    });
+
+    it('is disabled with a hint to save first while the form has unsaved changes', async () => {
+      await open({ entityId: 'e1', income: saved });
+
+      await (await input(/^Client$/)).setValue('Someone else');
+
+      expect(await (await button('Mark as issued')).isDisabled()).toBe(true);
+      expect(text()).toContain('Save your changes first');
+    });
+
+    it('shows the badge, no button and the notice on an income that is already issued', async () => {
+      await open({ entityId: 'e1', income: issuedSaved });
+
+      expect(text()).toContain('Issued on 31/07/2026');
+      expect(text()).toContain('does not change the copies of the invoice you already sent');
+      expect(await issueButtons()).toHaveLength(0);
+    });
+
+    it('still saves an issued income and keeps its badge', async () => {
+      await open({ entityId: 'e1', income: issuedSaved });
+      await (await input(/^Base amount/)).setValue('99.90');
+      await save();
+
+      const req = backend.expectOne({ method: 'PATCH', url: '/api/v1/entities/e1/incomes/i1' });
+      expect('issued_at' in req.request.body).toBe(false);
+      const updated = { ...issuedSaved, base_amount: '99.90' };
+      req.flush(updated);
+      await settle();
+
+      expect(close).toHaveBeenCalledWith(updated);
+      expect(text()).toContain('Issued on 31/07/2026');
+    });
+
+    it('shows the failure and leaves the income not issued when the backend fails', async () => {
+      await open({ entityId: 'e1', income: saved });
+
+      await confirmIssue();
+      backend
+        .expectOne({ method: 'POST', url: '/api/v1/entities/e1/incomes/i1/issue' })
+        .flush(null, { status: 500, statusText: 'Server Error' });
+      await settle();
+      await fixture.whenStable();
+
+      expect((fixture.nativeElement as HTMLElement).querySelector('[role=alert]')?.textContent).toContain(
+        'The server returned an error (500).',
+      );
+      expect(text()).not.toContain('Issued on');
+      expect(await (await button('Mark as issued')).isDisabled()).toBe(false);
+    });
+
+    it('closes with the issued income when cancelled afterwards, so the list reloads', async () => {
+      await open({ entityId: 'e1', income: saved });
+      await confirmIssue();
+      backend.expectOne('/api/v1/entities/e1/incomes/i1/issue').flush(issuedSaved);
+      await settle();
+      await fixture.whenStable();
+
+      await (await button('Cancel')).click();
+
+      expect(close).toHaveBeenCalledWith(issuedSaved);
+    });
+  });
+
+  describe('in Spanish', () => {
+    beforeEach(() => localStorage.removeItem(LOCALE_KEY));
+    const text = () => (fixture.nativeElement as HTMLElement).textContent;
+
+    it('words the address and notes fields and the duplicate-number message in Spanish', async () => {
+      await open({ entityId: 'e1' }, [], '260005');
+      expect(await (await formField(/^Dirección del cliente/)).getTextHints()).toEqual([]);
+      expect(await (await formField(/^Observaciones/)).getTextHints()).toEqual([
+        'Se imprimen bajo los totales de la factura. La mención legal sugerida está en inglés.',
+      ]);
+
+      await (await input(/^Cliente$/)).setValue('Acme SL');
+      await (await input(/^Fecha/)).setValue('2026-03-31');
+      await (await input(/^Base imponible/)).setValue('10');
+      await save('Guardar');
+      backend
+        .expectOne({ method: 'POST', url: '/api/v1/entities/e1/incomes' })
+        .flush({ detail: 'Invoice number already in use' }, { status: 409, statusText: 'Conflict' });
+      await settle();
+      await fixture.whenStable();
+
+      expect((fixture.nativeElement as HTMLElement).querySelector('[role=alert]')?.textContent).toContain(
+        'Ya existe otro ingreso con este número de factura.',
+      );
+    });
+
+    it('keeps the suggested legal mention in English', async () => {
+      await open({ entityId: 'e1' });
+      await choose(/^Tipo de operación/, 'No sujeta');
+      await choose(/^País del cliente/, 'Alemania');
+
+      expect(await (await input(/^Observaciones/)).getValue()).toContain('Reverse charge (Inversión del sujeto pasivo)');
+    });
+
+    it('words the issue action, its tooltip and its confirmation in Spanish', async () => {
+      await open({ entityId: 'e1', income: saved });
+
+      expect(await (await pdfButton(/Abrir PDF$/)).isDisabled()).toBe(false);
+      const tooltip = await loader.getHarness(MatTooltipHarness.with({ selector: '.issue-action' }));
+      await tooltip.show();
+      expect(await tooltip.getTooltipText()).toBe('No se puede deshacer.');
+
+      await (await button('Marcar como emitida')).click();
+      const dialog = await TestbedHarnessEnvironment.documentRootLoader(fixture).getHarness(MatDialogHarness);
+      expect(await dialog.getText()).toContain('¿Marcar la factura 2026-001 como emitida? No se puede deshacer.');
+    });
+
+    it('words the badge and the notice of an issued income in Spanish', async () => {
+      await open({ entityId: 'e1', income: { ...saved, issued_at: '2026-07-31T10:00:00Z' } });
+
+      expect(text()).toContain('Emitida el 31/07/2026');
+      expect(text()).toContain('Editar este ingreso no cambia las copias de la factura que ya enviaste.');
+      expect(await loader.getAllHarnesses(MatButtonHarness.with({ text: 'Marcar como emitida' }))).toHaveLength(0);
+    });
+
+    it('words the unsaved-changes hint in Spanish', async () => {
+      await open({ entityId: 'e1', income: saved });
+      await (await input(/^Cliente$/)).setValue('Otro');
+
+      expect(text()).toContain('Guarda los cambios primero');
     });
   });
 });

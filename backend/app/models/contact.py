@@ -1,7 +1,7 @@
 import uuid
 from decimal import Decimal
 
-from sqlalchemy import Enum, ForeignKey, Numeric, String, func, select
+from sqlalchemy import Enum, ForeignKey, Numeric, String, Text, func, select
 from sqlalchemy.orm import Mapped, column_property, mapped_column, relationship
 
 from app.core.categories import ExpenseCategory
@@ -24,6 +24,8 @@ class Contact(Base, TimestampMixin):
     tax_id: Mapped[str | None] = mapped_column(String(32), default=None)
     # ISO 3166-1 alpha-2, e.g. "DE".
     country: Mapped[str | None] = mapped_column(String(2), default=None)
+    # Free text kept with its line breaks. Copied into a new income's client address, never used as a default.
+    address: Mapped[str | None] = mapped_column(Text, default=None)
 
     # Defaults offered when the contact is picked; null means "no preference".
     default_iva_rate: Mapped[Decimal | None] = mapped_column(Numeric(5, 2), default=None)

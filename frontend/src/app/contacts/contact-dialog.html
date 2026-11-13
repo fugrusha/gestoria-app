@@ -37,6 +37,14 @@
       </mat-form-field>
     </div>
 
+    <div class="field-grid address-grid">
+      <mat-form-field appearance="outline" class="wide">
+        <mat-label>{{ 'contacts.field.address' | t }}</mat-label>
+        <mat-hint>{{ 'contacts.field.address.hint' | t }}</mat-hint>
+        <textarea matInput rows="3" autocomplete="street-address" [formField]="contactForm.address"></textarea>
+      </mat-form-field>
+    </div>
+
     <h3 class="defaults-title">{{ 'contacts.defaults.title' | t }}</h3>
     <p class="defaults-note">{{ 'contacts.defaults.note' | t }}</p>
 

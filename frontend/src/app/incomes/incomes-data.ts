@@ -1,9 +1,11 @@
 import { Service } from '@angular/core';
+import { firstValueFrom } from 'rxjs';
 import type { components } from '../api/schema';
 import { CrudData } from '../core/crud-data';
 
 type IncomeRead = components['schemas']['IncomeRead'];
 type IncomeCreate = components['schemas']['IncomeCreate'];
+type NextInvoiceNumber = components['schemas']['NextInvoiceNumber'];
 
 /**
  * An income as the backend returns it. The generated type marks the defaulted
@@ -30,4 +32,24 @@ export type IncomeChanges = Partial<IncomeInput>;
 @Service()
 export class IncomesData extends CrudData<Income, IncomeInput, IncomeChanges> {
   protected readonly path = 'incomes';
+
+  /**
+   * The invoice number the backend suggests for an issue date's year: YY plus the highest YYNNNN
+   * of that year plus one. Only a suggestion; the user may type any number.
+   */
+  async nextNumber(entityId: string, issueDate: string): Promise<string> {
+    const params = { issue_date: issueDate };
+    const next = await firstValueFrom(this.http.get<NextInvoiceNumber>(`${this.url(entityId)}/next-number`, { params }));
+    return next.invoice_number;
+  }
+
+  /** The income's PDF invoice, rendered by the backend from the saved income. Sent through the interceptor, so the token goes along. */
+  pdf(entityId: string, incomeId: string): Promise<Blob> {
+    return firstValueFrom(this.http.get(`${this.url(entityId)}/${incomeId}/pdf`, { responseType: 'blob' }));
+  }
+
+  /** Stamp the income as issued. The first stamp stays on a repeat and nothing clears it. */
+  issue(entityId: string, incomeId: string): Promise<Income> {
+    return firstValueFrom(this.http.post<Income>(`${this.url(entityId)}/${incomeId}/issue`, null));
+  }
 }

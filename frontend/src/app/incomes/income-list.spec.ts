@@ -9,6 +9,7 @@ import { MatDialogHarness } from '@angular/material/dialog/testing';
 import { MatFormFieldHarness } from '@angular/material/form-field/testing';
 import { MatInputHarness } from '@angular/material/input/testing';
 import { MatTableHarness } from '@angular/material/table/testing';
+import { vi } from 'vitest';
 import { EntityContext, LegalEntity } from '../core/entity-context';
 import { TokenStore } from '../core/token-store';
 import { IncomeList } from './income-list';
@@ -89,6 +90,7 @@ describe('IncomeList', () => {
     });
     await settle();
     backend.expectOne('/api/v1/entities/a/contacts').flush([]);
+    backend.expectOne((request) => request.url === '/api/v1/entities/a/incomes/next-number').flush({ invoice_number: '260001' });
     await settle();
   }
 

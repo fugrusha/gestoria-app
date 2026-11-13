@@ -7,6 +7,7 @@ from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_vali
 from app.core.categories import ExpenseCategory
 from app.core.eu import vat_matches_country
 from app.core.operations import OperationType
+from app.schemas.types import FreeText
 
 COUNTRY_PATTERN = r"^[A-Z]{2}$"
 
@@ -18,6 +19,7 @@ class ContactBase(BaseModel):
     name: Name
     tax_id: str | None = None
     country: str | None = Field(default=None, pattern=COUNTRY_PATTERN)
+    address: FreeText | None = None
     default_iva_rate: Percentage | None = None
     default_operation_type: OperationType | None = None
     default_irpf_rate: Percentage | None = None
@@ -38,6 +40,7 @@ class ContactUpdate(BaseModel):
     name: Name | None = None
     tax_id: str | None = None
     country: str | None = Field(default=None, pattern=COUNTRY_PATTERN)
+    address: FreeText | None = None
     default_iva_rate: Percentage | None = None
     default_operation_type: OperationType | None = None
     default_irpf_rate: Percentage | None = None

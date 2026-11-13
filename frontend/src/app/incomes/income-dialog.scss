@@ -2,3 +2,44 @@ mat-dialog-content {
   // room for the hints under the default-valued fields
   padding-bottom: 8px;
 }
+
+.invoice-actions {
+  margin-top: 16px;
+  padding-top: 16px;
+  border-top: 1px solid var(--gs-outline-variant);
+}
+
+.invoice-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+
+.issue-action {
+  display: inline-flex;
+}
+
+.issued-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 12px;
+  border-radius: var(--gs-radius-full);
+  background: var(--gs-success-container);
+  color: var(--gs-text);
+  font-weight: 500;
+
+  mat-icon {
+    color: var(--gs-success);
+  }
+}
+
+.unsaved-hint {
+  margin: 8px 0 0;
+  color: var(--gs-text-2);
+}
+
+.issued-notice {
+  margin-bottom: 0;
+}

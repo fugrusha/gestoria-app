@@ -213,6 +213,20 @@ export const ES = {
   'incomes.error.invoiceNumber': 'Escribe el número de factura',
   'incomes.error.client': 'Escribe el cliente',
   'incomes.error.irpf': 'Escribe la retención de IRPF',
+  'incomes.field.clientAddress': 'Dirección del cliente (opcional)',
+  'incomes.field.notes': 'Observaciones (opcional)',
+  'incomes.field.notes.hint': 'Se imprimen bajo los totales de la factura. La mención legal sugerida está en inglés.',
+  'incomes.error.duplicateNumber': 'Ya existe otro ingreso con este número de factura.',
+  'incomes.unsavedHint': 'Guarda los cambios primero: estas acciones usan el ingreso guardado.',
+  'incomes.pdf.button': 'Abrir PDF',
+  'incomes.pdf.blocked':
+    'El navegador bloqueó la pestaña nueva. Permite las ventanas emergentes de este sitio e inténtalo de nuevo.',
+  'incomes.issue.button': 'Marcar como emitida',
+  'incomes.issue.tooltip': 'No se puede deshacer.',
+  'incomes.issue.confirm.title': '¿Marcar como emitida?',
+  'incomes.issue.confirm.message': '¿Marcar la factura {{invoice}} como emitida? No se puede deshacer.',
+  'incomes.issue.badge': 'Emitida el {{date}}',
+  'incomes.issue.notice': 'Editar este ingreso no cambia las copias de la factura que ya enviaste.',
 
   'contacts.title': 'Contactos',
   'contacts.singular': 'contacto',
@@ -240,6 +254,9 @@ export const ES = {
   'contacts.field.taxId.prefix': 'Empieza por {{prefix}}',
   'contacts.field.country': 'País (opcional)',
   'contacts.field.country.none': 'Sin país',
+  'contacts.field.address': 'Dirección (opcional)',
+  'contacts.field.address.hint':
+    'Se copia a la dirección del cliente de un ingreso nuevo. Se conservan los saltos de línea.',
   'contacts.defaults.title': 'Valores por defecto',
   'contacts.defaults.note':
     'Se rellenan al elegir este contacto en un ingreso o un gasto, y puedes cambiarlos allí. Déjalos vacíos para no sugerir nada.',
