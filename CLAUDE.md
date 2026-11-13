@@ -80,7 +80,10 @@ Isolation is enforced at this application layer, not via Postgres RLS.
 
 **Legal entity** (`app/models/entity.py`, `app/api/v1/endpoints/entities.py`): besides name, NIF, CNAE and
 IAE it carries four optional invoice details, `address` (free text, line breaks kept), `email`, `phone` and
-`iban`, stored trimmed and cleared with `null`. `PATCH /entities/{id}` edits all of them including the NIF
+`iban`, stored trimmed and cleared with `null`, and two optional short texts of at most 5 characters,
+`activity_code` and `activity_type`, the `Actividad` columns of AEAT's libro registro (the values in the one
+real file are `A` and `05`; no code list is validated, nothing reads them yet and no report changes).
+`PATCH /entities/{id}` edits all of them including the NIF
 (the ledgers hold the *client's* or *provider's* tax id, never the entity's, so a new NIF rewrites no row),
 and answers 422 to an explicit `null` for `name` or `nif` (the columns are NOT NULL). The IVA and IRPF regime
 columns are stored but nothing reads them, so no screen offers them. `GET /entities/{id}/summary` counts the
@@ -171,6 +174,17 @@ gasto (the assets screen says so). The price of an asset is the other overlap:
 enter the purchase as a gasto with the amortization toggle, not as a gasto plus a
 separate asset.
 
+**Gasto invoice details** (`Expense`, `app/core/invoice_types.py`): besides the provider's name and tax id a
+gasto carries `invoice_number` (the provider's own, optional, trimmed, blank stored as `null`, at most 50
+characters, not unique), `provider_country` (ISO alpha-2, optional) and `invoice_type`, `F1` full invoice or
+`F2` simplified (a `StrEnum`, NOT NULL, default `F1`; rectifying invoices `R1`-`R5` are not modelled). The country
+follows the same rule as an income's `client_country`: an EU country other than Spain needs a tax id that starts
+with its VAT prefix, judged on the merged values on PATCH (`vat_matches_country`, now written out in three
+places: incomes, contacts, gastos). They exist for the Libro Registro export, which derives everything else a
+row needs (the NIF type, the reception number) and never backfills in a migration: gastos from before have no
+number or country and are `F1`. No report reads them. The create dialog always sends `invoice_type` and sends the number and country only when filled; picking
+a contact fills the country. See `openspec/changes/add-aeat-ledger-fields/`.
+
 **Contacts** (`Contact`, `app/api/v1/endpoints/contacts.py`): the clients and
 proveedores of one legal entity, under `/entities/{id}/contacts` like the
 ledgers. A contact holds name, optional tax id and country (same VAT-prefix
@@ -259,7 +273,7 @@ the backend, and a linked asset's cost is read-only in the asset dialog.
 **Entity settings** (`entities/entity-settings`, route `ajustes` under `EntityGate`, reached from the Settings
 item of the entity switcher menu, not the main nav): a Signal Form over the selected entity, refilled
 (`linkedSignal`) whenever the selection changes or a save replaces the entity. It sends every field, an
-emptied optional one as `null`, never the regimes; name and NIF are rejected when blank (`required` alone lets
+emptied optional one as `null` (the two activity fields among them), never the regimes; name and NIF are rejected when blank (`required` alone lets
 spaces through). `EntityContext` has `update(id, changes)` (replaces the entity in its list, like `create`
 appends, so the switcher changes without a reload), `delete(id)` (removes it; `selected` falls back to the first
 entity left, an empty list shows the first-entity state, and the effect forgets the remembered id) and

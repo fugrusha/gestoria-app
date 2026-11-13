@@ -35,6 +35,10 @@ An ingreso is also the invoice: the next number (`YYNNNN`) is suggested and uniq
 address and notes (with a suggested legal mention) are recorded, and the edit dialog opens a PDF in
 English and can stamp the invoice as issued. VeriFactu and any locking stay deferred (see Deferred
 below; see `openspec/changes/add-invoice-pdf/`).
+Groundwork for the Phase 2 Libro Registro export: a gasto records the provider's invoice number, country and
+invoice type (F1/F2), and the legal entity its activity code and type, the one set of AEAT row fields that could
+not be derived (see `openspec/changes/add-aeat-ledger-fields/`). The export itself, `add-libro-registro-export`,
+follows and waits for a test import in the Sede to settle how EU services are qualified (`N2` or `S2`).
 Still missing: real deployment to a VPS. Known gaps behind the IVA views: the 303
 does not carry negative results forward and does not split or regularise IVA on
 investment goods above EUR 3,005.06 (casillas 30/31), and the

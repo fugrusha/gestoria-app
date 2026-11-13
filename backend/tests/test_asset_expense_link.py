@@ -575,3 +575,30 @@ def test_another_user_cannot_link_read_or_create_against_the_gasto(client):
     assert combined.status_code == 404
     assert client.get(_assets(entity_id), headers=owner).json() == []
     assert client.get(_assets(intruder_entity_id), headers=intruder).json() == []
+
+
+# --- the new gasto fields do not get in the way of an amortized purchase ---
+
+
+def test_gasto_created_with_its_asset_keeps_the_new_fields(ctx):
+    client, headers, entity_id = ctx
+
+    response = client.post(
+        _expenses(entity_id),
+        json={
+            **LAPTOP,
+            "invoice_number": "PC-2026-118",
+            "provider_country": "ES",
+            "invoice_type": "F2",
+            "asset": {"annual_amortization_amount": "300.00"},
+        },
+        headers=headers,
+    )
+
+    expense = response.json()
+    assert response.status_code == 201, response.text
+    assert expense["invoice_number"] == "PC-2026-118"
+    assert expense["provider_country"] == "ES"
+    assert expense["invoice_type"] == "F2"
+    assert expense["asset_id"] is not None
+    assert len(_get(ctx, _assets(entity_id))) == 1

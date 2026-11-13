@@ -593,6 +593,12 @@ export interface components {
             provider_name: string;
             /** Provider Tax Id */
             provider_tax_id?: string | null;
+            /** Provider Country */
+            provider_country?: string | null;
+            /** Invoice Number */
+            invoice_number?: string | null;
+            /** @default F1 */
+            invoice_type?: components["schemas"]["InvoiceType"];
             /** Description */
             description?: string | null;
             /**
@@ -625,6 +631,12 @@ export interface components {
             provider_name: string;
             /** Provider Tax Id */
             provider_tax_id?: string | null;
+            /** Provider Country */
+            provider_country?: string | null;
+            /** Invoice Number */
+            invoice_number?: string | null;
+            /** @default F1 */
+            invoice_type?: components["schemas"]["InvoiceType"];
             /** Description */
             description?: string | null;
             /**
@@ -674,6 +686,11 @@ export interface components {
             provider_name?: string | null;
             /** Provider Tax Id */
             provider_tax_id?: string | null;
+            /** Provider Country */
+            provider_country?: string | null;
+            /** Invoice Number */
+            invoice_number?: string | null;
+            invoice_type?: components["schemas"]["InvoiceType"] | null;
             /** Description */
             description?: string | null;
             /** Expense Date */
@@ -813,6 +830,15 @@ export interface components {
             /** Notes */
             notes?: string | null;
         };
+        /**
+         * InvoiceType
+         * @description Kind of invoice a gasto was issued as, using AEAT's codes for the libro registro.
+         *
+         *     F1 is a full invoice, F2 a simplified one. Rectifying invoices (R1-R5) are not modelled: they would need a
+         *     reference to the invoice they correct.
+         * @enum {string}
+         */
+        InvoiceType: "F1" | "F2";
         /** IvaRateLine */
         IvaRateLine: {
             /** Rate */
@@ -832,6 +858,10 @@ export interface components {
             cnae_code?: string | null;
             /** Iae Epigrafe */
             iae_epigrafe?: string | null;
+            /** Activity Code */
+            activity_code?: string | null;
+            /** Activity Type */
+            activity_type?: string | null;
             /** Address */
             address?: string | null;
             /** Email */
@@ -861,6 +891,10 @@ export interface components {
             cnae_code?: string | null;
             /** Iae Epigrafe */
             iae_epigrafe?: string | null;
+            /** Activity Code */
+            activity_code?: string | null;
+            /** Activity Type */
+            activity_type?: string | null;
             /** Address */
             address?: string | null;
             /** Email */
@@ -911,6 +945,10 @@ export interface components {
             cnae_code?: string | null;
             /** Iae Epigrafe */
             iae_epigrafe?: string | null;
+            /** Activity Code */
+            activity_code?: string | null;
+            /** Activity Type */
+            activity_type?: string | null;
             /** Address */
             address?: string | null;
             /** Email */
@@ -2289,5 +2327,6 @@ type ReadonlyArray<T> = [
 ] ? Readonly<Exclude<T, undefined>> : Readonly<Exclude<T, undefined>[]>;
 export const amortizationMethodValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["AmortizationMethod"]> = ["monthly", "quarterly", "full_year"];
 export const expenseCategoryValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ExpenseCategory"]> = ["alquiler", "suministros", "material_oficina", "cuota_autonomos", "servicios_profesionales", "dietas_y_manutencion", "desplazamientos", "seguros", "publicidad_y_marketing", "software_y_suscripciones", "formacion", "amortizaciones", "otros_gastos"];
+export const invoiceTypeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["InvoiceType"]> = ["F1", "F2"];
 export const modelo349ReviewReasonValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["Modelo349ReviewReason"]> = ["missing_country", "missing_vat_number", "vat_prefix_mismatch"];
 export const operationTypeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["OperationType"]> = ["taxable", "exempt", "non_subject", "reverse_charge"];

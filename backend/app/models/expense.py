@@ -6,6 +6,7 @@ from sqlalchemy import Enum, ForeignKey, Numeric, String
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.core.categories import ExpenseCategory
+from app.core.invoice_types import InvoiceType
 from app.core.money import money
 from app.core.operations import NO_IVA_OPERATIONS, OperationType
 from app.database import Base
@@ -24,6 +25,16 @@ class Expense(Base, TimestampMixin):
     category: Mapped[ExpenseCategory] = mapped_column(Enum(ExpenseCategory, native_enum=False, length=50))
     provider_name: Mapped[str] = mapped_column(String(255))
     provider_tax_id: Mapped[str | None] = mapped_column(String(32), default=None)
+    # ISO 3166-1 alpha-2, e.g. "IE"; same VAT-prefix rule as an income's client country.
+    provider_country: Mapped[str | None] = mapped_column(String(2), default=None)
+    # The provider's own number for the invoice; not unique and read by no report.
+    invoice_number: Mapped[str | None] = mapped_column(String(50), default=None)
+    # The server default (the member name, which is what gets stored) lets the column be added to rows that already exist.
+    invoice_type: Mapped[InvoiceType] = mapped_column(
+        Enum(InvoiceType, native_enum=False, length=2),
+        default=InvoiceType.F1,
+        server_default=InvoiceType.F1.name,
+    )
     description: Mapped[str | None] = mapped_column(String(500), default=None)
     expense_date: Mapped[date]
     base_amount: Mapped[Decimal] = mapped_column(Numeric(12, 2))

@@ -32,6 +32,18 @@
         <mat-label>{{ 'entity.field.iae' | t }}</mat-label>
         <input matInput [formField]="settingsForm.iaeEpigrafe" />
       </mat-form-field>
+
+      <mat-form-field appearance="outline">
+        <mat-label>{{ 'entity.field.activityCode' | t }}</mat-label>
+        <mat-hint>{{ 'settings.field.activityCode.hint' | t }}</mat-hint>
+        <input matInput class="mono" autocapitalize="characters" spellcheck="false" [formField]="settingsForm.activityCode" />
+      </mat-form-field>
+
+      <mat-form-field appearance="outline">
+        <mat-label>{{ 'entity.field.activityType' | t }}</mat-label>
+        <mat-hint>{{ 'settings.field.activityType.hint' | t }}</mat-hint>
+        <input matInput class="mono" spellcheck="false" [formField]="settingsForm.activityType" />
+      </mat-form-field>
     </div>
   </section>
 

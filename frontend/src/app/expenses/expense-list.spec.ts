@@ -37,6 +37,7 @@ const expense = (id: string, over: Partial<Expense> = {}): Expense => ({
   iva_rate: '21.00',
   deductible_percentage: '100.00',
   operation_type: 'taxable',
+  invoice_type: 'F1',
   iva_amount: '21.00',
   deductible_base_amount: '100.00',
   total_amount: '121.00',

@@ -11,7 +11,7 @@ type AssetFromExpense = components['schemas']['AssetFromExpense'];
  * fields optional, but the backend always sends them, so they are required here.
  * Money and percentages are decimal strings.
  */
-export type Expense = ExpenseRead & Required<Pick<ExpenseRead, 'iva_rate' | 'deductible_percentage' | 'operation_type'>>;
+export type Expense = ExpenseRead & Required<Pick<ExpenseRead, 'iva_rate' | 'deductible_percentage' | 'operation_type' | 'invoice_type'>>;
 
 /**
  * The amortization details sent with a new gasto, which the backend stores as the gasto's asset.
@@ -24,7 +24,7 @@ export type ExpenseAssetInput = Omit<AssetFromExpense, 'annual_amortization_amou
 /**
  * What the app sends to create a gasto. The generated type allows `number | string`
  * for money; the app only ever sends strings, so that is all this accepts (design D5).
- * `iva_rate`, `deductible_percentage` and `operation_type` may be left out for the
+ * `iva_rate`, `deductible_percentage`, `operation_type` and `invoice_type` may be left out for the
  * backend's defaults.
  */
 export type ExpenseInput = Omit<ExpenseCreate, 'base_amount' | 'iva_rate' | 'deductible_percentage' | 'asset'> & {

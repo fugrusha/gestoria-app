@@ -10,6 +10,7 @@ from app.api.deps import (
     ensure_expense_can_have_asset,
     get_owned_entity,
 )
+from app.core.eu import vat_matches_country
 from app.database import get_db
 from app.models.asset import Asset
 from app.models.entity import LegalEntity
@@ -79,6 +80,15 @@ def update_expense(
 
     changes = payload.model_dump(exclude_unset=True)
     ensure_contact_in_entity(db, entity, changes.get("contact_id"))
+    # The prefix rule is judged on the values the gasto would have afterwards, which needs the
+    # stored value of whichever of country and tax id the patch leaves out.
+    if "provider_country" in changes or "provider_tax_id" in changes:
+        country = changes.get("provider_country", expense.provider_country)
+        tax_id = changes.get("provider_tax_id", expense.provider_tax_id)
+        if not vat_matches_country(country, tax_id):
+            raise HTTPException(
+                status.HTTP_422_UNPROCESSABLE_CONTENT, "provider_tax_id must start with the VAT prefix of provider_country"
+            )
 
     asset = expense.asset
     if asset is not None:

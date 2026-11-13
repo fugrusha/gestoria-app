@@ -3,6 +3,8 @@ from typing import Annotated
 
 from pydantic import BaseModel, ConfigDict, StringConstraints, model_validator
 
+from app.schemas.types import ActivityField
+
 # Optional invoice details are stored trimmed (the address keeps its inner line breaks). The limits match the
 # columns, so an oversize value is a 422 rather than a database error on Postgres.
 Address = Annotated[str, StringConstraints(strip_whitespace=True)]
@@ -16,6 +18,8 @@ class LegalEntityBase(BaseModel):
     nif: str
     cnae_code: str | None = None
     iae_epigrafe: str | None = None
+    activity_code: ActivityField | None = None
+    activity_type: ActivityField | None = None
     address: Address | None = None
     email: Email | None = None
     phone: Phone | None = None
@@ -33,6 +37,8 @@ class LegalEntityUpdate(BaseModel):
     nif: str | None = None
     cnae_code: str | None = None
     iae_epigrafe: str | None = None
+    activity_code: ActivityField | None = None
+    activity_type: ActivityField | None = None
     address: Address | None = None
     email: Email | None = None
     phone: Phone | None = None

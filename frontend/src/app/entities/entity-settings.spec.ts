@@ -124,6 +124,8 @@ describe('EntitySettings', () => {
         nif: 'B87654321',
         cnae_code: '6201',
         iae_epigrafe: '834',
+        activity_code: null,
+        activity_type: null,
         address: 'Gran Vía 5\n28013 Madrid',
         email: 'factura@alpha.example',
         phone: '600 000 000',
@@ -246,6 +248,85 @@ describe('EntitySettings', () => {
     });
   });
 
+  describe('Activity details can be edited', () => {
+    const withActivity: LegalEntity = { ...alpha, activity_code: 'A', activity_type: '05' };
+
+    it('is prefilled with the stored activity details, blank when there are none', async () => {
+      await open([withActivity, beta]);
+
+      expect(control(root, 'Activity code').value).toBe('A');
+      expect(control(root, 'Activity type').value).toBe('05');
+
+      TestBed.inject(EntityContext).select('b');
+      await fixture.whenStable();
+
+      expect(control(root, 'Activity code').value).toBe('');
+      expect(control(root, 'Activity type').value).toBe('');
+    });
+
+    it('sends both values, confirms the save and shows them again', async () => {
+      await open();
+      type(root, 'Activity code', ' A ');
+      type(root, 'Activity type', '05');
+
+      const body = await save();
+
+      expect(body['activity_code']).toBe('A');
+      expect(body['activity_type']).toBe('05');
+      expect(root.querySelector('[role=status]')?.textContent).toContain('Changes saved');
+      expect(TestBed.inject(EntityContext).selected()?.activity_type).toBe('05');
+      expect(control(root, 'Activity code').value).toBe('A');
+    });
+
+    it('sends an emptied activity field as null so it is cleared', async () => {
+      await open([withActivity]);
+      type(root, 'Activity type', '   ');
+
+      const body = await save();
+
+      expect(body['activity_type']).toBeNull();
+      expect(body['activity_code']).toBe('A');
+      expect(TestBed.inject(EntityContext).selected()?.activity_type).toBeNull();
+      expect(control(root, 'Activity type').value).toBe('');
+    });
+
+    it('does not block the save when both are empty', async () => {
+      await open();
+
+      const body = await save();
+
+      expect(body['activity_code']).toBeNull();
+      expect(body['activity_type']).toBeNull();
+      expect(root.querySelector('.mat-mdc-form-field-error')).toBeNull();
+      expect(root.querySelector('[role=status]')?.textContent).toContain('Changes saved');
+    });
+
+    it('keeps the form open with the input when the backend rejects a value', async () => {
+      await open();
+      type(root, 'Activity code', '123456');
+      submitForm(root);
+      await settle();
+
+      backend
+        .expectOne({ method: 'PATCH', url: '/api/v1/entities/a' })
+        .flush({ detail: [{ loc: ['body', 'activity_code'], msg: 'String should have at most 5 characters' }] }, { status: 422, statusText: 'Unprocessable' });
+      await settle();
+      await fixture.whenStable();
+
+      expect(root.querySelector('[role=alert]')?.textContent).toContain('activity_code: String should have at most 5 characters');
+      expect(control(root, 'Activity code').value).toBe('123456');
+      expect(TestBed.inject(EntityContext).selected()?.activity_code ?? null).toBeNull();
+    });
+
+    it('shows the hints under the fields', async () => {
+      await open();
+
+      const hints = [...root.querySelectorAll('mat-hint')].map((hint) => hint.textContent?.trim());
+      expect(hints).toContain('AEAT libro registro, e.g. A');
+      expect(hints).toContain('AEAT libro registro, e.g. 05');
+    });
+  });
+
   describe('in Spanish', () => {
     beforeEach(() => localStorage.removeItem(LOCALE_KEY));
 
@@ -258,6 +339,8 @@ describe('EntitySettings', () => {
         'NIF',
         'Código CNAE (opcional)',
         'Epígrafe del IAE (opcional)',
+        'Código de actividad (opcional)',
+        'Tipo de actividad (opcional)',
         'Dirección (opcional)',
         'Correo electrónico (opcional)',
         'Teléfono (opcional)',
@@ -271,6 +354,16 @@ describe('EntitySettings', () => {
 
       await save();
       expect(root.querySelector('[role=status]')?.textContent).toContain('Cambios guardados.');
+    });
+
+    it('words the activity fields and their hints in Spanish', async () => {
+      await open();
+
+      expect(control(root, 'Código de actividad').value).toBe('');
+      expect(control(root, 'Tipo de actividad').value).toBe('');
+      const hints = [...root.querySelectorAll('mat-hint')].map((hint) => hint.textContent?.trim());
+      expect(hints).toContain('Libro registro AEAT, p. ej. A');
+      expect(hints).toContain('Libro registro AEAT, p. ej. 05');
     });
 
     it('words the required-field messages in Spanish', async () => {

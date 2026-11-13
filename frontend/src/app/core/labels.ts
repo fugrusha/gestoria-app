@@ -4,6 +4,7 @@ import type { TranslationKey } from './i18n';
 type ExpenseCategory = components['schemas']['ExpenseCategory'];
 type OperationType = components['schemas']['OperationType'];
 type AmortizationMethod = components['schemas']['AmortizationMethod'];
+type InvoiceType = components['schemas']['InvoiceType'];
 
 /** Display names of the stored enum values, as translation keys. The stored value is unchanged. */
 export const CATEGORY_LABELS: Record<ExpenseCategory, TranslationKey> = {
@@ -27,6 +28,11 @@ export const OPERATION_LABELS: Record<OperationType, TranslationKey> = {
   exempt: 'operation.exempt',
   non_subject: 'operation.non_subject',
   reverse_charge: 'operation.reverse_charge',
+};
+
+export const INVOICE_TYPE_LABELS: Record<InvoiceType, TranslationKey> = {
+  F1: 'expenses.invoiceType.f1',
+  F2: 'expenses.invoiceType.f2',
 };
 
 export const AMORTIZATION_LABELS: Record<AmortizationMethod, TranslationKey> = {

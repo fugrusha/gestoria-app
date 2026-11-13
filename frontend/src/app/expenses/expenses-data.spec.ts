@@ -14,6 +14,7 @@ const expense: Expense = {
   iva_rate: '21.00',
   deductible_percentage: '100.00',
   operation_type: 'taxable',
+  invoice_type: 'F1',
   iva_amount: '259.25',
   deductible_base_amount: '1234.50',
   total_amount: '1493.75',

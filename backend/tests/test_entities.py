@@ -354,3 +354,116 @@ def test_delete_spares_the_users_other_entity(client):
         "asset_count": 1,
         "contact_count": 1,
     }
+
+
+# --- activity details ----------------------------------------------------------------------------
+
+ACTIVITY = {"activity_code": "A", "activity_type": "05"}
+
+
+def test_entity_created_without_activity_details_has_them_empty(client):
+    headers = _auth_headers(client)
+    entity_id = _entity(client, headers)
+
+    entity = client.get(f"/api/v1/entities/{entity_id}", headers=headers).json()
+
+    assert entity["activity_code"] is None
+    assert entity["activity_type"] is None
+
+
+def test_activity_details_are_stored_trimmed(client):
+    headers = _auth_headers(client)
+    entity_id = _entity(client, headers)
+
+    response = client.patch(
+        f"/api/v1/entities/{entity_id}", json={"activity_code": " A ", "activity_type": " 05 "}, headers=headers
+    )
+
+    assert response.status_code == 200
+    assert {field: response.json()[field] for field in ACTIVITY} == ACTIVITY
+    assert client.get(f"/api/v1/entities/{entity_id}", headers=headers).json()["activity_type"] == "05"
+
+
+def test_activity_details_can_be_set_on_create(client):
+    headers = _auth_headers(client)
+    entity_id = _entity(client, headers, **ACTIVITY)
+
+    entity = client.get(f"/api/v1/entities/{entity_id}", headers=headers).json()
+
+    assert {field: entity[field] for field in ACTIVITY} == ACTIVITY
+
+
+def test_null_clears_an_activity_detail_and_leaves_the_rest(client):
+    headers = _auth_headers(client)
+    entity_id = _entity(client, headers, **ACTIVITY, **DETAILS)
+
+    response = client.patch(f"/api/v1/entities/{entity_id}", json={"activity_type": None}, headers=headers)
+
+    assert response.status_code == 200
+    entity = response.json()
+    assert entity["activity_type"] is None
+    assert entity["activity_code"] == "A"
+    assert entity["address"] == DETAILS["address"]
+    assert entity["name"] == "Mi actividad"
+
+
+def test_blank_activity_detail_is_stored_as_null(client):
+    headers = _auth_headers(client)
+    entity_id = _entity(client, headers, **ACTIVITY)
+
+    response = client.patch(f"/api/v1/entities/{entity_id}", json={"activity_code": "   "}, headers=headers)
+
+    assert response.status_code == 200
+    assert response.json()["activity_code"] is None
+    assert client.get(f"/api/v1/entities/{entity_id}", headers=headers).json()["activity_code"] is None
+
+
+@pytest.mark.parametrize("field", ["activity_code", "activity_type"])
+def test_oversize_activity_detail_is_rejected(client, field):
+    headers = _auth_headers(client)
+    entity_id = _entity(client, headers, **ACTIVITY)
+
+    on_update = client.patch(f"/api/v1/entities/{entity_id}", json={field: "123456"}, headers=headers)
+    on_create = client.post("/api/v1/entities", json={"name": "Otra", "nif": "87654321X", field: "123456"}, headers=headers)
+
+    assert on_update.status_code == 422
+    assert on_create.status_code == 422
+    assert client.get(f"/api/v1/entities/{entity_id}", headers=headers).json()[field] == ACTIVITY[field]
+    assert len(client.get("/api/v1/entities", headers=headers).json()) == 1
+
+
+def test_five_character_activity_detail_is_accepted(client):
+    headers = _auth_headers(client)
+    entity_id = _entity(client, headers)
+
+    response = client.patch(f"/api/v1/entities/{entity_id}", json={"activity_code": "12345"}, headers=headers)
+
+    assert response.status_code == 200
+
+
+def test_updating_only_the_activity_code_changes_nothing_else(client):
+    headers = _auth_headers(client)
+    entity_id = _entity(client, headers, cnae_code="6210", **ACTIVITY, **DETAILS)
+
+    entity = client.patch(f"/api/v1/entities/{entity_id}", json={"activity_code": "B"}, headers=headers).json()
+
+    assert entity["activity_code"] == "B"
+    assert entity["activity_type"] == "05"
+    assert entity["cnae_code"] == "6210"
+    assert entity["nif"] == "12345678Z"
+    assert {field: entity[field] for field in DETAILS} == DETAILS
+
+
+def test_activity_details_do_not_move_a_report(client):
+    headers = _auth_headers(client)
+    entity_id = _entity(client, headers)
+    client.post(f"/api/v1/entities/{entity_id}/incomes", json=INCOME, headers=headers)
+    client.post(f"/api/v1/entities/{entity_id}/expenses", json=EXPENSE, headers=headers)
+    reports = f"/api/v1/entities/{entity_id}/reports"
+    params = {"year": 2026, "quarter": 1}
+    before = [client.get(f"{reports}/{name}", params=params, headers=headers).json() for name in ("modelo-130", "modelo-303")]
+
+    client.patch(f"/api/v1/entities/{entity_id}", json=ACTIVITY, headers=headers)
+
+    after = [client.get(f"{reports}/{name}", params=params, headers=headers).json() for name in ("modelo-130", "modelo-303")]
+    assert after == before

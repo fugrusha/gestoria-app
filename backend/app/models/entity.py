@@ -16,6 +16,9 @@ class LegalEntity(Base, TimestampMixin):
     nif: Mapped[str] = mapped_column(String(16))
     cnae_code: Mapped[str | None] = mapped_column(String(10), default=None)
     iae_epigrafe: Mapped[str | None] = mapped_column(String(10), default=None)
+    # The economic activity as AEAT's libro registro asks for it; free text, since no code list is validated yet.
+    activity_code: Mapped[str | None] = mapped_column(String(5), default=None)
+    activity_type: Mapped[str | None] = mapped_column(String(5), default=None)
     # Details an issued invoice prints; all optional. The address is free text, kept with its line breaks.
     address: Mapped[str | None] = mapped_column(Text, default=None)
     email: Mapped[str | None] = mapped_column(String(255), default=None)

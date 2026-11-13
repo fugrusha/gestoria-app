@@ -31,6 +31,7 @@ const saved: Expense = {
   iva_rate: '21.00',
   deductible_percentage: '100.00',
   operation_type: 'taxable',
+  invoice_type: 'F1',
   iva_amount: '259.25',
   deductible_base_amount: '1234.50',
   total_amount: '1493.75',
@@ -119,6 +120,7 @@ describe('ExpenseDialog', () => {
         provider_name: 'Landlord SL',
         expense_date: '2026-03-31',
         base_amount: '1234.50',
+        invoice_type: 'F1',
       });
       req.flush(saved, { status: 201, statusText: 'Created' });
       await settle();
@@ -144,6 +146,7 @@ describe('ExpenseDialog', () => {
         description: 'Office rent',
         expense_date: '2026-03-31',
         base_amount: '1234.50',
+        invoice_type: 'F1',
         iva_rate: '10',
         deductible_percentage: '50',
         operation_type: 'taxable',
@@ -235,6 +238,163 @@ describe('ExpenseDialog', () => {
 
       backend.expectNone(() => true);
       expect(close).toHaveBeenCalledWith(undefined);
+    });
+
+    describe('invoice number, provider country and invoice type', () => {
+      const chooseCountry = async (name: string) => {
+        const country = await select(/^Provider country/);
+        await country.open();
+        await country.clickOptions({ text: name });
+      };
+      const chooseType = async (name: string) => {
+        const type = await select(/^Invoice type/);
+        await type.open();
+        await type.clickOptions({ text: name });
+      };
+
+      it('preselects the full invoice and leaves the number and country empty', async () => {
+        expect(await (await select(/^Invoice type/)).getValueText()).toBe('Full invoice (F1)');
+        expect(await (await input(/^Invoice number/)).getValue()).toBe('');
+        expect(await (await select(/^Provider country/)).getValueText()).toBe('No country');
+      });
+
+      it('sends the number, the country and the type the user chose', async () => {
+        await fillRequired('148.66');
+        await (await input(/^Invoice number/)).setValue('  781209600187 ');
+        await chooseCountry('Ireland');
+        await (await input(/^Provider tax id/)).setValue('IE9740425P');
+        await chooseType('Simplified invoice (F2)');
+        await save();
+
+        const req = backend.expectOne({ method: 'POST', url: '/api/v1/entities/e1/expenses' });
+        expect(req.request.body).toEqual({
+          category: 'alquiler',
+          provider_name: 'Landlord SL',
+          provider_tax_id: 'IE9740425P',
+          provider_country: 'IE',
+          invoice_number: '781209600187',
+          invoice_type: 'F2',
+          expense_date: '2026-03-31',
+          base_amount: '148.66',
+        });
+        req.flush(saved, { status: 201, statusText: 'Created' });
+        await settle();
+      });
+
+      it('sends neither number nor country when they are left alone', async () => {
+        await fillRequired();
+        await (await input(/^Invoice number/)).setValue('   ');
+        await save();
+
+        const req = backend.expectOne({ method: 'POST', url: '/api/v1/entities/e1/expenses' });
+        expect(req.request.body).not.toHaveProperty('invoice_number');
+        expect(req.request.body).not.toHaveProperty('provider_country');
+        expect(req.request.body.invoice_type).toBe('F1');
+        req.flush(saved, { status: 201, statusText: 'Created' });
+        await settle();
+      });
+
+      it('offers the invoice types the backend accepts, and nothing else', async () => {
+        const type = await select(/^Invoice type/);
+        await type.open();
+        expect(await Promise.all((await type.getOptions()).map((o) => o.getText()))).toEqual(['Full invoice (F1)', 'Simplified invoice (F2)']);
+      });
+
+      it('lists the EU member states first and then the other countries', async () => {
+        const country = await select(/^Provider country/);
+        await country.open();
+
+        const groups = await country.getOptionGroups();
+        expect(await Promise.all(groups.map((group) => group.getLabelText()))).toEqual(['European Union', 'Other countries']);
+        const eu = await Promise.all((await groups[0].getOptions()).map((o) => o.getText()));
+        const rest = await Promise.all((await groups[1].getOptions()).map((o) => o.getText()));
+        expect(eu).toHaveLength(27);
+        expect(eu).toContain('Ireland');
+        expect(eu).not.toContain('United States');
+        expect(rest).toContain('United States');
+      });
+
+      it('hints the VAT prefix of an EU country other than Spain, and only then', async () => {
+        const hints = async () => (await formField(/^Provider tax id/)).getTextHints();
+        expect(await hints()).toEqual([]);
+
+        await chooseCountry('Ireland');
+        expect(await hints()).toEqual(['Starts with IE']);
+
+        await chooseCountry('Greece');
+        expect(await hints()).toEqual(['Starts with EL']);
+
+        await chooseCountry('Spain');
+        expect(await hints()).toEqual([]);
+
+        await chooseCountry('United States');
+        expect(await hints()).toEqual([]);
+      });
+
+      it('stays open with the input intact when the backend rejects a mismatching VAT number', async () => {
+        await fillRequired();
+        await chooseCountry('Germany');
+        await (await input(/^Provider tax id/)).setValue('FR12345678901');
+        await (await input(/^Invoice number/)).setValue('A-1');
+        await save();
+
+        backend
+          .expectOne({ method: 'POST', url: '/api/v1/entities/e1/expenses' })
+          .flush(
+            { detail: [{ loc: ['body'], msg: 'Value error, provider_tax_id must start with the VAT prefix of provider_country' }] },
+            { status: 422, statusText: 'Unprocessable' },
+          );
+        await settle();
+        await fixture.whenStable();
+
+        expect((fixture.nativeElement as HTMLElement).querySelector('[role=alert]')?.textContent).toContain('must start with the VAT prefix');
+        expect(close).not.toHaveBeenCalled();
+        expect(await (await select(/^Provider country/)).getValueText()).toBe('Germany');
+        expect(await (await input(/^Provider tax id/)).getValue()).toBe('FR12345678901');
+        expect(await (await input(/^Invoice number/)).getValue()).toBe('A-1');
+      });
+    });
+  });
+
+  describe('editing a gasto with an invoice number, a country and a simplified invoice', () => {
+    const stored: Expense = { ...saved, provider_country: 'US', provider_tax_id: 'PMB 90375', invoice_number: 'INV-1407', invoice_type: 'F2' };
+    beforeEach(() => open({ entityId: 'e1', expense: stored }));
+
+    it('shows the stored number, country and type', async () => {
+      expect(await (await input(/^Invoice number/)).getValue()).toBe('INV-1407');
+      expect(await (await select(/^Provider country/)).getValueText()).toBe('United States');
+      expect(await (await select(/^Invoice type/)).getValueText()).toBe('Simplified invoice (F2)');
+    });
+
+    it('sends them unchanged when only the amount is edited', async () => {
+      await (await input(/^Base amount/)).setValue('99.90');
+      await save();
+
+      const req = backend.expectOne({ method: 'PATCH', url: '/api/v1/entities/e1/expenses/x1' });
+      expect(req.request.body).toMatchObject({ provider_country: 'US', invoice_number: 'INV-1407', invoice_type: 'F2' });
+      req.flush({ ...stored, base_amount: '99.90' });
+      await settle();
+    });
+
+    it('sends an emptied number and an unchosen country as null so both are cleared', async () => {
+      await (await input(/^Invoice number/)).setValue('');
+      const country = await select(/^Provider country/);
+      await country.open();
+      await country.clickOptions({ text: 'No country' });
+      await save();
+
+      const req = backend.expectOne({ method: 'PATCH', url: '/api/v1/entities/e1/expenses/x1' });
+      expect(req.request.body.invoice_number).toBeNull();
+      expect(req.request.body.provider_country).toBeNull();
+      expect(req.request.body.invoice_type).toBe('F2');
+      const cleared = { ...stored, invoice_number: null, provider_country: null };
+      req.flush(cleared);
+      await settle();
+      expect(close).toHaveBeenCalledWith(cleared);
+    });
+
+    it('offers no contact picker', async () => {
+      expect(await loader.getHarnessOrNull(MatAutocompleteHarness)).toBeNull();
     });
   });
 
@@ -360,9 +520,11 @@ describe('ExpenseDialog', () => {
           category: 'suministros',
           provider_name: 'Telefónica',
           provider_tax_id: 'A82018474',
+          provider_country: 'ES',
           description: 'Mobile line',
           expense_date: '2026-03-31',
           base_amount: '100.00',
+          invoice_type: 'F1',
           iva_rate: '21.00',
           deductible_percentage: '50.00',
           operation_type: 'taxable',
@@ -476,6 +638,58 @@ describe('ExpenseDialog', () => {
       });
     });
 
+    describe('provider country', () => {
+      const linkedin: Contact = { id: 'c4', entity_id: 'e1', name: 'LinkedIn Ireland', tax_id: 'IE9740425P', country: 'IE', income_count: 0, expense_count: 0 };
+      beforeEach(() => open({ entityId: 'e1' }, [telefonica, plain, other, linkedin]));
+
+      it("fills the country from the contact's and leaves it editable", async () => {
+        await pick('LinkedIn Ireland');
+
+        const country = await select(/^Provider country/);
+        expect(await country.getValueText()).toBe('Ireland');
+        expect(await (await formField(/^Provider tax id/)).getTextHints()).toEqual(['Starts with IE']);
+
+        await country.open();
+        await country.clickOptions({ text: 'France' });
+        expect(await country.getValueText()).toBe('France');
+      });
+
+      it('leaves the country empty for a contact without one', async () => {
+        await pick('Corner Shop');
+
+        expect(await (await select(/^Provider country/)).getValueText()).toBe('No country');
+      });
+
+      it('replaces an earlier country when another contact is picked', async () => {
+        await pick('LinkedIn Ireland');
+        const host = await (await picker()).host();
+        await host.setInputValue('Cloud');
+        await host.dispatchEvent('input');
+        await pick('Cloud Inc');
+
+        expect(await (await select(/^Provider country/)).getValueText()).toBe('United States');
+      });
+
+      it('sends the country along with the contact id and the provider values', async () => {
+        await pick('LinkedIn Ireland');
+        const category = await select(/^Category/);
+        await category.open();
+        await category.clickOptions({ text: 'Rent' });
+        await fillRest();
+        await save();
+
+        const req = backend.expectOne({ method: 'POST', url: '/api/v1/entities/e1/expenses' });
+        expect(req.request.body).toMatchObject({
+          contact_id: 'c4',
+          provider_name: 'LinkedIn Ireland',
+          provider_tax_id: 'IE9740425P',
+          provider_country: 'IE',
+        });
+        req.flush({ ...saved, contact_id: 'c4' }, { status: 201, statusText: 'Created' });
+        await settle();
+      });
+    });
+
     describe('in Spanish', () => {
       beforeEach(() => {
         localStorage.removeItem(LOCALE_KEY);
@@ -544,6 +758,7 @@ describe('ExpenseDialog', () => {
         provider_name: 'Landlord SL',
         expense_date: '2026-03-31',
         base_amount: '1500.00',
+        invoice_type: 'F1',
         asset: { annual_amortization_amount: '300.00', amortization_method: 'monthly', acquisition_date: '2026-03-31' },
       });
       expect(typeof req.request.body.asset.annual_amortization_amount).toBe('string');
@@ -708,6 +923,28 @@ describe('ExpenseDialog', () => {
     it('offers no amortized choice and no note about one', async () => {
       expect(await loader.getHarnessOrNull(MatCheckboxHarness)).toBeNull();
       expect((fixture.nativeElement as HTMLElement).textContent).not.toContain('through its amortization');
+    });
+  });
+
+  describe('invoice number, provider country and invoice type in Spanish', () => {
+    beforeEach(() => {
+      localStorage.removeItem(LOCALE_KEY);
+      return open({ entityId: 'e1' });
+    });
+
+    it('words the labels, the choices and the country names in Spanish', async () => {
+      expect(await (await input(/^Número de factura/)).getValue()).toBe('');
+      const type = await select(/^Tipo de factura/);
+      expect(await type.getValueText()).toBe('Factura completa (F1)');
+      await type.open();
+      expect(await Promise.all((await type.getOptions()).map((o) => o.getText()))).toEqual(['Factura completa (F1)', 'Factura simplificada (F2)']);
+      await type.close();
+
+      const country = await select(/^País del proveedor/);
+      expect(await country.getValueText()).toBe('Sin país');
+      await country.open();
+      await country.clickOptions({ text: 'Irlanda' });
+      expect(await (await formField(/^NIF del proveedor/)).getTextHints()).toEqual(['Empieza por IE']);
     });
   });
 

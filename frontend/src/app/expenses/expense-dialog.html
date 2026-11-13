@@ -36,13 +36,47 @@
       </mat-form-field>
 
       <mat-form-field appearance="outline">
+        <mat-label>{{ 'expenses.field.providerCountry' | t }}</mat-label>
+        <mat-select [formField]="expenseForm.providerCountry">
+          <mat-option value="">{{ 'expenses.field.providerCountry.none' | t }}</mat-option>
+          <mat-optgroup [label]="'countryGroup.eu' | t">
+            @for (country of euCountries(); track country.code) {
+              <mat-option [value]="country.code">{{ country.name }}</mat-option>
+            }
+          </mat-optgroup>
+          <mat-optgroup [label]="'countryGroup.rest' | t">
+            @for (country of otherCountries(); track country.code) {
+              <mat-option [value]="country.code">{{ country.name }}</mat-option>
+            }
+          </mat-optgroup>
+        </mat-select>
+      </mat-form-field>
+
+      <mat-form-field appearance="outline">
         <mat-label>{{ 'expenses.field.providerTaxId' | t }}</mat-label>
+        @if (taxIdPrefix(); as prefix) {
+          <mat-hint>{{ 'expenses.field.providerTaxId.prefix' | t: { prefix } }}</mat-hint>
+        }
         <input matInput [formField]="expenseForm.providerTaxId" />
+      </mat-form-field>
+
+      <mat-form-field appearance="outline">
+        <mat-label>{{ 'expenses.field.invoiceNumber' | t }}</mat-label>
+        <input matInput [formField]="expenseForm.invoiceNumber" />
       </mat-form-field>
 
       <mat-form-field appearance="outline" class="wide">
         <mat-label>{{ 'field.descriptionOptional' | t }}</mat-label>
         <input matInput [formField]="expenseForm.description" />
+      </mat-form-field>
+
+      <mat-form-field appearance="outline">
+        <mat-label>{{ 'expenses.field.invoiceType' | t }}</mat-label>
+        <mat-select [formField]="expenseForm.invoiceType">
+          @for (type of invoiceTypes; track type) {
+            <mat-option [value]="type">{{ invoiceTypeLabels[type] | t }}</mat-option>
+          }
+        </mat-select>
       </mat-form-field>
 
       <mat-form-field appearance="outline">

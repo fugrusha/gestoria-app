@@ -6,16 +6,17 @@ import { MAT_DIALOG_DATA, MatDialogModule, MatDialogRef } from '@angular/materia
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
-import { amortizationMethodValues, expenseCategoryValues, operationTypeValues } from '../api/schema';
+import { amortizationMethodValues, expenseCategoryValues, invoiceTypeValues, operationTypeValues } from '../api/schema';
 import { Contact } from '../contacts/contacts-data';
 import { ContactPicker } from '../contacts/contact-picker';
+import { countryOptions, vatPrefix } from '../core/countries';
 import { DYNAMIC_SUBSCRIPT } from '../core/form-field-defaults';
 import { httpErrorMessage } from '../core/http-error';
 import { I18n } from '../core/i18n';
 import { compareMoney, parseDecimalInput, parsePercentageInput } from '../core/money';
 import { validateMoney, validatePercentage } from '../core/money-validation';
 import { TranslatePipe } from '../core/translate.pipe';
-import { AMORTIZATION_DESCRIPTIONS, AMORTIZATION_LABELS, CATEGORY_LABELS, OPERATION_LABELS } from '../core/labels';
+import { AMORTIZATION_DESCRIPTIONS, AMORTIZATION_LABELS, CATEGORY_LABELS, INVOICE_TYPE_LABELS, OPERATION_LABELS } from '../core/labels';
 import { Expense, ExpenseChanges, ExpenseInput, ExpensesData } from './expenses-data';
 
 export interface ExpenseDialogData {
@@ -26,6 +27,7 @@ export interface ExpenseDialogData {
 
 type ExpenseCategory = ExpenseInput['category'];
 type OperationType = NonNullable<ExpenseInput['operation_type']>;
+type InvoiceType = NonNullable<ExpenseInput['invoice_type']>;
 type AmortizationMethod = NonNullable<NonNullable<ExpenseInput['asset']>['amortization_method']>;
 
 /** Closes with the saved gasto, or with nothing when cancelled. */
@@ -52,6 +54,13 @@ export class ExpenseDialog {
   protected readonly methods = amortizationMethodValues;
   protected readonly methodLabels = AMORTIZATION_LABELS;
   protected readonly methodDescriptions = AMORTIZATION_DESCRIPTIONS;
+  protected readonly invoiceTypes = invoiceTypeValues;
+  protected readonly invoiceTypeLabels = INVOICE_TYPE_LABELS;
+
+  /** Countries in the current language, EU members apart from the rest. */
+  private readonly countries = computed(() => countryOptions(this.i18n.locale()));
+  protected readonly euCountries = computed(() => this.countries().filter((country) => country.eu));
+  protected readonly otherCountries = computed(() => this.countries().filter((country) => !country.eu));
 
   // The model holds what the user typed; money and percentages stay text until they are sent.
   private readonly model = signal(this.initial());
@@ -67,6 +76,8 @@ export class ExpenseDialog {
     const notFull = percentage !== undefined && deductiblePercentage.trim() !== '' && compareMoney(percentage, '100') !== 0;
     return (operationType === '' || operationType === 'taxable') && !notFull;
   });
+  /** The VAT prefix to hint at while an EU country other than Spain is chosen. */
+  protected readonly taxIdPrefix = computed(() => vatPrefix(this.model().providerCountry || undefined));
   protected readonly canAmortize = computed(() => !this.editing && this.categoryAllowsAsset() && this.otherwiseQualifies());
   /** The asset details go with the gasto only while the choice is on and the gasto still qualifies. */
   protected readonly amortizing = computed(() => this.canAmortize() && this.model().amortize);
@@ -136,6 +147,7 @@ export class ExpenseDialog {
       ...form,
       providerName: contact.name,
       providerTaxId: contact.tax_id ?? '',
+      providerCountry: contact.country ?? '',
       category: contact.default_category ?? form.category,
       ivaRate: contact.default_iva_rate ?? form.ivaRate,
       deductiblePercentage: contact.default_deductible_percentage ?? form.deductiblePercentage,
@@ -174,6 +186,9 @@ export class ExpenseDialog {
       category: expense?.category ?? '',
       providerName: expense?.provider_name ?? '',
       providerTaxId: expense?.provider_tax_id ?? '',
+      providerCountry: expense?.provider_country ?? '',
+      invoiceNumber: expense?.invoice_number ?? '',
+      invoiceType: (expense?.invoice_type ?? 'F1') as InvoiceType,
       description: expense?.description ?? '',
       expenseDate: expense?.expense_date ?? '',
       baseAmount: expense?.base_amount ?? '',
@@ -195,8 +210,11 @@ export class ExpenseDialog {
       provider_name: form.providerName.trim(),
       expense_date: form.expenseDate,
       base_amount: decimal(parseDecimalInput(form.baseAmount)),
+      invoice_type: form.invoiceType,
       ...(this.contactId() && { contact_id: this.contactId() }),
       ...(form.providerTaxId.trim() && { provider_tax_id: form.providerTaxId.trim() }),
+      ...(form.providerCountry && { provider_country: form.providerCountry }),
+      ...(form.invoiceNumber.trim() && { invoice_number: form.invoiceNumber.trim() }),
       ...(form.description.trim() && { description: form.description.trim() }),
       ...(form.ivaRate.trim() && { iva_rate: decimal(parsePercentageInput(form.ivaRate)) }),
       ...(form.deductiblePercentage.trim() && { deductible_percentage: decimal(parsePercentageInput(form.deductiblePercentage)) }),
@@ -218,6 +236,9 @@ export class ExpenseDialog {
       category: form.category as ExpenseCategory,
       provider_name: form.providerName.trim(),
       provider_tax_id: form.providerTaxId.trim() || null,
+      provider_country: form.providerCountry || null,
+      invoice_number: form.invoiceNumber.trim() || null,
+      invoice_type: form.invoiceType,
       description: form.description.trim() || null,
       expense_date: form.expenseDate,
       base_amount: decimal(parseDecimalInput(form.baseAmount)),
