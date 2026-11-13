@@ -80,8 +80,8 @@ describe('App shell', () => {
       ['Contacts', '/contactos'],
       ['Modelo 130', '/modelo-130'],
       ['Modelo 303', '/modelo-303'],
-      ['Modelo 349', '/modelo-349'],
       ['Modelo 390', '/modelo-390'],
+      ['Modelo 349', '/modelo-349'],
     ]);
     expect((fixture.nativeElement as HTMLElement).textContent).toContain('Sign out');
   });
@@ -106,17 +106,34 @@ describe('App shell', () => {
     expect(label(current)).toBe('Modelo 349');
   });
 
-  it('groups the Modelo 349 link with the other Modelos AEAT', async () => {
+  /** Each nav heading with the hrefs of the list that follows it. */
+  const groups = (root: HTMLElement) =>
+    [...root.querySelectorAll('nav .nav-heading')].map((heading) => [
+      heading.textContent?.trim(),
+      [...heading.nextElementSibling!.querySelectorAll('a')].map((a) => a.getAttribute('href')),
+    ]);
+
+  it('groups the Modelo links by tax, one heading each, with no Modelos AEAT umbrella', async () => {
     localStorage.removeItem(LOCALE_KEY);
     const fixture = await signedInApp();
 
-    const headings = [...(fixture.nativeElement as HTMLElement).querySelectorAll('nav .nav-heading')];
-    const returns = headings.find((heading) => heading.textContent?.trim() === 'Modelos AEAT')!;
-    expect([...returns.nextElementSibling!.querySelectorAll('a')].map((a) => a.getAttribute('href'))).toEqual([
-      '/modelo-130',
-      '/modelo-303',
-      '/modelo-349',
-      '/modelo-390',
+    expect(groups(fixture.nativeElement as HTMLElement)).toEqual([
+      ['Libros', ['/gastos', '/ingresos', '/bienes', '/contactos']],
+      ['IRPF', ['/modelo-130']],
+      ['IVA', ['/modelo-303', '/modelo-390']],
+      ['Operaciones intracomunitarias', ['/modelo-349']],
+    ]);
+    expect((fixture.nativeElement as HTMLElement).querySelector('nav')!.textContent).not.toContain('Modelos AEAT');
+  });
+
+  it('names the intra-EU group in English', async () => {
+    const fixture = await signedInApp();
+
+    expect(groups(fixture.nativeElement as HTMLElement).map(([heading]) => heading)).toEqual([
+      'Books',
+      'IRPF',
+      'IVA',
+      'Intra-EU operations',
     ]);
   });
 

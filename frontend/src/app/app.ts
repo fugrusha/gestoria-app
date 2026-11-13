@@ -18,7 +18,7 @@ interface NavLink {
   icon: string;
 }
 
-/** The shell's two groups, in the order an autónomo works: record, then file. */
+/** The shell's groups, in the order an autónomo works: record, then file by tax. */
 const NAV: ReadonlyArray<{ heading: string; links: NavLink[] }> = [
   {
     heading: 'nav.books',
@@ -30,13 +30,19 @@ const NAV: ReadonlyArray<{ heading: string; links: NavLink[] }> = [
     ],
   },
   {
-    heading: 'nav.returns',
+    heading: 'nav.irpf',
+    links: [{ path: '/modelo-130', label: 'nav.modelo130', icon: 'description' }],
+  },
+  {
+    heading: 'nav.iva',
     links: [
-      { path: '/modelo-130', label: 'nav.modelo130', icon: 'description' },
       { path: '/modelo-303', label: 'nav.modelo303', icon: 'description' },
-      { path: '/modelo-349', label: 'nav.modelo349', icon: 'description' },
       { path: '/modelo-390', label: 'nav.modelo390', icon: 'description' },
     ],
+  },
+  {
+    heading: 'nav.intraEu',
+    links: [{ path: '/modelo-349', label: 'nav.modelo349', icon: 'description' }],
   },
 ];
 

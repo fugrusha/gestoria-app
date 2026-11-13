@@ -61,9 +61,6 @@ against modern `bcrypt` releases.
 
 ### Next up (Phase 1 follow-ups)
 
-- **Group modelos by tax type in the left side menu**: the Modelo 130, 303, 349 and 390 views are
-  listed together today; group them under their tax (IRPF, IVA, operaciones intracomunitarias) so
-  the menu scales as more modelos are added.
 - **Tooltips with the casilla number on modelo fields**: each figure in the Modelo views shows
   which casilla of the AEAT form it goes into, so it can be copied into the Sede Electrónica
   without looking the box up. Casillas not yet verified against AEAT's instructions stay unlabelled
