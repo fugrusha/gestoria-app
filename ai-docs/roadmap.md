@@ -69,6 +69,11 @@ against modern `bcrypt` releases.
   which casilla of the AEAT form it goes into, so it can be copied into the Sede Electrónica
   without looking the box up. Casillas not yet verified against AEAT's instructions stay unlabelled
   rather than guessed.
+- **Extend the gastos and ingresos lists with ContaSimple's codes**: load the codes ContaSimple
+  assigns to its gastos and ingresos (from its export) and show them as columns in the two lists, so
+  the old and new records can be matched row by row. Which codes (per-row reference, category or
+  income-type codes) and how they are loaded (one-off import or stored column) is still to be settled
+  against a real ContaSimple export.
 
 ## Phase 2 — AEAT export upgrade + AI assistant
 
