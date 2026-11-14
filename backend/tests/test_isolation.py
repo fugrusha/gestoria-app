@@ -10,7 +10,7 @@ PAYLOADS = {
         "base_amount": "1000.00",
     },
     "expenses": {
-        "category": "software_y_suscripciones",
+        "category": "6297",
         "provider_name": "Cloud Inc",
         "expense_date": "2026-02-10",
         "base_amount": "100.00",

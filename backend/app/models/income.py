@@ -5,6 +5,7 @@ from decimal import Decimal
 from sqlalchemy import DateTime, Enum, ForeignKey, Numeric, String, Text, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
+from app.core.categories import IncomeCategory, stored_values
 from app.core.money import money
 from app.core.operations import NO_IVA_OPERATIONS, OperationType
 from app.database import Base
@@ -37,6 +38,10 @@ class Income(Base, TimestampMixin):
     irpf_withholding_rate: Mapped[Decimal] = mapped_column(Numeric(5, 2), default=Decimal("15.00"))
     operation_type: Mapped[OperationType] = mapped_column(
         Enum(OperationType, native_enum=False, length=20), default=OperationType.TAXABLE
+    )
+    # The ContaSimple ingreso account ("705"); the column holds the number, not the member name. Read by no report.
+    category: Mapped[IncomeCategory] = mapped_column(
+        Enum(IncomeCategory, native_enum=False, length=4, values_callable=stored_values), default=IncomeCategory.A705
     )
     # Printed under the totals of the PDF invoice ("Observaciones"), e.g. the legal mention.
     notes: Mapped[str | None] = mapped_column(Text, default=None)

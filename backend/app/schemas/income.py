@@ -5,6 +5,7 @@ from typing import Annotated
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
 
+from app.core.categories import IncomeCategory
 from app.core.eu import vat_matches_country
 from app.core.operations import OperationType
 from app.schemas.types import FreeText
@@ -28,6 +29,7 @@ class IncomeBase(BaseModel):
     iva_rate: Decimal = Decimal("21.00")
     irpf_withholding_rate: Decimal = Decimal("15.00")
     operation_type: OperationType = OperationType.TAXABLE
+    category: IncomeCategory = IncomeCategory.A705
     notes: FreeText | None = None
 
 
@@ -52,13 +54,16 @@ class IncomeUpdate(BaseModel):
     iva_rate: Decimal | None = None
     irpf_withholding_rate: Decimal | None = None
     operation_type: OperationType | None = None
+    category: IncomeCategory | None = None
     notes: FreeText | None = None
 
     @model_validator(mode="after")
-    def invoice_number_cannot_be_null(self) -> "IncomeUpdate":
-        # The column is NOT NULL: an explicit null would reach the database and fail with a 500.
+    def not_null_fields_cannot_be_null(self) -> "IncomeUpdate":
+        # The columns are NOT NULL: an explicit null would reach the database and fail with a 500.
         if "invoice_number" in self.model_fields_set and self.invoice_number is None:
             raise ValueError("invoice_number cannot be null")
+        if "category" in self.model_fields_set and self.category is None:
+            raise ValueError("category cannot be null")
         return self
 
 

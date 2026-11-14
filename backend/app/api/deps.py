@@ -5,7 +5,7 @@ from fastapi import Depends, HTTPException, status
 from fastapi.security import OAuth2PasswordBearer
 from sqlalchemy.orm import Session
 
-from app.core.categories import ExpenseCategory
+from app.core.categories import AMORTIZATION_CATEGORIES, ExpenseCategory
 from app.core.operations import OperationType
 from app.core.security import decode_access_token
 from app.database import get_db
@@ -72,7 +72,7 @@ def ensure_expense_in_entity(db: Session, entity: LegalEntity, expense_id: uuid.
 def ensure_expense_can_have_asset(
     category: ExpenseCategory, operation_type: OperationType, deductible_percentage: Decimal
 ) -> None:
-    """Only a taxable, fully deductible purchase outside amortizaciones can be an asset's invoice, so the
+    """Only a taxable, fully deductible purchase outside the amortization accounts (680-682) can be an asset's invoice, so the
     asset's cost is the invoice base (no non-deductible IVA). Callers pass the values the gasto would have
     after the request."""
 
@@ -82,9 +82,10 @@ def ensure_expense_can_have_asset(
         raise HTTPException(
             status.HTTP_422_UNPROCESSABLE_CONTENT, "A gasto with an asset must be 100% deductible"
         )
-    if category == ExpenseCategory.AMORTIZACIONES:
+    if category in AMORTIZATION_CATEGORIES:
         raise HTTPException(
-            status.HTTP_422_UNPROCESSABLE_CONTENT, "A gasto with an asset cannot be in the amortizaciones category"
+            status.HTTP_422_UNPROCESSABLE_CONTENT,
+            "A gasto with an asset cannot be in an amortization account (680, 681 or 682)",
         )
 
 

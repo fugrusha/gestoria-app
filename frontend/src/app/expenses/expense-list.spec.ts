@@ -30,7 +30,7 @@ const entity = (id: string): LegalEntity => ({
 const expense = (id: string, over: Partial<Expense> = {}): Expense => ({
   id,
   entity_id: 'a',
-  category: 'alquiler',
+  category: '621',
   provider_name: 'Landlord SL',
   expense_date: '2026-03-31',
   base_amount: '100.00',
@@ -123,25 +123,25 @@ describe('ExpenseList', () => {
 
     const table = await loader.getHarness(MatTableHarness);
     const rows = await table.getCellTextByIndex();
-    expect(rows.map((cells) => cells.slice(0, 6))).toEqual([['31/03/2026', 'Landlord SL', 'Rent', '1,234.50', '259.25', '1,493.75']]);
+    expect(rows.map((cells) => cells.slice(0, 6))).toEqual([['31/03/2026', 'Landlord SL', '621. Rentals and royalties (rental costs)', '1,234.50', '259.25', '1,493.75']]);
   });
 
   it('marks a gasto that has an asset and no other', async () => {
     const req = await open();
     await flushRows(req, [
-      expense('1', { provider_name: 'PCComponentes', category: 'material_oficina', asset_id: 'a1' }),
+      expense('1', { provider_name: 'PCComponentes', category: '6293', asset_id: 'a1' }),
       expense('2', { provider_name: 'Landlord SL' }),
     ]);
 
     const table = await loader.getHarness(MatTableHarness);
     const categories = (await table.getCellTextByColumnName())['category'].text;
-    expect(categories).toEqual(['Office supplies · amortized', 'Rent']);
+    expect(categories).toEqual(['6293. Office supplies · amortized', '621. Rentals and royalties (rental costs)']);
   });
 
   it('finds the amortized gastos by the mark', async () => {
     const req = await open();
     await flushRows(req, [
-      expense('1', { provider_name: 'PCComponentes', category: 'material_oficina', asset_id: 'a1' }),
+      expense('1', { provider_name: 'PCComponentes', category: '6293', asset_id: 'a1' }),
       expense('2', { provider_name: 'Landlord SL' }),
     ]);
 
@@ -188,7 +188,7 @@ describe('ExpenseList', () => {
     const req = await open();
     await flushRows(req, [
       expense('1', { provider_name: 'Landlord SL' }),
-      expense('2', { provider_name: 'Mutua', category: 'seguros' }),
+      expense('2', { provider_name: 'Mutua', category: '625' }),
       expense('3', { provider_name: 'Cafe', description: 'client lunch' }),
     ]);
     const filter = await loader.getHarness(MatInputHarness);
@@ -285,7 +285,7 @@ describe('ExpenseList', () => {
         (await (await overlay().getHarness(MatFormFieldHarness.with({ floatingLabelText: label }))).getControl()) as MatInputHarness;
       const category = (await (await overlay().getHarness(MatFormFieldHarness.with({ floatingLabelText: /^Category/ }))).getControl()) as MatSelectHarness;
       await category.open();
-      await category.clickOptions({ text: 'Insurance' });
+      await category.clickOptions({ text: /^625\./ });
       await (await field(/^Provider$/)).setValue('Mutua');
       await (await field(/^Date/)).setValue('2026-02-01');
       await (await field(/^Base amount/)).setValue('100');
@@ -293,11 +293,11 @@ describe('ExpenseList', () => {
       await settle();
 
       const post = backend.expectOne({ method: 'POST', url: '/api/v1/entities/a/expenses' });
-      post.flush(expense('new', { provider_name: 'Mutua', category: 'seguros' }), { status: 201, statusText: 'Created' });
+      post.flush(expense('new', { provider_name: 'Mutua', category: '625' }), { status: 201, statusText: 'Created' });
       await settle();
 
       // the list is re-fetched rather than patched locally, so the amounts shown are the backend's
-      await flushRows(backend.expectOne('/api/v1/entities/a/expenses'), [expense('new', { provider_name: 'Mutua', category: 'seguros', iva_amount: '21.00' })]);
+      await flushRows(backend.expectOne('/api/v1/entities/a/expenses'), [expense('new', { provider_name: 'Mutua', category: '625', iva_amount: '21.00' })]);
       const table = await loader.getHarness(MatTableHarness);
       expect((await table.getCellTextByColumnName())['provider_name'].text).toEqual(['Mutua']);
     });
@@ -372,10 +372,10 @@ describe('ExpenseList', () => {
 
     it('marks a gasto that has an asset in Spanish', async () => {
       const req = await open();
-      await flushRows(req, [expense('1', { category: 'material_oficina', asset_id: 'a1' })]);
+      await flushRows(req, [expense('1', { category: '6293', asset_id: 'a1' })]);
 
       const table = await loader.getHarness(MatTableHarness);
-      expect((await table.getCellTextByColumnName())['category'].text).toEqual(['Material de oficina · amortizado']);
+      expect((await table.getCellTextByColumnName())['category'].text).toEqual(['6293. Material de Oficina · amortizado']);
     });
 
     it('explains in Spanish why a gasto with an asset cannot be deleted', async () => {
@@ -399,7 +399,7 @@ describe('ExpenseList', () => {
       expect(root.querySelector('h1')?.textContent).toBe('Gastos');
       const table = await loader.getHarness(MatTableHarness);
       expect((await table.getCellTextByIndex()).map((cells) => cells.slice(0, 6))).toEqual([
-        ['31/03/2026', 'Landlord SL', 'Alquiler', '1.234,50', '259,25', '1.493,75'],
+        ['31/03/2026', 'Landlord SL', '621. Arrendamientos y cánones (coste de los alquileres)', '1.234,50', '259,25', '1.493,75'],
       ]);
       expect(await (await loader.getHarness(MatSortHeaderHarness.with({ label: 'Base imponible (€)' }))).getLabel()).toBe('Base imponible (€)');
       expect(root.querySelector('[aria-label="Editar gasto de Landlord SL"]')).not.toBeNull();

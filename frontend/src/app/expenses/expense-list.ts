@@ -1,10 +1,10 @@
 import { Component, inject } from '@angular/core';
 import { MatDialog } from '@angular/material/dialog';
 import { Sort } from '@angular/material/sort';
+import { accountLabel } from '../core/accounts';
 import { formatDate } from '../core/dates';
 import { EntityContext } from '../core/entity-context';
 import { I18n } from '../core/i18n';
-import { CATEGORY_LABELS } from '../core/labels';
 import { LedgerColumn, LedgerTable } from '../core/ledger-table';
 import { TranslatePipe } from '../core/translate.pipe';
 import { ExpenseDialog } from './expense-dialog';
@@ -45,9 +45,9 @@ export class ExpenseList {
   protected readonly deleteMessage = (expense: Expense) =>
     this.i18n.t('expenses.deleteMessage', { date: formatDate(expense.expense_date), provider: expense.provider_name });
 
-  /** The category, marked when the gasto has an asset so the row says its price is deducted through it. */
+  /** The account as `code. name`, marked when the gasto has an asset so the row says its price is deducted through it. */
   private category(expense: Expense): string {
-    const category = this.i18n.t(CATEGORY_LABELS[expense.category]);
+    const category = accountLabel(this.i18n.t, expense.category);
     return expense.asset_id ? `${category} · ${this.i18n.t('expenses.amortizedMark')}` : category;
   }
 

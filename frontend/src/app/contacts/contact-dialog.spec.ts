@@ -27,7 +27,8 @@ const saved: Contact = {
   default_operation_type: 'non_subject',
   default_irpf_rate: '0.00',
   default_description: 'Consulting',
-  default_category: 'servicios_profesionales',
+  default_category: '623',
+  default_income_category: '705',
   default_deductible_percentage: '50.00',
   income_count: 0,
   expense_count: 0,
@@ -136,7 +137,8 @@ describe('ContactDialog', () => {
       await choose(/^Operation type/, 'Non-subject');
       await (await input(/^IVA rate/)).setValue('0');
       await (await input(/^IRPF withholding/)).setValue('7,5');
-      await choose(/^Category/, 'Professional services');
+      await choose(/^Expense category/, '623. Independent professional services');
+      await choose(/^Income category/, '705. Provision of services');
       await (await input(/^Deductible/)).setValue('50');
       await (await input(/^Description/)).setValue('Consulting');
       await save();
@@ -149,7 +151,8 @@ describe('ContactDialog', () => {
         default_operation_type: 'non_subject',
         default_iva_rate: '0',
         default_irpf_rate: '7.5',
-        default_category: 'servicios_profesionales',
+        default_category: '623',
+        default_income_category: '705',
         default_deductible_percentage: '50',
         default_description: 'Consulting',
       });
@@ -182,11 +185,36 @@ describe('ContactDialog', () => {
       ]);
       await operation.close();
 
-      const category = await select(/^Category/);
+      const category = await select(/^Expense category/);
       await category.open();
+      const groups = await category.getOptionGroups();
+      expect(await Promise.all(groups.map((g) => g.getLabelText()))).toEqual([
+        '60. Purchases',
+        '62. External services',
+        '63. Taxes',
+        '64. Personnel expenses',
+        '66. Financial expenses',
+        '68. Amortization charges',
+      ]);
       const texts = await Promise.all((await category.getOptions()).map((o) => o.getText()));
       expect(texts[0]).toBe('No default');
-      expect(texts).toHaveLength(14);
+      expect(texts).toHaveLength(33);
+      expect(texts).toContain('6294. IT equipment');
+      await category.close();
+
+      const income = await select(/^Income category/);
+      await income.open();
+      const incomeGroups = await income.getOptionGroups();
+      expect(await Promise.all(incomeGroups.map((g) => g.getLabelText()))).toEqual([
+        '70. Sale of goods or services',
+        '74. Subsidies',
+        '75. Other operating income',
+        '76. Financial income',
+      ]);
+      const incomeTexts = await Promise.all((await income.getOptions()).map((o) => o.getText()));
+      expect(incomeTexts[0]).toBe('No default');
+      expect(incomeTexts).toHaveLength(10);
+      expect(incomeTexts).toContain('7098. Other provision of services');
     });
 
     it('lists the EU member states first, then the others, with an empty choice', async () => {
@@ -257,7 +285,8 @@ describe('ContactDialog', () => {
       expect(await (await select(/^Operation type/)).getValueText()).toBe('Non-subject');
       expect(await (await input(/^IVA rate/)).getValue()).toBe('0.00');
       expect(await (await input(/^IRPF withholding/)).getValue()).toBe('0.00');
-      expect(await (await select(/^Category/)).getValueText()).toBe('Professional services');
+      expect(await (await select(/^Expense category/)).getValueText()).toBe('623. Independent professional services');
+      expect(await (await select(/^Income category/)).getValueText()).toBe('705. Provision of services');
       expect(await (await input(/^Deductible/)).getValue()).toBe('50.00');
       expect(await (await input(/^Description/)).getValue()).toBe('Consulting');
     });
@@ -280,7 +309,8 @@ describe('ContactDialog', () => {
         default_operation_type: 'non_subject',
         default_irpf_rate: '0.00',
         default_description: 'Consulting',
-        default_category: 'servicios_profesionales',
+        default_category: '623',
+        default_income_category: '705',
         default_deductible_percentage: '50.00',
       });
       req.flush({ ...saved, name: 'Acme Holding' });
@@ -292,7 +322,8 @@ describe('ContactDialog', () => {
       await (await input(/^Tax ID/)).setValue('');
       await choose(/^Country/, 'No country');
       await choose(/^Operation type/, 'No default');
-      await choose(/^Category/, 'No default');
+      await choose(/^Expense category/, 'No default');
+      await choose(/^Income category/, 'No default');
       await (await input(/^IVA rate/)).setValue('');
       await (await input(/^IRPF withholding/)).setValue('');
       await (await input(/^Deductible/)).setValue('');
@@ -311,6 +342,7 @@ describe('ContactDialog', () => {
         default_irpf_rate: null,
         default_description: null,
         default_category: null,
+        default_income_category: null,
         default_deductible_percentage: null,
       });
       req.flush({ ...saved, tax_id: null });
@@ -346,6 +378,15 @@ describe('ContactDialog', () => {
       const operation = await select(/^Tipo de operación/);
       await operation.open();
       expect(await (await operation.getOptions()).at(0)?.getText()).toBe('Sin valor por defecto');
+      await operation.close();
+
+      const expense = await select(/^Categoría de gasto/);
+      await expense.open();
+      expect(await Promise.all((await expense.getOptions()).map((o) => o.getText()))).toContain('623. Servicios de profesionales independientes');
+      await expense.close();
+      const income = await select(/^Categoría de ingreso/);
+      await income.open();
+      expect(await Promise.all((await income.getOptions()).map((o) => o.getText()))).toContain('705. Prestación de servicios');
     });
 
     it('asks for the name and hints at the prefix in Spanish', async () => {

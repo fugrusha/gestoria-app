@@ -4,7 +4,7 @@ from tests.helpers import auth_headers, create_entity
 
 INCOME = {"invoice_number": "2026-001", "issue_date": "2026-02-01", "client_name": "Acme", "base_amount": "1000.00"}
 EXPENSE = {
-    "category": "software_y_suscripciones",
+    "category": "6297",
     "provider_name": "Cloud Inc",
     "expense_date": "2026-02-10",
     "base_amount": "100.00",

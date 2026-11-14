@@ -9,6 +9,7 @@ import { MatSelectModule } from '@angular/material/select';
 import { amortizationMethodValues, expenseCategoryValues, invoiceTypeValues, operationTypeValues } from '../api/schema';
 import { Contact } from '../contacts/contacts-data';
 import { ContactPicker } from '../contacts/contact-picker';
+import { AMORTIZATION_CATEGORIES, AccountLabelPipe, groupAccounts } from '../core/accounts';
 import { countryOptions, vatPrefix } from '../core/countries';
 import { DYNAMIC_SUBSCRIPT } from '../core/form-field-defaults';
 import { httpErrorMessage } from '../core/http-error';
@@ -16,7 +17,7 @@ import { I18n } from '../core/i18n';
 import { compareMoney, parseDecimalInput, parsePercentageInput } from '../core/money';
 import { validateMoney, validatePercentage } from '../core/money-validation';
 import { TranslatePipe } from '../core/translate.pipe';
-import { AMORTIZATION_DESCRIPTIONS, AMORTIZATION_LABELS, CATEGORY_LABELS, INVOICE_TYPE_LABELS, OPERATION_LABELS } from '../core/labels';
+import { AMORTIZATION_DESCRIPTIONS, AMORTIZATION_LABELS, INVOICE_TYPE_LABELS, OPERATION_LABELS } from '../core/labels';
 import { Expense, ExpenseChanges, ExpenseInput, ExpensesData } from './expenses-data';
 
 export interface ExpenseDialogData {
@@ -33,7 +34,7 @@ type AmortizationMethod = NonNullable<NonNullable<ExpenseInput['asset']>['amorti
 /** Closes with the saved gasto, or with nothing when cancelled. */
 @Component({
   selector: 'app-expense-dialog',
-  imports: [ContactPicker, FormField, MatButtonModule, MatCheckboxModule, MatDialogModule, MatFormFieldModule, MatInputModule, MatSelectModule, TranslatePipe],
+  imports: [AccountLabelPipe, ContactPicker, FormField, MatButtonModule, MatCheckboxModule, MatDialogModule, MatFormFieldModule, MatInputModule, MatSelectModule, TranslatePipe],
   providers: [DYNAMIC_SUBSCRIPT],
   templateUrl: './expense-dialog.html',
   styleUrl: './expense-dialog.scss',
@@ -47,9 +48,9 @@ export class ExpenseDialog {
   protected readonly editing = this.data.expense !== undefined;
   /** The gasto being edited is an asset's invoice: its price is deducted through the amortization. */
   protected readonly hasAsset = this.data.expense?.asset_id != null;
-  protected readonly categories = expenseCategoryValues;
+  /** The 32 gasto accounts under their headings, as the backend lists them. */
+  protected readonly categoryGroups = groupAccounts(expenseCategoryValues);
   protected readonly operationTypes = operationTypeValues;
-  protected readonly categoryLabels = CATEGORY_LABELS;
   protected readonly operationLabels = OPERATION_LABELS;
   protected readonly methods = amortizationMethodValues;
   protected readonly methodLabels = AMORTIZATION_LABELS;
@@ -66,10 +67,10 @@ export class ExpenseDialog {
   private readonly model = signal(this.initial());
 
   /**
-   * Whether the purchase can be an asset's invoice: taxable, 100 % deductible, not in amortizaciones.
-   * An empty field means the backend's default, which qualifies. Mirrors the backend's rule.
+   * Whether the purchase can be an asset's invoice: taxable, 100 % deductible, outside the amortization accounts
+   * (680-682). An empty field means the backend's default, which qualifies. Mirrors the backend's rule.
    */
-  protected readonly categoryAllowsAsset = computed(() => this.model().category !== 'amortizaciones');
+  protected readonly categoryAllowsAsset = computed(() => !AMORTIZATION_CATEGORIES.has(this.model().category as ExpenseCategory));
   private readonly otherwiseQualifies = computed(() => {
     const { operationType, deductiblePercentage } = this.model();
     const percentage = parsePercentageInput(deductiblePercentage);

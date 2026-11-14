@@ -5,7 +5,7 @@ from tests.helpers import auth_headers, create_entity
 CONTACT = {"name": "Acme GmbH"}
 INCOME = {"invoice_number": "2026-001", "issue_date": "2026-02-01", "client_name": "Acme GmbH", "base_amount": "1000.00"}
 EXPENSE = {
-    "category": "software_y_suscripciones",
+    "category": "6297",
     "provider_name": "Cloud Inc",
     "expense_date": "2026-02-10",
     "base_amount": "100.00",
@@ -42,6 +42,7 @@ def test_create_with_name_only_has_no_tax_id_country_or_defaults(client):
         "default_irpf_rate",
         "default_description",
         "default_category",
+        "default_income_category",
         "default_deductible_percentage",
     ):
         assert body[field] is None
@@ -94,7 +95,7 @@ def test_patch_changes_only_the_given_field(client):
 
 def test_patch_with_null_clears_optional_fields(client):
     headers, entity_id = _setup(client)
-    contact_id = _create(client, headers, entity_id, tax_id="B123", default_iva_rate="10", default_category="seguros")["id"]
+    contact_id = _create(client, headers, entity_id, tax_id="B123", default_iva_rate="10", default_category="625")["id"]
 
     response = client.patch(
         _url(entity_id, f"/{contact_id}"),
@@ -143,7 +144,7 @@ def test_defaults_are_stored_as_given(client):
         default_operation_type="non_subject",
         default_irpf_rate="0",
         default_description="Servicios de consultoría",
-        default_category="servicios_profesionales",
+        default_category="623",
         default_deductible_percentage="50",
     )
 
@@ -151,14 +152,44 @@ def test_defaults_are_stored_as_given(client):
     assert body["default_operation_type"] == "non_subject"
     assert body["default_irpf_rate"] == "0.00"
     assert body["default_description"] == "Servicios de consultoría"
-    assert body["default_category"] == "servicios_profesionales"
+    assert body["default_category"] == "623"
     assert body["default_deductible_percentage"] == "50.00"
+
+
+def test_both_account_defaults_are_stored_and_can_be_patched(client):
+    headers, entity_id = _setup(client)
+
+    body = _create(client, headers, entity_id, default_category="623", default_income_category="705")
+    patched = client.patch(
+        _url(entity_id, f"/{body['id']}"), json={"default_income_category": "7098"}, headers=headers
+    ).json()
+
+    assert (body["default_category"], body["default_income_category"]) == ("623", "705")
+    assert (patched["default_category"], patched["default_income_category"]) == ("623", "7098")
+
+
+def test_account_defaults_are_cleared_with_null(client):
+    headers, entity_id = _setup(client)
+    contact_id = _create(client, headers, entity_id, default_category="623", default_income_category="705")["id"]
+
+    body = client.patch(
+        _url(entity_id, f"/{contact_id}"),
+        json={"default_category": None, "default_income_category": None},
+        headers=headers,
+    ).json()
+
+    assert body["default_category"] is None
+    assert body["default_income_category"] is None
 
 
 @pytest.mark.parametrize(
     "fields",
     [
         {"default_category": "not_a_category"},
+        {"default_category": "software_y_suscripciones"},
+        {"default_category": "705"},
+        {"default_income_category": "623"},
+        {"default_income_category": "ingresos"},
         {"default_operation_type": "sometimes"},
         {"default_iva_rate": "-1"},
         {"default_iva_rate": "100.01"},

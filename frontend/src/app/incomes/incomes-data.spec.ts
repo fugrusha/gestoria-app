@@ -15,6 +15,7 @@ const income: Income = {
   iva_rate: '21.00',
   irpf_withholding_rate: '15.00',
   operation_type: 'taxable',
+  category: '705',
   iva_amount: '210.00',
   irpf_withholding_amount: '150.00',
   total_amount: '1060.00',

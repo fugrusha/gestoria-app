@@ -14,7 +14,7 @@ INCOME = {
     "base_amount": "1000.00",
 }
 EXPENSE = {
-    "category": "software_y_suscripciones",
+    "category": "6297",
     "provider_name": "Cloud Inc",
     "expense_date": "2026-02-10",
     "base_amount": "100.00",
@@ -107,7 +107,7 @@ def test_income_and_expense_feed_modelo_130(client):
     client.post(
         f"/api/v1/entities/{entity_id}/expenses",
         json={
-            "category": "software_y_suscripciones",
+            "category": "6297",
             "provider_name": "Cloud Inc",
             "expense_date": "2026-02-10",
             "base_amount": "100.00",

@@ -15,7 +15,7 @@ def _income(client, headers, entity_id, base="1000.00", on="2026-02-01", **extra
 
 def _expense(client, headers, entity_id, base="100.00", on="2026-02-10", **extra):
     payload = {
-        "category": "software_y_suscripciones",
+        "category": "6297",
         "provider_name": "Cloud Inc",
         "expense_date": on,
         "base_amount": base,
@@ -269,7 +269,7 @@ def test_deleting_an_asset_removes_its_amortization(setup):
 def _laptop(client, headers, entity_id, base="1500.00", on="2026-01-15", annual="300.00"):
     """A gasto with its asset, created together; returns the gasto."""
     payload = {
-        "category": "material_oficina",
+        "category": "6293",
         "provider_name": "PCComponentes",
         "expense_date": on,
         "base_amount": base,

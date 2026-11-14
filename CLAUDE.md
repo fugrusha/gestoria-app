@@ -156,7 +156,7 @@ price is deducted only through the amortization. A linked asset's cost is the ga
 `acquisition_cost` column stays, and the expense and asset endpoints keep it equal (a base change
 that would push the amortization above it is a 422). `acquisition_date` is the start of
 depreciation (prefilled from the invoice date, editable, never changed by the gasto's date; the
-name is historic). Only a taxable, 100 % deductible gasto outside `amortizaciones` can have an
+name is historic). Only a taxable, 100 % deductible gasto outside the amortization accounts (680-682) can have an
 asset, so the cost never includes non-deductible IVA; an asset whose IVA is not deductible (a laptop
 also used privately at the same time) stays standalone with its cost typed including IVA. A gasto
 with an asset cannot be deleted (409); deleting the asset makes the gasto a current gasto in 130
@@ -165,14 +165,20 @@ unlinking an existing asset is `PATCH` of its `expense_id` (no screen for it). N
 a purchase over EUR 3,005.06, a bien de inversión for IVA (casillas 30/31, regularización). See
 `openspec/changes/link-asset-to-expense/` and `ai-docs/asset-iva-research.md`.
 
-**Expense categories** (`app/core/categories.py`): a fixed `StrEnum`
-mirroring ContaSimple's own picklist, mapped informally to AEAT's deductible
-boxes — deliberately not freeform text, so don't add arbitrary categories.
-The `amortizaciones` category overlaps with assets: Modelo 130 already deducts
-asset amortization, so the same depreciation must not also be entered as a
-gasto (the assets screen says so). The price of an asset is the other overlap:
-enter the purchase as a gasto with the amortization toggle, not as a gasto plus a
-separate asset.
+**Gasto and ingreso categories** (`app/core/categories.py`): the `category` of a gasto and of an income is a
+ContaSimple account (its PGC picklist), stored and sent as the account number text: 32 gasto accounts
+(`ExpenseCategory`, `"600"` ... `"682"`, group 6) and 9 ingreso accounts (`IncomeCategory`, `"700"` ... `"769"`,
+group 7; an income defaults to `"705"`). Members are named `A623` and the columns hold the number (`values_callable`),
+so a table read by hand or by the future export shows account numbers. Both lists are fixed and deliberately not
+freeform text, so don't add accounts that ContaSimple does not have. Nothing computes from the category except
+`AMORTIZATION_CATEGORIES` (680, 681, 682): Modelo 130 already deducts asset amortization, so a gasto in one of these
+cannot be an asset's invoice and the same depreciation must not also be entered as a gasto (the assets screen says
+so). The price of an asset is the other overlap: enter the purchase as a gasto with the amortization toggle, not as a
+gasto plus a separate asset. The account is not yet translated to AEAT's `G..` / `I..` concept codes of the Libro
+Registro; that table belongs to the export. The frontend groups the accounts under their first two digits
+(`core/accounts.ts`: `groupAccounts`, the `accountLabel` pipe giving `623. Name`, and a typed copy of the amortization
+set), with names as `category.<code>` / `category.group.<prefix>` keys in both catalogues; see
+`openspec/changes/use-contasimple-accounts/`.
 
 **Gasto invoice details** (`Expense`, `app/core/invoice_types.py`): besides the provider's name and tax id a
 gasto carries `invoice_number` (the provider's own, optional, trimmed, blank stored as `null`, at most 50
@@ -190,8 +196,8 @@ proveedores of one legal entity, under `/entities/{id}/contacts` like the
 ledgers. A contact holds name, optional tax id and country (same VAT-prefix
 rule as incomes, via `vat_matches_country`), an optional address (free text, copied into a new income's
 `client_address`, not a default) and optional defaults: IVA rate,
-operation type, IRPF rate, description, expense category, deductible
-percentage. A null default means "no preference", so the backend's own
+operation type, IRPF rate, description, expense category (`default_category`), income category
+(`default_income_category`), deductible percentage. A null default means "no preference", so the backend's own
 defaults still apply. Picking a contact in a *create* dialog **copies** its
 values into the form; the income or expense keeps its own `client_*` /
 `provider_*` columns and only gains a nullable `contact_id` pointer
@@ -267,7 +273,7 @@ dialogs are deliberately not abstracted. The page opens the dialog and
 reloads its list when it saves; `LedgerTable` only emits `add` / `edit`. `deleteErrors` maps an HTTP status to a
 translation key shown when a delete fails with it (gastos use it for the 409 of a gasto that has an
 asset). The create gasto dialog has an "amortized" choice that sends the nested `asset`; it is
-offered only while the gasto is taxable, 100 % deductible and outside `amortizaciones`, mirroring
+offered only while the gasto is taxable, 100 % deductible and outside the amortization accounts (680-682), mirroring
 the backend, and a linked asset's cost is read-only in the asset dialog.
 
 **Entity settings** (`entities/entity-settings`, route `ajustes` under `EntityGate`, reached from the Settings
@@ -330,7 +336,7 @@ setup work.
 **Generated API types**: `src/app/api/schema.ts` comes from the backend's
 `/openapi.json` via `npm run gen:api` and is committed, so builds don't need
 a running backend. It also exports the enum value lists
-(`expenseCategoryValues`, `operationTypeValues`) the dropdowns use — there are
+(`expenseCategoryValues`, `incomeCategoryValues`, `operationTypeValues`) the dropdowns use — there are
 no hand-maintained copies of the backend's categories. The generator runs via
 `npx` (it needs TypeScript 5; Angular needs 6) with `--default-non-nullable
 false`, which makes defaulted request fields optional but also makes the same

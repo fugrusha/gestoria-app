@@ -3,7 +3,7 @@ import pytest
 from tests.helpers import auth_headers, create_entity
 
 EXPENSE = {
-    "category": "software_y_suscripciones",
+    "category": "6297",
     "provider_name": "Cloud Inc",
     "expense_date": "2026-02-10",
     "base_amount": "100.00",

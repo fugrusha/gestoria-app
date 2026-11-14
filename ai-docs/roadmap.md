@@ -54,8 +54,9 @@ against modern `bcrypt` releases.
   strict per-user/per-entity isolation.
 - CRUD for the three ledgers: Libro de Ingresos, Libro de Gastos, Libro de
   Bienes de Inversión.
-- Fixed, AEAT-aligned expense-category picklist (mirroring ContaSimple's
-  categories) from day one — not freeform text to be re-bucketed later.
+- Fixed category picklists mirroring ContaSimple's own (its PGC accounts: 32 for gastos, 9 for
+  ingresos) from day one — not freeform text to be re-bucketed later. Mapping an account to AEAT's
+  `G..` / `I..` concept codes is part of the Libro Registro export (Phase 2).
 - Asset entries with a manually-entered annual amortization amount (no
   automated AEAT coefficient tables yet), spread per asset by a chosen
   method and counted as a deductible expense in Modelo 130.
@@ -69,11 +70,6 @@ against modern `bcrypt` releases.
   which casilla of the AEAT form it goes into, so it can be copied into the Sede Electrónica
   without looking the box up. Casillas not yet verified against AEAT's instructions stay unlabelled
   rather than guessed.
-- **Extend the gastos and ingresos lists with ContaSimple's codes**: load the codes ContaSimple
-  assigns to its gastos and ingresos (from its export) and show them as columns in the two lists, so
-  the old and new records can be matched row by row. Which codes (per-row reference, category or
-  income-type codes) and how they are loaded (one-off import or stored column) is still to be settled
-  against a real ContaSimple export.
 
 ## Phase 2 — AEAT export upgrade + AI assistant
 

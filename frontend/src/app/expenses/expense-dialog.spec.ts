@@ -22,7 +22,7 @@ beforeEach(() => localStorage.setItem(LOCALE_KEY, 'en'));
 const saved: Expense = {
   id: 'x1',
   entity_id: 'e1',
-  category: 'alquiler',
+  category: '621',
   provider_name: 'Landlord SL',
   provider_tax_id: null,
   description: null,
@@ -79,7 +79,7 @@ describe('ExpenseDialog', () => {
   async function fillRequired(base = '1234.50'): Promise<void> {
     const category = await select(/^Category/);
     await category.open();
-    await category.clickOptions({ text: 'Rent' });
+    await category.clickOptions({ text: /^621\./ });
     await (await input(/^Provider$/)).setValue('Landlord SL');
     await (await input(/^Date/)).setValue('2026-03-31');
     await (await input(/^Base amount/)).setValue(base);
@@ -116,7 +116,7 @@ describe('ExpenseDialog', () => {
 
       const req = backend.expectOne({ method: 'POST', url: '/api/v1/entities/e1/expenses' });
       expect(req.request.body).toEqual({
-        category: 'alquiler',
+        category: '621',
         provider_name: 'Landlord SL',
         expense_date: '2026-03-31',
         base_amount: '1234.50',
@@ -140,7 +140,7 @@ describe('ExpenseDialog', () => {
 
       const req = backend.expectOne({ method: 'POST', url: '/api/v1/entities/e1/expenses' });
       expect(req.request.body).toEqual({
-        category: 'alquiler',
+        category: '621',
         provider_name: 'Landlord SL',
         provider_tax_id: 'B12345678',
         description: 'Office rent',
@@ -197,27 +197,36 @@ describe('ExpenseDialog', () => {
       expect(close).not.toHaveBeenCalled();
       expect(await (await input(/^Provider$/)).getValue()).toBe('Landlord SL');
       expect(await (await input(/^Base amount/)).getValue()).toBe('1234.50');
-      expect(await (await select(/^Category/)).getValueText()).toBe('Rent');
+      expect(await (await select(/^Category/)).getValueText()).toBe('621. Rentals and royalties (rental costs)');
     });
 
-    it('offers exactly the backend\'s categories and operation types', async () => {
+    it('offers exactly the backend\'s 32 gasto accounts, grouped under headings that cannot be chosen', async () => {
       const category = await select(/^Category/);
       await category.open();
+
+      const groups = await category.getOptionGroups();
+      expect(await Promise.all(groups.map((g) => g.getLabelText()))).toEqual([
+        '60. Purchases',
+        '62. External services',
+        '63. Taxes',
+        '64. Personnel expenses',
+        '66. Financial expenses',
+        '68. Amortization charges',
+      ]);
+      expect(await Promise.all(groups.map(async (g) => (await g.getOptions()).length))).toEqual([3, 16, 1, 6, 3, 3]);
       const labels = await Promise.all((await category.getOptions()).map((o) => o.getText()));
-      expect(labels).toEqual([
-        'Rent',
-        'Utilities',
-        'Office supplies',
-        'Autónomo social security',
-        'Professional services',
-        'Meals and subsistence',
-        'Travel',
-        'Insurance',
-        'Advertising and marketing',
-        'Software and subscriptions',
-        'Training',
-        'Amortization (amortizaciones)',
-        'Other expenses',
+      expect(labels).toHaveLength(32);
+      expect(labels.slice(0, 4)).toEqual([
+        '600. Purchases of goods (materials)',
+        '602. Other supplies',
+        '607. Work carried out by other companies (not independent professionals)',
+        '621. Rentals and royalties (rental costs)',
+      ]);
+      expect(labels).toContain('6294. IT equipment');
+      expect(labels.slice(-3)).toEqual([
+        '680. Amortization of intangible assets',
+        '681. Amortization of tangible assets',
+        '682. Amortization of investment property',
       ]);
       await category.close();
 
@@ -268,7 +277,7 @@ describe('ExpenseDialog', () => {
 
         const req = backend.expectOne({ method: 'POST', url: '/api/v1/entities/e1/expenses' });
         expect(req.request.body).toEqual({
-          category: 'alquiler',
+          category: '621',
           provider_name: 'Landlord SL',
           provider_tax_id: 'IE9740425P',
           provider_country: 'IE',
@@ -402,7 +411,7 @@ describe('ExpenseDialog', () => {
     beforeEach(() => open({ entityId: 'e1', expense: saved }));
 
     it('shows the stored values', async () => {
-      expect(await (await select(/^Category/)).getValueText()).toBe('Rent');
+      expect(await (await select(/^Category/)).getValueText()).toBe('621. Rentals and royalties (rental costs)');
       expect(await (await input(/^Provider$/)).getValue()).toBe('Landlord SL');
       expect(await (await input(/^Date/)).getValue()).toBe('2026-03-31');
       expect(await (await input(/^Base amount/)).getValue()).toBe('1234.50');
@@ -453,7 +462,7 @@ describe('ExpenseDialog', () => {
       name: 'Telefónica',
       tax_id: 'A82018474',
       country: 'ES',
-      default_category: 'suministros',
+      default_category: '628',
       default_iva_rate: '21.00',
       default_deductible_percentage: '50.00',
       default_operation_type: 'taxable',
@@ -501,7 +510,7 @@ describe('ExpenseDialog', () => {
       it("shows the contact's defaults in the form before anything is submitted", async () => {
         await pick('Telefónica');
 
-        expect(await (await select(/^Category/)).getValueText()).toBe('Utilities');
+        expect(await (await select(/^Category/)).getValueText()).toBe('628. Utilities (water, electricity, gas)');
         expect(await (await input(/^IVA rate/)).getValue()).toBe('21.00');
         expect(await (await input(/^Deductible/)).getValue()).toBe('50.00');
         expect(await (await select(/^Operation type/)).getValueText()).toBe('Taxable');
@@ -517,7 +526,7 @@ describe('ExpenseDialog', () => {
         const req = backend.expectOne({ method: 'POST', url: '/api/v1/entities/e1/expenses' });
         expect(req.request.body).toEqual({
           contact_id: 'c1',
-          category: 'suministros',
+          category: '628',
           provider_name: 'Telefónica',
           provider_tax_id: 'A82018474',
           provider_country: 'ES',
@@ -538,11 +547,11 @@ describe('ExpenseDialog', () => {
         await fillRest();
         const category = await select(/^Category/);
         await category.open();
-        await category.clickOptions({ text: 'Rent' });
+        await category.clickOptions({ text: /^621\./ });
         await save();
 
         const req = backend.expectOne({ method: 'POST', url: '/api/v1/entities/e1/expenses' });
-        expect(req.request.body.category).toBe('alquiler');
+        expect(req.request.body.category).toBe('621');
         expect(req.request.body.contact_id).toBe('c1');
         req.flush(saved, { status: 201, statusText: 'Created' });
         await settle();
@@ -595,7 +604,7 @@ describe('ExpenseDialog', () => {
       it('creates without a link when the provider is typed by hand', async () => {
         const category = await select(/^Category/);
         await category.open();
-        await category.clickOptions({ text: 'Rent' });
+        await category.clickOptions({ text: /^621\./ });
         await (await input(/^Provider$/)).setValue('Typed Provider');
         await fillRest();
         await save();
@@ -674,7 +683,7 @@ describe('ExpenseDialog', () => {
         await pick('LinkedIn Ireland');
         const category = await select(/^Category/);
         await category.open();
-        await category.clickOptions({ text: 'Rent' });
+        await category.clickOptions({ text: /^621\./ });
         await fillRest();
         await save();
 
@@ -754,7 +763,7 @@ describe('ExpenseDialog', () => {
 
       const req = post();
       expect(req.request.body).toEqual({
-        category: 'alquiler',
+        category: '621',
         provider_name: 'Landlord SL',
         expense_date: '2026-03-31',
         base_amount: '1500.00',
@@ -886,14 +895,42 @@ describe('ExpenseDialog', () => {
       expect(await (await toggle())?.isChecked()).toBe(false);
     });
 
-    it('is unavailable in the amortizaciones category', async () => {
+    it.each(['680', '681', '682'])('is unavailable in the amortization account %s', async (account) => {
       await fillRequired('1500.00');
       const category = await select(/^Category/);
       await category.open();
-      await category.clickOptions({ text: 'Amortization (amortizaciones)' });
+      await category.clickOptions({ text: new RegExp(`^${account}\\.`) });
 
       expect(await toggle()).toBeNull();
-      expect(note()).toContain('Amortizaciones category cannot be amortized from here');
+      expect(note()).toContain('amortization account (680, 681 or 682) cannot be amortized from here');
+    });
+
+    it('is available in account 6293 and in a neighbouring account that is not an amortization one', async () => {
+      await fillRequired('1500.00');
+      const category = await select(/^Category/);
+      await category.open();
+      await category.clickOptions({ text: /^6293\./ });
+
+      expect(await toggle()).not.toBeNull();
+    });
+
+    it('is cleared when the category changes to an amortization account', async () => {
+      await fillRequired('1500.00');
+      await (await toggle())?.check();
+      await (await input(/^Annual amortization/)).setValue('300');
+      const category = await select(/^Category/);
+      await category.open();
+      await category.clickOptions({ text: /^681\./ });
+
+      expect(await toggle()).toBeNull();
+      expect(await formFieldOrNull(/^Annual amortization/)).toBeNull();
+
+      await save();
+      const req = post();
+      expect(req.request.body.category).toBe('681');
+      expect('asset' in req.request.body).toBe(false);
+      req.flush(saved, { status: 201, statusText: 'Created' });
+      await settle();
     });
   });
 
@@ -945,6 +982,32 @@ describe('ExpenseDialog', () => {
       await country.open();
       await country.clickOptions({ text: 'Irlanda' });
       expect(await (await formField(/^NIF del proveedor/)).getTextHints()).toEqual(['Empieza por IE']);
+    });
+  });
+
+  describe('the category in Spanish', () => {
+    beforeEach(() => {
+      localStorage.removeItem(LOCALE_KEY);
+      return open({ entityId: 'e1' });
+    });
+
+    it('words the headings and the accounts with ContaSimple\'s names', async () => {
+      const category = await select(/^Categoría/);
+      await category.open();
+
+      const groups = await category.getOptionGroups();
+      expect(await Promise.all(groups.map((g) => g.getLabelText()))).toEqual([
+        '60. Compras',
+        '62. Servicios exteriores',
+        '63. Tributos',
+        '64. Gastos de personal',
+        '66. Gastos financieros',
+        '68. Dotaciones para amortizaciones',
+      ]);
+      const labels = await Promise.all((await category.getOptions()).map((o) => o.getText()));
+      expect(labels).toContain('623. Servicios de profesionales independientes');
+      expect(labels).toContain('6294. Material Informático');
+      expect(labels).toContain('682. Amortización de las inversiones inmobiliarias');
     });
   });
 

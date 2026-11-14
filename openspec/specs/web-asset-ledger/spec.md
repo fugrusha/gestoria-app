@@ -71,7 +71,7 @@ The system SHALL tell the user on the assets screen that the annual amortization
 
 #### Scenario: Note shown
 - **WHEN** a user opens bienes, whether or not the entity has assets
-- **THEN** a note states that these amortizations are included in Modelo 130 and should not be duplicated as gastos in the amortizaciones category
+- **THEN** a note states that these amortizations are included in Modelo 130 and should not be duplicated as gastos in the amortization accounts 680, 681 and 682
 
 #### Scenario: Purchase note shown
 - **WHEN** a user opens bienes, whether or not the entity has assets

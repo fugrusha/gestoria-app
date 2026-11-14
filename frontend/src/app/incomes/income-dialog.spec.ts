@@ -44,6 +44,7 @@ const saved: Income = {
   iva_rate: '21.00',
   irpf_withholding_rate: '15.00',
   operation_type: 'taxable',
+  category: '705',
   iva_amount: '210.00',
   irpf_withholding_amount: '150.00',
   total_amount: '1060.00',
@@ -158,7 +159,7 @@ describe('IncomeDialog', () => {
       expect(close).not.toHaveBeenCalled();
     });
 
-    it('creates with only the required fields so the backend supplies its defaults', async () => {
+    it('creates with only the required fields and the preselected category, so the backend supplies the other defaults', async () => {
       await fillRequired();
       await save();
 
@@ -168,6 +169,7 @@ describe('IncomeDialog', () => {
         issue_date: '2026-03-31',
         client_name: 'Acme SL',
         base_amount: '1000.00',
+        category: '705',
       });
       req.flush(saved, { status: 201, statusText: 'Created' });
       await settle();
@@ -188,6 +190,7 @@ describe('IncomeDialog', () => {
       const operation = await select(/^Operation type/);
       await operation.open();
       await operation.clickOptions({ text: 'Exempt' });
+      await choose(/^Category/, '7098. Other provision of services');
       await save();
 
       const req = backend.expectOne({ method: 'POST', url: '/api/v1/entities/e1/incomes' });
@@ -198,6 +201,7 @@ describe('IncomeDialog', () => {
         client_tax_id: 'B12345678',
         description: 'March retainer',
         base_amount: '1234.50',
+        category: '7098',
         iva_rate: '10',
         irpf_withholding_rate: '7',
         operation_type: 'exempt',
@@ -308,6 +312,7 @@ describe('IncomeDialog', () => {
         iva_rate: '21.00',
         irpf_withholding_rate: '15.00',
         operation_type: 'taxable',
+        category: '705',
         notes: null,
       });
       const updated = { ...saved, base_amount: '99.90' };
@@ -345,6 +350,77 @@ describe('IncomeDialog', () => {
 
       backend.expectNone(() => true);
       expect(close).toHaveBeenCalledWith(undefined);
+    });
+  });
+
+  describe('category', () => {
+    it('lists exactly the 9 ingreso accounts under their headings, with 705 preselected', async () => {
+      await open({ entityId: 'e1' });
+      const category = await select(/^Category/);
+
+      expect(await category.getValueText()).toBe('705. Provision of services');
+      await category.open();
+      const groups = await category.getOptionGroups();
+      expect(await Promise.all(groups.map((g) => g.getLabelText()))).toEqual([
+        '70. Sale of goods or services',
+        '74. Subsidies',
+        '75. Other operating income',
+        '76. Financial income',
+      ]);
+      expect(await Promise.all(groups.map(async (g) => (await g.getOptions()).length))).toEqual([4, 3, 1, 1]);
+      expect(await Promise.all((await category.getOptions()).map((o) => o.getText()))).toEqual([
+        '700. Sale of goods',
+        '705. Provision of services',
+        '7098. Other provision of services',
+        '7099. Other sales of goods',
+        '740. Operating subsidies',
+        '746. Capital subsidies',
+        '747. Other subsidies',
+        '752. Rental income',
+        '769. Financial income',
+      ]);
+    });
+
+    it('sends the account the user chose', async () => {
+      await open({ entityId: 'e1' });
+      await fillRequired();
+      await choose(/^Category/, '740. Operating subsidies');
+      await save();
+
+      const req = backend.expectOne({ method: 'POST', url: '/api/v1/entities/e1/incomes' });
+      expect(req.request.body.category).toBe('740');
+      req.flush(saved, { status: 201, statusText: 'Created' });
+      await settle();
+    });
+
+    it('shows the stored account when editing and saves a changed one', async () => {
+      await open({ entityId: 'e1', income: { ...saved, category: '740' } });
+      expect(await (await select(/^Category/)).getValueText()).toBe('740. Operating subsidies');
+
+      await choose(/^Category/, '752. Rental income');
+      await save();
+
+      const req = backend.expectOne({ method: 'PATCH', url: '/api/v1/entities/e1/incomes/i1' });
+      expect(req.request.body.category).toBe('752');
+      req.flush(saved, { status: 200, statusText: 'OK' });
+      await settle();
+    });
+
+    it('words the headings and the accounts in Spanish', async () => {
+      localStorage.removeItem(LOCALE_KEY);
+      await open({ entityId: 'e1' });
+      const category = await select(/^Categoría/);
+
+      expect(await category.getValueText()).toBe('705. Prestación de servicios');
+      await category.open();
+      const groups = await category.getOptionGroups();
+      expect(await Promise.all(groups.map((g) => g.getLabelText()))).toEqual([
+        '70. Venta de mercaderías o servicios',
+        '74. Subvenciones',
+        '75. Otros ingresos de gestión',
+        '76. Ingresos financieros',
+      ]);
+      expect(await Promise.all((await category.getOptions()).map((o) => o.getText()))).toContain('7098. Otras prestaciones de servicios');
     });
   });
 
@@ -509,6 +585,7 @@ describe('IncomeDialog', () => {
       default_operation_type: 'non_subject',
       default_irpf_rate: '0.00',
       default_description: 'Consulting',
+      default_income_category: '7098',
       income_count: 0,
       expense_count: 0,
     };
@@ -579,10 +656,31 @@ describe('IncomeDialog', () => {
           iva_rate: '0.00',
           irpf_withholding_rate: '0.00',
           operation_type: 'non_subject',
+          category: '7098',
           notes: legalMention('non_subject', 'DE', 'DE123456789'), // suggested for a non-subject EU client
         });
         req.flush({ ...saved, contact_id: 'c1' }, { status: 201, statusText: 'Created' });
         await settle();
+      });
+
+      it("fills the category from the contact's default income category", async () => {
+        await pick('Acme GmbH');
+
+        expect(await (await select(/^Category/)).getValueText()).toBe('7098. Other provision of services');
+        backend.expectNone(() => true);
+      });
+
+      it('keeps 705 when the contact has no default income category', async () => {
+        await pick('Beta SL');
+
+        expect(await (await select(/^Category/)).getValueText()).toBe('705. Provision of services');
+      });
+
+      it('keeps a category the user already chose when the contact has no default income category', async () => {
+        await choose(/^Category/, '740. Operating subsidies');
+        await pick('Beta SL');
+
+        expect(await (await select(/^Category/)).getValueText()).toBe('740. Operating subsidies');
       });
 
       it('saves a changed pre-filled value, not the contact\'s default', async () => {

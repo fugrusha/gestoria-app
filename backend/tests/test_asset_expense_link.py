@@ -3,7 +3,7 @@ import pytest
 from tests.helpers import auth_headers, create_entity
 
 LAPTOP = {
-    "category": "material_oficina",
+    "category": "6293",
     "provider_name": "PCComponentes",
     "description": "Laptop",
     "expense_date": "2026-03-10",
@@ -149,11 +149,11 @@ def test_asset_resaved_with_its_own_link_is_accepted(ctx):
     assert response.json() == asset
 
 
-# --- Only a fully deductible taxable gasto outside amortizaciones can have an asset ---
+# --- Only a fully deductible taxable gasto outside the amortization accounts can have an asset ---
 
 
 def test_eligible_gasto_is_accepted(ctx):
-    expense = _expense(ctx, category="material_oficina", operation_type="taxable", deductible_percentage="100.00")
+    expense = _expense(ctx, category="6293", operation_type="taxable", deductible_percentage="100.00")
 
     assert _link(ctx, expense["id"]).status_code == 201
 
@@ -175,8 +175,9 @@ def test_not_taxable_gasto_is_rejected(ctx, operation_type):
     assert _get(ctx, _assets(ctx[2])) == []
 
 
-def test_amortizaciones_gasto_is_rejected(ctx):
-    expense = _expense(ctx, category="amortizaciones")
+@pytest.mark.parametrize("category", ["680", "681", "682"])
+def test_amortization_account_gasto_is_rejected(ctx, category):
+    expense = _expense(ctx, category=category)
 
     assert _link(ctx, expense["id"]).status_code == 422
     assert _get(ctx, _assets(ctx[2])) == []
@@ -187,7 +188,9 @@ def test_amortizaciones_gasto_is_rejected(ctx):
     [
         {"deductible_percentage": "50.00"},
         {"operation_type": "exempt"},
-        {"category": "amortizaciones"},
+        {"category": "680"},
+        {"category": "681"},
+        {"category": "682"},
     ],
 )
 def test_gasto_with_an_asset_cannot_stop_qualifying(ctx, patch):
@@ -201,7 +204,7 @@ def test_gasto_with_an_asset_cannot_stop_qualifying(ctx, patch):
     stored = _get(ctx, _expenses(entity_id, f"/{expense['id']}"))
     assert stored["deductible_percentage"] == "100.00"
     assert stored["operation_type"] == "taxable"
-    assert stored["category"] == "material_oficina"
+    assert stored["category"] == "6293"
 
 
 def test_gasto_without_an_asset_can_still_change_freely(ctx):
@@ -385,7 +388,13 @@ def test_amortization_above_the_base_stores_neither(ctx):
 
 @pytest.mark.parametrize(
     "overrides",
-    [{"category": "amortizaciones"}, {"deductible_percentage": "50.00"}, {"operation_type": "exempt"}],
+    [
+        {"category": "680"},
+        {"category": "681"},
+        {"category": "682"},
+        {"deductible_percentage": "50.00"},
+        {"operation_type": "exempt"},
+    ],
 )
 def test_ineligible_gasto_with_asset_details_stores_neither(ctx, overrides):
     client, headers, entity_id = ctx

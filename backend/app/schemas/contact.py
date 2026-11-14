@@ -4,7 +4,7 @@ from typing import Annotated
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
 
-from app.core.categories import ExpenseCategory
+from app.core.categories import ExpenseCategory, IncomeCategory
 from app.core.eu import vat_matches_country
 from app.core.operations import OperationType
 from app.schemas.types import FreeText
@@ -25,6 +25,7 @@ class ContactBase(BaseModel):
     default_irpf_rate: Percentage | None = None
     default_description: str | None = None
     default_category: ExpenseCategory | None = None
+    default_income_category: IncomeCategory | None = None
     default_deductible_percentage: Percentage | None = None
 
 
@@ -46,6 +47,7 @@ class ContactUpdate(BaseModel):
     default_irpf_rate: Percentage | None = None
     default_description: str | None = None
     default_category: ExpenseCategory | None = None
+    default_income_category: IncomeCategory | None = None
     default_deductible_percentage: Percentage | None = None
 
     @model_validator(mode="after")

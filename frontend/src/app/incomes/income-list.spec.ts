@@ -35,6 +35,7 @@ const income = (id: string, over: Partial<Income> = {}): Income => ({
   iva_rate: '21.00',
   irpf_withholding_rate: '15.00',
   operation_type: 'taxable',
+  category: '705',
   iva_amount: '210.00',
   irpf_withholding_amount: '150.00',
   total_amount: '1060.00',
@@ -111,14 +112,14 @@ describe('IncomeList', () => {
   afterEach(() => backend.verify());
 
   describe('listing', () => {
-    it('lists each income with date, invoice, client, base, IVA, withholding and total as the backend returned them', async () => {
+    it('lists each income with date, invoice, client, category, base, IVA, withholding and total as the backend returned them', async () => {
       await flushRows(await open(), [
         income('1', { base_amount: '1234.50', iva_amount: '259.25', irpf_withholding_amount: '185.18', total_amount: '1308.57' }),
       ]);
 
       const table = await loader.getHarness(MatTableHarness);
       const rows = await table.getCellTextByIndex();
-      expect(rows.map((cells) => cells.slice(0, 7))).toEqual([['31/03/2026', '2026-001', 'Acme SL', '1,234.50', '259.25', '185.18', '1,308.57']]);
+      expect(rows.map((cells) => cells.slice(0, 8))).toEqual([['31/03/2026', '2026-001', 'Acme SL', '705. Provision of services', '1,234.50', '259.25', '185.18', '1,308.57']]);
       expect(root.querySelector('h1')?.textContent).toBe('Income');
     });
 
@@ -222,7 +223,7 @@ describe('IncomeList', () => {
       await settle();
 
       const post = backend.expectOne({ method: 'POST', url: '/api/v1/entities/a/incomes' });
-      expect(post.request.body).toEqual({ invoice_number: '2026-002', issue_date: '2026-04-01', client_name: 'Beta SA', base_amount: '500' });
+      expect(post.request.body).toEqual({ invoice_number: '2026-002', issue_date: '2026-04-01', client_name: 'Beta SA', base_amount: '500', category: '705' });
       post.flush(income('new', { client_name: 'Beta SA' }), { status: 201, statusText: 'Created' });
       await settle();
 

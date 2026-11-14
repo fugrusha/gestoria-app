@@ -518,6 +518,7 @@ export interface components {
             /** Default Description */
             default_description?: string | null;
             default_category?: components["schemas"]["ExpenseCategory"] | null;
+            default_income_category?: components["schemas"]["IncomeCategory"] | null;
             /** Default Deductible Percentage */
             default_deductible_percentage?: number | string | null;
         };
@@ -539,6 +540,7 @@ export interface components {
             /** Default Description */
             default_description?: string | null;
             default_category?: components["schemas"]["ExpenseCategory"] | null;
+            default_income_category?: components["schemas"]["IncomeCategory"] | null;
             /** Default Deductible Percentage */
             default_deductible_percentage?: string | null;
             /**
@@ -574,16 +576,18 @@ export interface components {
             /** Default Description */
             default_description?: string | null;
             default_category?: components["schemas"]["ExpenseCategory"] | null;
+            default_income_category?: components["schemas"]["IncomeCategory"] | null;
             /** Default Deductible Percentage */
             default_deductible_percentage?: number | string | null;
         };
         /**
          * ExpenseCategory
-         * @description Fixed gasto categories, mirroring ContaSimple's own picklist and
-         *     mapped informally to AEAT's deductible-expense boxes.
+         * @description The gasto accounts of ContaSimple's picklist (PGC group 6), identified by account number. The number is
+         *     the value stored and sent; the Spanish names live in the frontend catalogue. No report reads it except
+         *     through `AMORTIZATION_CATEGORIES`. Mapping an account to AEAT's `G..` concept code belongs to the export.
          * @enum {string}
          */
-        ExpenseCategory: "alquiler" | "suministros" | "material_oficina" | "cuota_autonomos" | "servicios_profesionales" | "dietas_y_manutencion" | "desplazamientos" | "seguros" | "publicidad_y_marketing" | "software_y_suscripciones" | "formacion" | "amortizaciones" | "otros_gastos";
+        ExpenseCategory: "600" | "602" | "607" | "621" | "622" | "623" | "6231" | "624" | "625" | "626" | "627" | "628" | "629" | "6291" | "6292" | "6293" | "6294" | "6295" | "6297" | "631" | "640" | "641" | "642" | "6421" | "6422" | "649" | "660" | "662" | "663" | "680" | "681" | "682";
         /** ExpenseCreate */
         ExpenseCreate: {
             /** Contact Id */
@@ -708,6 +712,12 @@ export interface components {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
         };
+        /**
+         * IncomeCategory
+         * @description The ingreso accounts of ContaSimple's picklist (PGC group 7), identified by account number.
+         * @enum {string}
+         */
+        IncomeCategory: "700" | "705" | "7098" | "7099" | "740" | "746" | "747" | "752" | "769";
         /** IncomeCreate */
         IncomeCreate: {
             /** Contact Id */
@@ -743,6 +753,8 @@ export interface components {
             irpf_withholding_rate?: number | string;
             /** @default taxable */
             operation_type?: components["schemas"]["OperationType"];
+            /** @default 705 */
+            category?: components["schemas"]["IncomeCategory"];
             /** Notes */
             notes?: string | null;
         };
@@ -781,6 +793,8 @@ export interface components {
             irpf_withholding_rate?: string;
             /** @default taxable */
             operation_type?: components["schemas"]["OperationType"];
+            /** @default 705 */
+            category?: components["schemas"]["IncomeCategory"];
             /** Notes */
             notes?: string | null;
             /**
@@ -827,6 +841,7 @@ export interface components {
             /** Irpf Withholding Rate */
             irpf_withholding_rate?: number | string | null;
             operation_type?: components["schemas"]["OperationType"] | null;
+            category?: components["schemas"]["IncomeCategory"] | null;
             /** Notes */
             notes?: string | null;
         };
@@ -2326,7 +2341,8 @@ type ReadonlyArray<T> = [
     unknown[]
 ] ? Readonly<Exclude<T, undefined>> : Readonly<Exclude<T, undefined>[]>;
 export const amortizationMethodValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["AmortizationMethod"]> = ["monthly", "quarterly", "full_year"];
-export const expenseCategoryValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ExpenseCategory"]> = ["alquiler", "suministros", "material_oficina", "cuota_autonomos", "servicios_profesionales", "dietas_y_manutencion", "desplazamientos", "seguros", "publicidad_y_marketing", "software_y_suscripciones", "formacion", "amortizaciones", "otros_gastos"];
+export const expenseCategoryValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ExpenseCategory"]> = ["600", "602", "607", "621", "622", "623", "6231", "624", "625", "626", "627", "628", "629", "6291", "6292", "6293", "6294", "6295", "6297", "631", "640", "641", "642", "6421", "6422", "649", "660", "662", "663", "680", "681", "682"];
+export const incomeCategoryValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["IncomeCategory"]> = ["700", "705", "7098", "7099", "740", "746", "747", "752", "769"];
 export const invoiceTypeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["InvoiceType"]> = ["F1", "F2"];
 export const modelo349ReviewReasonValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["Modelo349ReviewReason"]> = ["missing_country", "missing_vat_number", "vat_prefix_mismatch"];
 export const operationTypeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["OperationType"]> = ["taxable", "exempt", "non_subject", "reverse_charge"];

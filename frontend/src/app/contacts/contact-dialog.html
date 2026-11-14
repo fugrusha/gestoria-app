@@ -76,11 +76,29 @@
       </mat-form-field>
 
       <mat-form-field appearance="outline">
-        <mat-label>{{ 'expenses.field.category' | t }}</mat-label>
+        <mat-label>{{ 'contacts.field.defaultExpenseCategory' | t }}</mat-label>
         <mat-select [formField]="contactForm.defaultCategory">
           <mat-option value="">{{ 'contacts.defaults.none' | t }}</mat-option>
-          @for (category of categories; track category) {
-            <mat-option [value]="category">{{ categoryLabels[category] | t }}</mat-option>
+          @for (group of categoryGroups; track group.group) {
+            <mat-optgroup [label]="group.group | accountLabel">
+              @for (category of group.accounts; track category) {
+                <mat-option [value]="category">{{ category | accountLabel }}</mat-option>
+              }
+            </mat-optgroup>
+          }
+        </mat-select>
+      </mat-form-field>
+
+      <mat-form-field appearance="outline">
+        <mat-label>{{ 'contacts.field.defaultIncomeCategory' | t }}</mat-label>
+        <mat-select [formField]="contactForm.defaultIncomeCategory">
+          <mat-option value="">{{ 'contacts.defaults.none' | t }}</mat-option>
+          @for (group of incomeCategoryGroups; track group.group) {
+            <mat-optgroup [label]="group.group | accountLabel">
+              @for (category of group.accounts; track category) {
+                <mat-option [value]="category">{{ category | accountLabel }}</mat-option>
+              }
+            </mat-optgroup>
           }
         </mat-select>
       </mat-form-field>

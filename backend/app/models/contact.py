@@ -4,7 +4,7 @@ from decimal import Decimal
 from sqlalchemy import Enum, ForeignKey, Numeric, String, Text, func, select
 from sqlalchemy.orm import Mapped, column_property, mapped_column, relationship
 
-from app.core.categories import ExpenseCategory
+from app.core.categories import ExpenseCategory, IncomeCategory, stored_values
 from app.core.operations import OperationType
 from app.database import Base
 from app.models.base import TimestampMixin
@@ -35,7 +35,10 @@ class Contact(Base, TimestampMixin):
     default_irpf_rate: Mapped[Decimal | None] = mapped_column(Numeric(5, 2), default=None)
     default_description: Mapped[str | None] = mapped_column(String(500), default=None)
     default_category: Mapped[ExpenseCategory | None] = mapped_column(
-        Enum(ExpenseCategory, native_enum=False, length=50), default=None
+        Enum(ExpenseCategory, native_enum=False, length=50, values_callable=stored_values), default=None
+    )
+    default_income_category: Mapped[IncomeCategory | None] = mapped_column(
+        Enum(IncomeCategory, native_enum=False, length=4, values_callable=stored_values), default=None
     )
     default_deductible_percentage: Mapped[Decimal | None] = mapped_column(Numeric(5, 2), default=None)
 

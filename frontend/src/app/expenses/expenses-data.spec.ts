@@ -7,7 +7,7 @@ import { Expense, ExpenseInput, ExpensesData } from './expenses-data';
 const expense: Expense = {
   id: 'x1',
   entity_id: 'e1',
-  category: 'alquiler',
+  category: '621',
   provider_name: 'Landlord SL',
   expense_date: '2026-03-31',
   base_amount: '1234.50',
@@ -36,7 +36,7 @@ describe('ExpensesData', () => {
   describe('create', () => {
     it('posts to the entity route with money and percentages as JSON strings', async () => {
       const input: ExpenseInput = {
-        category: 'alquiler',
+        category: '621',
         provider_name: 'Landlord SL',
         expense_date: '2026-03-31',
         base_amount: '1234.50',
@@ -59,7 +59,7 @@ describe('ExpensesData', () => {
 
     it('sends the asset details with the gasto in one request, money as strings', async () => {
       const input: ExpenseInput = {
-        category: 'material_oficina',
+        category: '6293',
         provider_name: 'PCComponentes',
         expense_date: '2026-03-10',
         base_amount: '1500.00',
@@ -78,7 +78,7 @@ describe('ExpensesData', () => {
 
     it('leaves out fields the backend defaults', async () => {
       const created = data.create('e1', {
-        category: 'seguros',
+        category: '625',
         provider_name: 'Mutua',
         expense_date: '2026-01-02',
         base_amount: '10',
@@ -90,7 +90,7 @@ describe('ExpensesData', () => {
     });
 
     it('rejects with the backend error', async () => {
-      const created = data.create('e1', { category: 'alquiler', provider_name: 'x', expense_date: '2026-01-01', base_amount: '1' });
+      const created = data.create('e1', { category: '621', provider_name: 'x', expense_date: '2026-01-01', base_amount: '1' });
       backend.expectOne('/api/v1/entities/e1/expenses').flush({ detail: [] }, { status: 422, statusText: 'Unprocessable' });
       await expect(created).rejects.toMatchObject({ status: 422 });
     });

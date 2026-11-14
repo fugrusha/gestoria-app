@@ -7,9 +7,10 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
 import { MatTooltipModule } from '@angular/material/tooltip';
-import { operationTypeValues } from '../api/schema';
+import { incomeCategoryValues, operationTypeValues } from '../api/schema';
 import { Contact } from '../contacts/contacts-data';
 import { ContactPicker } from '../contacts/contact-picker';
+import { AccountLabelPipe, groupAccounts } from '../core/accounts';
 import { ConfirmDialog, ConfirmDialogData } from '../core/confirm-dialog';
 import { formatDate } from '../core/dates';
 import { DYNAMIC_SUBSCRIPT } from '../core/form-field-defaults';
@@ -31,6 +32,10 @@ export interface IncomeDialogData {
 }
 
 type OperationType = NonNullable<IncomeInput['operation_type']>;
+type IncomeCategory = NonNullable<IncomeInput['category']>;
+
+/** The account a new income starts with, the backend's default: Prestación de servicios. */
+const DEFAULT_CATEGORY: IncomeCategory = '705';
 
 /**
  * Closes with the saved income, or with nothing when cancelled. Cancelling after the income was marked
@@ -39,6 +44,7 @@ type OperationType = NonNullable<IncomeInput['operation_type']>;
 @Component({
   selector: 'app-income-dialog',
   imports: [
+    AccountLabelPipe,
     ContactPicker,
     FormField,
     MatButtonModule,
@@ -63,6 +69,8 @@ export class IncomeDialog {
   private readonly openBlob = inject(OPEN_BLOB);
 
   protected readonly editing = this.data.income !== undefined;
+  /** The 9 ingreso accounts under their headings, as the backend lists them. */
+  protected readonly categoryGroups = groupAccounts(incomeCategoryValues);
   protected readonly operationTypes = operationTypeValues;
   protected readonly operationLabels = OPERATION_LABELS;
 
@@ -146,6 +154,7 @@ export class IncomeDialog {
       operationType: contact.default_operation_type ?? form.operationType,
       irpfWithholdingRate: contact.default_irpf_rate ?? form.irpfWithholdingRate,
       description: contact.default_description ?? form.description,
+      category: contact.default_income_category ?? form.category,
       clientAddress: contact.address ?? '',
     }));
   }
@@ -275,6 +284,7 @@ export class IncomeDialog {
       ivaRate: income?.iva_rate ?? '',
       irpfWithholdingRate: income?.irpf_withholding_rate ?? '',
       operationType: income?.operation_type ?? '',
+      category: income?.category ?? DEFAULT_CATEGORY,
       notes: income?.notes ?? '',
     };
   }
@@ -287,6 +297,7 @@ export class IncomeDialog {
       issue_date: form.issueDate,
       client_name: form.clientName.trim(),
       base_amount: decimal(parseDecimalInput(form.baseAmount)),
+      category: form.category as IncomeCategory,
       ...(this.contactId() && { contact_id: this.contactId() }),
       ...(form.clientTaxId.trim() && { client_tax_id: form.clientTaxId.trim() }),
       ...(form.clientCountry && { client_country: form.clientCountry }),
@@ -314,6 +325,7 @@ export class IncomeDialog {
       iva_rate: decimal(parsePercentageInput(form.ivaRate)),
       irpf_withholding_rate: decimal(parsePercentageInput(form.irpfWithholdingRate)),
       operation_type: form.operationType as OperationType,
+      category: form.category as IncomeCategory,
       notes: form.notes.trim() || null,
     };
   }

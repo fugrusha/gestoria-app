@@ -12,13 +12,13 @@ type NextInvoiceNumber = components['schemas']['NextInvoiceNumber'];
  * fields optional, but the backend always sends them, so they are required here.
  * Money and percentages are decimal strings.
  */
-export type Income = IncomeRead & Required<Pick<IncomeRead, 'iva_rate' | 'irpf_withholding_rate' | 'operation_type'>>;
+export type Income = IncomeRead & Required<Pick<IncomeRead, 'iva_rate' | 'irpf_withholding_rate' | 'operation_type' | 'category'>>;
 
 /**
  * What the app sends to create an income. The generated type allows `number | string`
  * for money; the app only ever sends strings, so that is all this accepts.
- * `iva_rate`, `irpf_withholding_rate` and `operation_type` may be left out for the
- * backend's defaults.
+ * `iva_rate`, `irpf_withholding_rate`, `operation_type` and `category` may be left out for the
+ * backend's defaults (the dialog always sends the category, which starts at 705).
  */
 export type IncomeInput = Omit<IncomeCreate, 'base_amount' | 'iva_rate' | 'irpf_withholding_rate'> & {
   base_amount: string;

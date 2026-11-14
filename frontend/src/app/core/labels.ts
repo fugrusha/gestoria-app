@@ -1,28 +1,11 @@
 import type { components } from '../api/schema';
 import type { TranslationKey } from './i18n';
 
-type ExpenseCategory = components['schemas']['ExpenseCategory'];
 type OperationType = components['schemas']['OperationType'];
 type AmortizationMethod = components['schemas']['AmortizationMethod'];
 type InvoiceType = components['schemas']['InvoiceType'];
 
 /** Display names of the stored enum values, as translation keys. The stored value is unchanged. */
-export const CATEGORY_LABELS: Record<ExpenseCategory, TranslationKey> = {
-  alquiler: 'category.alquiler',
-  suministros: 'category.suministros',
-  material_oficina: 'category.material_oficina',
-  cuota_autonomos: 'category.cuota_autonomos',
-  servicios_profesionales: 'category.servicios_profesionales',
-  dietas_y_manutencion: 'category.dietas_y_manutencion',
-  desplazamientos: 'category.desplazamientos',
-  seguros: 'category.seguros',
-  publicidad_y_marketing: 'category.publicidad_y_marketing',
-  software_y_suscripciones: 'category.software_y_suscripciones',
-  formacion: 'category.formacion',
-  amortizaciones: 'category.amortizaciones',
-  otros_gastos: 'category.otros_gastos',
-};
-
 export const OPERATION_LABELS: Record<OperationType, TranslationKey> = {
   taxable: 'operation.taxable',
   exempt: 'operation.exempt',

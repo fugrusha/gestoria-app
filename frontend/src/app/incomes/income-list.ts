@@ -1,6 +1,7 @@
 import { Component, inject } from '@angular/core';
 import { MatDialog } from '@angular/material/dialog';
 import { Sort } from '@angular/material/sort';
+import { accountLabel } from '../core/accounts';
 import { formatDate } from '../core/dates';
 import { EntityContext } from '../core/entity-context';
 import { I18n } from '../core/i18n';
@@ -27,6 +28,7 @@ export class IncomeList {
     { key: 'issue_date', header: 'incomes.col.date', value: (income) => income.issue_date, kind: 'date' },
     { key: 'invoice_number', header: 'incomes.col.invoice', value: (income) => income.invoice_number },
     { key: 'client_name', header: 'incomes.col.client', value: (income) => income.client_name },
+    { key: 'category', header: 'incomes.col.category', value: (income) => accountLabel(this.i18n.t, income.category) },
     { key: 'base_amount', header: 'incomes.col.base', value: (income) => income.base_amount, kind: 'money' },
     { key: 'iva_amount', header: 'incomes.col.iva', value: (income) => income.iva_amount, kind: 'money' },
     {
@@ -43,6 +45,7 @@ export class IncomeList {
     income.invoice_number,
     income.client_tax_id ?? '',
     income.description ?? '',
+    accountLabel(this.i18n.t, income.category),
   ];
   protected readonly rowLabel = (income: Income) => this.i18n.t('incomes.rowLabel', { invoice: income.invoice_number });
   protected readonly deleteMessage = (income: Income) =>

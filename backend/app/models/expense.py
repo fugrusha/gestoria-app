@@ -5,7 +5,7 @@ from decimal import Decimal
 from sqlalchemy import Enum, ForeignKey, Numeric, String
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
-from app.core.categories import ExpenseCategory
+from app.core.categories import ExpenseCategory, stored_values
 from app.core.invoice_types import InvoiceType
 from app.core.money import money
 from app.core.operations import NO_IVA_OPERATIONS, OperationType
@@ -22,7 +22,10 @@ class Expense(Base, TimestampMixin):
     contact_id: Mapped[uuid.UUID | None] = mapped_column(
         ForeignKey("contacts.id", ondelete="SET NULL"), index=True, default=None
     )
-    category: Mapped[ExpenseCategory] = mapped_column(Enum(ExpenseCategory, native_enum=False, length=50))
+    # The ContaSimple gasto account ("623"); the column holds the number, not the member name.
+    category: Mapped[ExpenseCategory] = mapped_column(
+        Enum(ExpenseCategory, native_enum=False, length=50, values_callable=stored_values)
+    )
     provider_name: Mapped[str] = mapped_column(String(255))
     provider_tax_id: Mapped[str | None] = mapped_column(String(32), default=None)
     # ISO 3166-1 alpha-2, e.g. "IE"; same VAT-prefix rule as an income's client country.

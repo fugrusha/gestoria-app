@@ -44,10 +44,10 @@ The system SHALL refuse to link a second asset to a gasto that already has one.
 - **THEN** the system accepts it and nothing changes
 
 ### Requirement: Only a fully deductible taxable gasto outside amortizaciones can have an asset
-The system SHALL accept a link only to a gasto whose operation type is taxable, whose deductible percentage is 100 and whose category is not amortizaciones, judged on the values the gasto would have after the request.
+The system SHALL accept a link only to a gasto whose operation type is taxable, whose deductible percentage is 100 and whose category is not one of the amortization accounts 680, 681 and 682, judged on the values the gasto would have after the request.
 
 #### Scenario: Eligible gasto
-- **WHEN** an asset is linked to a taxable gasto at 100 % deductible in the material_oficina category
+- **WHEN** an asset is linked to a taxable gasto at 100 % deductible in category 6293
 - **THEN** the system accepts it
 
 #### Scenario: Partly deductible gasto
@@ -59,11 +59,11 @@ The system SHALL accept a link only to a gasto whose operation type is taxable, 
 - **THEN** the system responds 422 and stores nothing
 
 #### Scenario: Amortizaciones category
-- **WHEN** an asset is created for a gasto in the amortizaciones category
+- **WHEN** an asset is created for a gasto in an amortization account, category 680, 681 or 682
 - **THEN** the system responds 422 and stores nothing
 
 #### Scenario: Editing the gasto afterwards
-- **WHEN** a gasto that has an asset is patched to 50 % deductible, to a non-taxable type or to the amortizaciones category
+- **WHEN** a gasto that has an asset is patched to 50 % deductible, to a non-taxable type or to category 680, 681 or 682
 - **THEN** the system responds 422 and the gasto is unchanged
 
 ### Requirement: A linked asset's cost is the invoice base
@@ -123,7 +123,7 @@ The system SHALL let a gasto be created with the amortization details of an asse
 - **THEN** the system responds 422 and neither the gasto nor an asset is stored
 
 #### Scenario: Gasto rejected
-- **WHEN** a gasto in the amortizaciones category is created together with asset details
+- **WHEN** a gasto in category 681 is created together with asset details
 - **THEN** the system responds 422 and neither is stored
 
 #### Scenario: Gasto without asset details

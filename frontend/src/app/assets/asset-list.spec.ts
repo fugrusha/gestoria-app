@@ -111,7 +111,7 @@ describe('AssetList', () => {
       await flushRows(req, []);
       expect(note()).toContain('included in your Modelo 130');
       expect(note()).toContain('as an expense');
-      expect(note()).toContain('Amortizaciones');
+      expect(note()).toContain('amortization accounts (680, 681 or 682)');
       expect(root.textContent).toContain('No assets yet');
     });
 
@@ -122,7 +122,7 @@ describe('AssetList', () => {
 
       expect(root.querySelector('h1')?.textContent).toBe('Bienes de inversión');
       expect(root.querySelector('.notice')!.textContent).toContain('Modelo 130');
-      expect(root.querySelector('.notice')!.textContent).toContain('«Amortizaciones»');
+      expect(root.querySelector('.notice')!.textContent).toContain('cuentas de amortización (680, 681 o 682)');
       const rows = await (await loader.getHarness(MatTableHarness)).getCellTextByIndex();
       expect(rows[0].slice(0, 5)).toEqual(['15/01/2026', 'MacBook Pro', '1.234,50', '300,50', 'Año completo']);
       expect(root.querySelector('[aria-label="Editar bien MacBook Pro"]')).not.toBeNull();

@@ -5,12 +5,13 @@ import { MAT_DIALOG_DATA, MatDialogModule, MatDialogRef } from '@angular/materia
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
-import { expenseCategoryValues, operationTypeValues } from '../api/schema';
+import { expenseCategoryValues, incomeCategoryValues, operationTypeValues } from '../api/schema';
+import { AccountLabelPipe, groupAccounts } from '../core/accounts';
 import { DYNAMIC_SUBSCRIPT } from '../core/form-field-defaults';
 import { countryOptions, vatPrefix } from '../core/countries';
 import { httpErrorMessage } from '../core/http-error';
 import { I18n } from '../core/i18n';
-import { CATEGORY_LABELS, OPERATION_LABELS } from '../core/labels';
+import { OPERATION_LABELS } from '../core/labels';
 import { parsePercentageInput } from '../core/money';
 import { validatePercentage } from '../core/money-validation';
 import { TranslatePipe } from '../core/translate.pipe';
@@ -24,11 +25,12 @@ export interface ContactDialogData {
 
 type OperationType = NonNullable<ContactInput['default_operation_type']>;
 type ExpenseCategory = NonNullable<ContactInput['default_category']>;
+type IncomeCategory = NonNullable<ContactInput['default_income_category']>;
 
 /** Closes with the saved contact, or with nothing when cancelled. */
 @Component({
   selector: 'app-contact-dialog',
-  imports: [FormField, MatButtonModule, MatDialogModule, MatFormFieldModule, MatInputModule, MatSelectModule, TranslatePipe],
+  imports: [AccountLabelPipe, FormField, MatButtonModule, MatDialogModule, MatFormFieldModule, MatInputModule, MatSelectModule, TranslatePipe],
   providers: [DYNAMIC_SUBSCRIPT],
   templateUrl: './contact-dialog.html',
   styleUrl: './contact-dialog.scss',
@@ -40,9 +42,10 @@ export class ContactDialog {
   private readonly i18n = inject(I18n);
 
   protected readonly editing = this.data.contact !== undefined;
-  protected readonly categories = expenseCategoryValues;
+  /** The accounts offered as defaults for a gasto and for an income, each under its headings. */
+  protected readonly categoryGroups = groupAccounts(expenseCategoryValues);
+  protected readonly incomeCategoryGroups = groupAccounts(incomeCategoryValues);
   protected readonly operationTypes = operationTypeValues;
-  protected readonly categoryLabels = CATEGORY_LABELS;
   protected readonly operationLabels = OPERATION_LABELS;
 
   /** Countries in the current language, EU members apart from the rest. */
@@ -96,6 +99,7 @@ export class ContactDialog {
       defaultIrpfRate: contact?.default_irpf_rate ?? '',
       defaultDescription: contact?.default_description ?? '',
       defaultCategory: contact?.default_category ?? '',
+      defaultIncomeCategory: contact?.default_income_category ?? '',
       defaultDeductiblePercentage: contact?.default_deductible_percentage ?? '',
     };
   }
@@ -113,6 +117,7 @@ export class ContactDialog {
       ...(form.defaultIrpfRate.trim() && { default_irpf_rate: percentage(form.defaultIrpfRate) }),
       ...(form.defaultDescription.trim() && { default_description: form.defaultDescription.trim() }),
       ...(form.defaultCategory && { default_category: form.defaultCategory as ExpenseCategory }),
+      ...(form.defaultIncomeCategory && { default_income_category: form.defaultIncomeCategory as IncomeCategory }),
       ...(form.defaultDeductiblePercentage.trim() && {
         default_deductible_percentage: percentage(form.defaultDeductiblePercentage),
       }),
@@ -132,6 +137,7 @@ export class ContactDialog {
       default_irpf_rate: form.defaultIrpfRate.trim() ? percentage(form.defaultIrpfRate) : null,
       default_description: form.defaultDescription.trim() || null,
       default_category: (form.defaultCategory as ExpenseCategory) || null,
+      default_income_category: (form.defaultIncomeCategory as IncomeCategory) || null,
       default_deductible_percentage: form.defaultDeductiblePercentage.trim()
         ? percentage(form.defaultDeductiblePercentage)
         : null,

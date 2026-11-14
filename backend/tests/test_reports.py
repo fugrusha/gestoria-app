@@ -17,7 +17,7 @@ def _income(client, headers, entity_id, base="1000.00", on="2026-02-01", **extra
 
 def _expense(client, headers, entity_id, base="100.00", on="2026-02-10", **extra):
     payload = {
-        "category": "software_y_suscripciones",
+        "category": "6297",
         "provider_name": "Cloud Inc",
         "expense_date": on,
         "base_amount": base,
@@ -292,7 +292,7 @@ def test_303_and_390_ignore_assets(client):
 
 def _laptop(client, headers, entity_id, on="2026-02-10"):
     payload = {
-        "category": "material_oficina",
+        "category": "6293",
         "provider_name": "PCComponentes",
         "expense_date": on,
         "base_amount": "1500.00",
