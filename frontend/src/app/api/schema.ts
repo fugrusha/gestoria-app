@@ -1140,9 +1140,9 @@ export interface components {
             name: string;
             /**
              * Clave
-             * @constant
+             * @enum {string}
              */
-            clave: "S";
+            clave: "S" | "I";
             /** Base */
             base: string;
             /** Operaciones */
@@ -1150,27 +1150,35 @@ export interface components {
             /** Revisar */
             revisar: boolean;
         };
-        /** Modelo349ReviewItem */
+        /**
+         * Modelo349ReviewItem
+         * @description An income (key S) or a gasto (key I) left out of every operator until the user completes it.
+         */
         Modelo349ReviewItem: {
             /**
-             * Income Id
+             * Source
+             * @enum {string}
+             */
+            source: "income" | "expense";
+            /**
+             * Entry Id
              * Format: uuid
              */
-            income_id: string;
-            /** Invoice Number */
-            invoice_number: string;
+            entry_id: string;
+            /** Reference */
+            reference: string | null;
             /**
-             * Issue Date
+             * Date
              * Format: date
              */
-            issue_date: string;
-            /** Client Name */
-            client_name: string;
+            date: string;
+            /** Party Name */
+            party_name: string;
             reason: components["schemas"]["Modelo349ReviewReason"];
         };
         /**
          * Modelo349ReviewReason
-         * @description Why a non-subject income could not be placed on Modelo 349 without the user's help.
+         * @description Why an income or a gasto could not be placed on Modelo 349 without the user's help.
          * @enum {string}
          */
         Modelo349ReviewReason: "missing_country" | "missing_vat_number" | "vat_prefix_mismatch";
@@ -1180,12 +1188,25 @@ export interface components {
             period: string;
             /** Operadores */
             operadores: components["schemas"]["Modelo349Operator"][];
-            /** Total Base */
-            total_base: string;
-            /** Total Operadores */
-            total_operadores: number;
+            /** Totales */
+            totales: components["schemas"]["Modelo349Total"][];
             /** Revisar */
             revisar: components["schemas"]["Modelo349ReviewItem"][];
+        };
+        /**
+         * Modelo349Total
+         * @description The operators of one key. Never added across keys: S and I are different declarations of IVA.
+         */
+        Modelo349Total: {
+            /**
+             * Clave
+             * @enum {string}
+             */
+            clave: "S" | "I";
+            /** Base */
+            base: string;
+            /** Operadores */
+            operadores: number;
         };
         /** Modelo390Summary */
         Modelo390Summary: {
@@ -2533,5 +2554,8 @@ export const incomeCategoryValues: ReadonlyArray<FlattenedDeepRequired<component
 export const invoiceTypeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["InvoiceType"]> = ["F1", "F2"];
 export const libroReviewItemKindValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["LibroReviewItem"]["kind"]> = ["income", "expense", "entity"];
 export const libroReviewReasonValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["LibroReviewReason"]> = ["missing_country", "missing_tax_id", "invalid_tax_id", "vat_prefix_mismatch", "number_too_long", "tax_id_too_long", "exempt_cause_unknown", "simplified_with_iva", "simplified_over_limit", "entity_activity_missing", "entity_epigrafe_invalid"];
+export const modelo349OperatorClaveValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["Modelo349Operator"]["clave"]> = ["S", "I"];
+export const modelo349ReviewItemSourceValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["Modelo349ReviewItem"]["source"]> = ["income", "expense"];
 export const modelo349ReviewReasonValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["Modelo349ReviewReason"]> = ["missing_country", "missing_vat_number", "vat_prefix_mismatch"];
+export const modelo349TotalClaveValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["Modelo349Total"]["clave"]> = ["S", "I"];
 export const operationTypeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["OperationType"]> = ["taxable", "exempt", "non_subject", "reverse_charge"];

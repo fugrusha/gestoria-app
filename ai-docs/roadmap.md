@@ -16,9 +16,10 @@ delete), the Modelo 130 view with a year/quarter selector, the Modelo 303
 view (same selector; devengado in fixed 4/10/21 % rows, soportado as one
 base and cuota) and the Modelo 390 annual view with each quarter's result.
 The Modelo 349 (EU operations summary) covers the services the entity provides to
-EU businesses: incomes record an optional client country, and the quarter's
-operators are listed with a "to review" list for incomes that cannot be placed
-(see `openspec/changes/add-modelo-349/`).
+EU businesses (key S, from incomes) and buys from EU providers (key I, from
+reverse-charge gastos): incomes and gastos record an optional country, and the quarter's
+operators are listed per key with a "to review" list for entries that cannot be placed
+(see `openspec/changes/add-modelo-349/` and `openspec/changes/add-modelo-349-purchases/`).
 Contacts (clients and proveedores) are saved per legal entity with optional defaults (IVA,
 operation type, IRPF, description, category, deductible percentage): picking one when creating an
 ingreso or gasto copies its details into the form, so entering data is quicker (see
@@ -110,7 +111,7 @@ Two independent tracks, same phase:
   activity laid out for Renta WEB, which needs a record of the Modelo 130
   payments actually filed (today they are recomputed). A full IRPF calculation
   (personal circumstances, regional scales, deductions) stays out of scope.
-- Modelo 349 beyond services provided: purchases of services (key I), goods,
+- Modelo 349 beyond services provided and bought: goods (a purchase of goods is reported as a service today),
   rectifications of earlier periods, monthly returns with a warning when the
   EUR 50,000 quarterly threshold is crossed (Spain counts services in it; there
   is no annual option any more), a service/accrual date on incomes so the period

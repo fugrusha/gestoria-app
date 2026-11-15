@@ -23,25 +23,51 @@ const entity = (id: string): LegalEntity => ({
   irpf_regime: 'estimacion_directa_simplificada',
 });
 
-/** Deliberately not self-consistent (the total is not the sum of the rows): any client-side summing would show. */
+/**
+ * Deliberately not self-consistent (each total is not the sum of its rows, and nothing adds the two keys): any
+ * client-side summing would show. The German number is both a client (S) and a provider (I).
+ */
 const FIXTURE: Modelo349 = {
   period: '2026-T2',
   operadores: [
     { country: 'DE', vat_number: 'DE123456789', name: 'Acme GmbH', clave: 'S', base: '1500.00', operaciones: 2, revisar: false },
     { country: 'IE', vat_number: 'IE6388047V', name: 'Beta Ltd', clave: 'S', base: '800.00', operaciones: 1, revisar: false },
+    { country: 'DE', vat_number: 'DE123456789', name: 'Acme GmbH', clave: 'I', base: '250.00', operaciones: 1, revisar: false },
   ],
-  total_base: '999.99',
-  total_operadores: 2,
+  totales: [
+    { clave: 'S', base: '999.99', operadores: 2 },
+    { clave: 'I', base: '111.11', operadores: 1 },
+  ],
   revisar: [],
 };
 
-const EMPTY: Modelo349 = { period: '2026-T2', operadores: [], total_base: '0.00', total_operadores: 0, revisar: [] };
+const EMPTY: Modelo349 = {
+  period: '2026-T2',
+  operadores: [],
+  totales: [
+    { clave: 'S', base: '0.00', operadores: 0 },
+    { clave: 'I', base: '0.00', operadores: 0 },
+  ],
+  revisar: [],
+};
 
-const review = (reason: 'missing_country' | 'missing_vat_number' | 'vat_prefix_mismatch', n: number) => ({
-  income_id: `id-${n}`,
-  invoice_number: `INV-${n}`,
-  issue_date: '2026-04-15',
-  client_name: `Client ${n}`,
+type Reason = 'missing_country' | 'missing_vat_number' | 'vat_prefix_mismatch';
+
+const review = (reason: Reason, n: number) => ({
+  source: 'income' as const,
+  entry_id: `id-${n}`,
+  reference: `INV-${n}`,
+  date: '2026-04-15',
+  party_name: `Client ${n}`,
+  reason,
+});
+
+const gastoReview = (reason: Reason, n: number, reference: string | null = `P-${n}`) => ({
+  source: 'expense' as const,
+  entry_id: `gid-${n}`,
+  reference,
+  date: '2026-05-20',
+  party_name: `Provider ${n}`,
   reason,
 });
 
@@ -141,7 +167,14 @@ describe('Modelo349View', () => {
       const next = report('b');
       expect(yearOf(next)).toBe(year);
       expect(quarterOf(next)).toBe(quarter);
-      await flush(next, { ...FIXTURE, operadores: [FIXTURE.operadores[1]], total_operadores: 1, total_base: '800.00' });
+      await flush(next, {
+        ...FIXTURE,
+        operadores: [FIXTURE.operadores[1]],
+        totales: [
+          { clave: 'S', base: '800.00', operadores: 1 },
+          { clave: 'I', base: '0.00', operadores: 0 },
+        ],
+      });
       expect(rows().map((cells) => cells[2])).toEqual(['Beta Ltd']);
     });
   });
@@ -153,21 +186,32 @@ describe('Modelo349View', () => {
       expect(rows()).toEqual([
         ['DE Germany', 'DE123456789', 'Acme GmbH', 'S', '1,500.00'],
         ['IE Ireland', 'IE6388047V', 'Beta Ltd', 'S', '800.00'],
+        ['DE Germany', 'DE123456789', 'Acme GmbH', 'I', '250.00'],
       ]);
     });
 
-    it("shows the backend's total and operator count, not a sum of the rows", async () => {
+    it('shows one row for the same VAT number under each key, told apart by the key', async () => {
       await flush(await open(), FIXTURE);
 
-      const total = root.querySelector('table.operators tfoot tr')!;
-      expect(text(total.querySelector('th'))).toBe('Total · 2 operators');
-      expect(text(total.querySelector('td'))).toBe('€999.99');
-      expect(root.textContent).not.toContain('2,300.00');
+      const keys = rows()
+        .filter((cells) => cells[1] === 'DE123456789')
+        .map((cells) => cells[3]);
+      expect(keys).toEqual(['S', 'I']);
     });
 
-    it('counts a single operator in the singular', async () => {
-      await flush(await open(), { ...FIXTURE, operadores: [FIXTURE.operadores[0]], total_operadores: 1 });
-      expect(text(root.querySelector('table.operators tfoot th'))).toBe('Total · 1 operator');
+    it("shows the backend's total and operator count of each key, not a sum of the rows or of the keys", async () => {
+      await flush(await open(), FIXTURE);
+
+      const totals = [...root.querySelectorAll('table.operators tfoot tr')].map((row) => [
+        text(row.querySelector('th')),
+        text(row.querySelector('td')),
+      ]);
+      expect(totals).toEqual([
+        ['Total · Services provided (S) · 2 operators', '€999.99'],
+        ['Total · Services bought (I) · 1 operator', '€111.11'],
+      ]);
+      expect(root.textContent).not.toContain('2,300.00');
+      expect(root.textContent).not.toContain('1,111.10'); // the two totals added together
     });
 
     it('writes identifiers in the monospace style', async () => {
@@ -181,7 +225,11 @@ describe('Modelo349View', () => {
       await flush(await open(), EMPTY);
 
       expect(rows()).toEqual([['There are no intra-EU operations in this quarter.']]);
-      expect(text(root.querySelector('table.operators tfoot td'))).toBe('€0.00');
+      expect([...root.querySelectorAll('table.operators tfoot td.amount')].map(text)).toEqual(['€0.00', '€0.00']);
+      expect([...root.querySelectorAll('table.operators tfoot th')].map(text)).toEqual([
+        'Total · Services provided (S) · 0 operators',
+        'Total · Services bought (I) · 0 operators',
+      ]);
       expect(root.querySelector('[role=alert]')).toBeNull();
     });
 
@@ -251,33 +299,62 @@ describe('Modelo349View', () => {
         'Copy the amount of Acme GmbH',
         'Copy the NIF-IVA of Beta Ltd',
         'Copy the amount of Beta Ltd',
+        'Copy the NIF-IVA of Acme GmbH',
+        'Copy the amount of Acme GmbH',
       ]);
     });
   });
 
-  describe('incomes to review', () => {
+  describe('incomes and gastos to review', () => {
     const withReview = {
       ...FIXTURE,
       revisar: [review('missing_country', 1), review('missing_vat_number', 2), review('vat_prefix_mismatch', 3)],
     };
+    const items = () =>
+      [...root.querySelectorAll('.review tbody tr')].map((row) => [text(row.querySelector('th')), ...[...row.querySelectorAll('td')].map(text)]);
 
-    it('lists each income with its invoice, date, client and the reason in a sentence', async () => {
+    it('lists each income with its type, invoice, date, client and the reason in a sentence', async () => {
       await flush(await open(), withReview);
 
-      const items = [...root.querySelectorAll('.review tbody tr')].map((row) => [text(row.querySelector('th')), ...[...row.querySelectorAll('td')].map(text)]);
-      expect(items).toEqual([
-        ['INV-1', '15/04/2026', 'Client 1', "The client's country is missing."],
-        ['INV-2', '15/04/2026', 'Client 2', "The client's NIF-IVA is missing."],
-        ['INV-3', '15/04/2026', 'Client 3', "The NIF-IVA does not start with the prefix of the client's country."],
+      expect(items()).toEqual([
+        ['Income', 'INV-1', '15/04/2026', 'Client 1', "The client's country is missing."],
+        ['Income', 'INV-2', '15/04/2026', 'Client 2', "The client's NIF-IVA is missing."],
+        ['Income', 'INV-3', '15/04/2026', 'Client 3', "The NIF-IVA does not start with the prefix of the client's country."],
       ]);
       expect(root.textContent).not.toContain('missing_country');
-      expect(text(root.querySelector('.review p'))).toContain('Complete them in Ingresos');
+      expect(text(root.querySelector('.review p'))).toContain('Complete the incomes in Ingresos and the gastos in Gastos');
+    });
+
+    it('lists each gasto with the provider and its own wording, and a gasto without a number as such', async () => {
+      await flush(await open(), {
+        ...FIXTURE,
+        revisar: [
+          gastoReview('missing_country', 1),
+          gastoReview('missing_vat_number', 2, null),
+          gastoReview('vat_prefix_mismatch', 3),
+        ],
+      });
+
+      expect(items()).toEqual([
+        ['Gasto', 'P-1', '20/05/2026', 'Provider 1', "The provider's country is missing."],
+        ['Gasto', '— No invoice number', '20/05/2026', 'Provider 2', "The provider's NIF-IVA is missing."],
+        ['Gasto', 'P-3', '20/05/2026', 'Provider 3', "The NIF-IVA does not start with the prefix of the provider's country."],
+      ]);
+    });
+
+    it('shows an income and a gasto in the one list, as the backend ordered them', async () => {
+      await flush(await open(), { ...FIXTURE, revisar: [review('missing_country', 1), gastoReview('missing_country', 2)] });
+
+      expect(items().map((cells) => [cells[0], cells[3]])).toEqual([
+        ['Income', 'Client 1'],
+        ['Gasto', 'Provider 2'],
+      ]);
     });
 
     it('keeps them out of the operators and the total', async () => {
       await flush(await open(), withReview);
-      expect(rows().length).toBe(2);
-      expect(text(root.querySelector('table.operators tfoot td'))).toBe('€999.99');
+      expect(rows().length).toBe(3);
+      expect([...root.querySelectorAll('table.operators tfoot td.amount')].map(text)).toEqual(['€999.99', '€111.11']);
     });
 
     it('shows no review section when there is nothing to review', async () => {
@@ -294,8 +371,11 @@ describe('Modelo349View', () => {
     it('warns on an operator whose total is not positive, and still shows it', async () => {
       const flagged: Modelo349 = {
         ...EMPTY,
-        operadores: [{ country: 'FR', vat_number: 'FR12345678901', name: 'Zeta SAS', clave: 'S', base: '0.00', operaciones: 2, revisar: true }],
-        total_operadores: 1,
+        operadores: [{ country: 'FR', vat_number: 'FR12345678901', name: 'Zeta SAS', clave: 'I', base: '0.00', operaciones: 2, revisar: true }],
+        totales: [
+          { clave: 'S', base: '0.00', operadores: 0 },
+          { clave: 'I', base: '0.00', operadores: 1 },
+        ],
       };
       await flush(await open(), flagged);
 
@@ -317,23 +397,30 @@ describe('Modelo349View', () => {
       await flush(await open(), FIXTURE);
       const notice = text(root.querySelector('.notice'));
 
-      expect(notice).toContain('Only services you provided to EU businesses');
-      expect(notice).toContain('Purchases of services, goods and rectifications of earlier periods are not included');
+      expect(notice).toContain('Services you provided to and bought from EU businesses');
+      expect(notice).toContain('Goods and rectifications of earlier periods are not included');
       expect(notice).toContain('draft');
       expect(notice).toContain('not a filed return');
     });
 
-    it('says that incomes are placed by issue date whereas AEAT uses the accrual date', async () => {
+    it('says that purchases are taken as services', async () => {
       await flush(await open(), FIXTURE);
       expect(text(root.querySelector('.notice'))).toContain(
-        'Each income is placed in the quarter of its issue date; AEAT uses the date the IVA accrues, which can fall in another quarter.',
+        'Every reverse-charge gasto from an EU provider is reported as a service (key I), since the app does not tell goods from services.',
+      );
+    });
+
+    it('says that incomes and gastos are placed by their own date whereas AEAT uses the accrual date', async () => {
+      await flush(await open(), FIXTURE);
+      expect(text(root.querySelector('.notice'))).toContain(
+        'Each income is placed in the quarter of its issue date and each gasto in the quarter of its date; AEAT uses the date the IVA accrues, which can fall in another quarter.',
       );
     });
 
     it('says it in Spanish too', async () => {
       localStorage.removeItem(LOCALE_KEY);
       await flush(await open(), FIXTURE);
-      expect(text(root.querySelector('.notice'))).toContain('Cada ingreso se asigna al trimestre de su fecha de emisión; la AEAT usa la fecha de devengo');
+      expect(text(root.querySelector('.notice'))).toContain('Cada ingreso se asigna al trimestre de su fecha de emisión y cada gasto al de su fecha; la AEAT usa la fecha de devengo');
     });
 
     it('names the quarter it covers', async () => {
@@ -376,7 +463,7 @@ describe('Modelo349View', () => {
       await settle();
       await flush(backend.expectOne((r) => r.url.endsWith('/reports/modelo-349')), FIXTURE);
       expect(root.querySelector('[role=alert]')).toBeNull();
-      expect(rows().length).toBe(2);
+      expect(rows().length).toBe(3);
     });
   });
 
@@ -386,23 +473,33 @@ describe('Modelo349View', () => {
     it('reads in Spanish by default: labels, country names, grouping and dates', async () => {
       await flush(await open(), {
         ...FIXTURE,
-        revisar: [review('missing_country', 1), review('vat_prefix_mismatch', 2)],
+        revisar: [review('missing_country', 1), review('vat_prefix_mismatch', 2), gastoReview('missing_vat_number', 3)],
       });
 
       expect(rows()).toEqual([
         ['DE Alemania', 'DE123456789', 'Acme GmbH', 'S', '1.500,00'],
         ['IE Irlanda', 'IE6388047V', 'Beta Ltd', 'S', '800,00'],
+        ['DE Alemania', 'DE123456789', 'Acme GmbH', 'I', '250,00'],
       ]);
       const headers = [...root.querySelectorAll('table.operators thead th')].map(text);
       expect(headers.slice(0, 5)).toEqual(['País', 'NIF-IVA', 'Operador', 'Clave', 'Base imponible (€)']);
-      expect(text(root.querySelector('table.operators tfoot th'))).toBe('Total · 2 operadores');
-      expect(text(root.querySelector('table.operators tfoot td'))).toBe('999,99 €'); // `text` folds the non-breaking space into a plain one
-      expect(text(root.querySelector('.notice'))).toContain('Solo los servicios que has prestado a empresas de la UE');
+      expect([...root.querySelectorAll('table.operators tfoot th')].map(text)).toEqual([
+        'Total · Servicios prestados (S) · 2 operadores',
+        'Total · Servicios adquiridos (I) · 1 operador',
+      ]);
+      // `text` folds the non-breaking space into a plain one
+      expect([...root.querySelectorAll('table.operators tfoot td.amount')].map(text)).toEqual(['999,99 €', '111,11 €']);
+      expect(text(root.querySelector('.notice'))).toContain('Los servicios que has prestado a empresas de la UE y los que les has comprado');
+      expect(text(root.querySelector('.notice'))).toContain('se declara como servicio (clave I)');
       expect(text(root.querySelector('.notice'))).toContain('borrador');
-      const reasons = [...root.querySelectorAll('.review tbody tr')].map((row) => [text(row.querySelector('td')), text(row.querySelectorAll('td')[2])]);
+      const reasons = [...root.querySelectorAll('.review tbody tr')].map((row) => {
+        const cells = [...row.querySelectorAll('td')].map(text);
+        return [text(row.querySelector('th')), cells[1], cells[3]];
+      });
       expect(reasons).toEqual([
-        ['15/04/2026', 'Falta el país del cliente.'],
-        ['15/04/2026', 'El NIF-IVA no empieza por el prefijo del país del cliente.'],
+        ['Ingreso', '15/04/2026', 'Falta el país del cliente.'],
+        ['Ingreso', '15/04/2026', 'El NIF-IVA no empieza por el prefijo del país del cliente.'],
+        ['Gasto', '20/05/2026', 'Falta el NIF-IVA del proveedor.'],
       ]);
     });
 

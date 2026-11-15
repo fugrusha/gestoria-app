@@ -127,25 +127,39 @@ autónomo in estimación directa simplificada; treat output as a draft to check
 before filing.
 
 **Modelo 349** (`compute_modelo_349` in the same module; recapitulative
-statement of intra-EU operations) covers only services the entity *provides*
-(operator key S), by quarter of the income's issue date. There is no operation
+statement of intra-EU operations) covers services the entity *provides*
+(operator key S, from incomes, by quarter of the issue date) and services it
+*buys* (key I, from gastos, by quarter of `expense_date`). There is no operation
 type for it: an income is on the 349 when it is `non_subject`, its
 `client_country` (ISO alpha-2, optional, `Income.client_country`) is an EU
 member other than ES, and its `client_tax_id` carries that country's VAT
 prefix (`app/core/eu.py`; Greece is `GR` but its prefix is `EL`; the UK and
-Northern Ireland are not EU for services). Incomes are grouped by country and
-normalised VAT number (upper case, no spaces/dots/hyphens). A non-subject
-income that might belong but can't be placed (no country, no VAT number,
-prefix mismatch) goes in `revisar` and is never counted or silently dropped;
-an operator whose net is zero or negative is shown with `revisar: true`,
-since a correction should be a rectification. The API refuses a
+Northern Ireland are not EU for services). A gasto is on it (key I) by the exact
+mirror: `reverse_charge`, `provider_country` an EU member other than ES, `provider_tax_id`
+with that prefix; one classifier (`_classify_intra_eu`) serves both, taking the qualifying
+operation type. Taxable and exempt gastos, and reverse-charge ones from Spain or outside the
+EU, are neither counted nor flagged. Every qualifying gasto is taken as a *service*: the app has
+no goods flag, so a purchase of goods would be reported as key I instead of A. Entries are
+grouped by key, country and normalised VAT number (upper case, no spaces/dots/hyphens), so a
+counterparty that is both client and provider is two operators (S, then I). An entry that might
+belong but can't be placed (no country, no VAT number, prefix mismatch) goes in `revisar`, one list
+for incomes and gastos (`source`, `entry_id`, `reference`, `date`, `party_name`, `reason`; the
+reference of a gasto may be null) ordered by date then reference, and is never counted or silently
+dropped; an operator whose net is zero or negative is shown with `revisar: true`, since a correction
+should be a rectification. The report carries `totales`, one base and operator count per key (always
+both S and I), never a figure that adds the two keys; the key I total never exceeds the 303's
+`inversion_sujeto_pasivo_gastos` (equal when every reverse-charge gasto qualifies). The API refuses a
 `client_tax_id` whose leading letters disagree with `client_country`, judged
 on the merged values on PATCH; a tax id with no letters is kept as given.
-Not modeled: purchases of services (key I), goods, rectifications of earlier
+Not modeled: goods, rectifications of earlier
 periods, monthly returns and the EUR 50,000 threshold that forces them (the
 annual option no longer exists), a separate accrual date (the period is by
-issue date; AEAT uses the date the IVA accrues), the AEAT upload file, VIES
-checks. See `openspec/changes/add-modelo-349/` and
+issue date or `expense_date`; AEAT uses the date the IVA accrues), the AEAT upload file, VIES
+checks. Key I was read against RIVA art. 79.1.4.º and AEAT's manual; still unverified: a provider
+with no VAT number, which state's rule dates a purchase's accrual, and netting of provider credit notes.
+The libro registro's clave `09` is a close but separate population (a gasto the libro cannot write,
+for example an invoice number over 40 characters, still counts here). See `openspec/changes/add-modelo-349/`,
+`openspec/changes/add-modelo-349-purchases/` and
 `ai-docs/modelo-349-research.md` for what is and isn't verified against AEAT.
 
 **Asset purchase link** (`Asset.expense_id`, nullable and unique): a purchase that is an asset
@@ -353,11 +367,11 @@ takes unsigned input); the value shown is always the backend's amount, only form
 303 does not carry negative results forward, and the views say so.
 
 The 349 view (`modelo-349-view`) is a table of operators from the backend
-(country code and name, VAT number in `.mono`, name, key S, base) with the
-backend's total and operator count; each row has copy buttons for the VAT
-number and the base (`formatAeat`, so `1500,00`). Incomes the backend could not
-place appear in a separate "to review" notice with a sentence per reason
-(`m349.reason.<reason>`), and an operator with `revisar: true` keeps its row with
+(country code and name, VAT number in `.mono`, name, key S or I, base) with the
+backend's total and operator count of each key (`totales`, two footer rows, never added together); each row has copy buttons for the VAT
+number and the base (`formatAeat`, so `1500,00`). Incomes and gastos the backend could not
+place appear in one "to review" notice with a sentence per reason
+(`m349.reason.<reason>` for an income, `m349.reasonExpense.<reason>` for a gasto, chosen by `source`), and an operator with `revisar: true` keeps its row with
 a warning. The income dialog has an optional client-country select (EU members
 first, then the rest, names from `Intl.DisplayNames` via `core/countries.ts`) and
 hints the VAT prefix of an EU country other than Spain; `EU_VAT_PREFIX` in

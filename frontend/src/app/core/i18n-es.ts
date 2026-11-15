@@ -422,9 +422,13 @@ export const ES = {
 
   'm349.lede': 'Resumen de operaciones intracomunitarias',
   'm349.scope':
-    'Solo los servicios que has prestado a empresas de la UE, del {{start}} al {{end}}. No incluye compras de servicios, entregas de bienes ni rectificaciones de periodos anteriores.',
+    'Los servicios que has prestado a empresas de la UE y los que les has comprado, del {{start}} al {{end}}. No incluye entregas de bienes ni rectificaciones de periodos anteriores.',
   'm349.quarterNote':
-    'Cada ingreso se asigna al trimestre de su fecha de emisión; la AEAT usa la fecha de devengo, que puede caer en otro trimestre.',
+    'Cada ingreso se asigna al trimestre de su fecha de emisión y cada gasto al de su fecha; la AEAT usa la fecha de devengo, que puede caer en otro trimestre.',
+  'm349.purchasesNote':
+    'Todo gasto con inversión del sujeto pasivo de un proveedor de la UE se declara como servicio (clave I), porque la aplicación no distingue bienes de servicios.',
+  'm349.key.S': 'Servicios prestados (S)',
+  'm349.key.I': 'Servicios adquiridos (I)',
   'm349.figures': 'Operadores del Modelo 349',
   'm349.col.country': 'País',
   'm349.col.vat': 'NIF-IVA',
@@ -441,13 +445,21 @@ export const ES = {
   'm349.copyBase': 'Copiar la base de {{name}}',
   'm349.copied': 'Copiado: {{value}}',
   'm349.copyFailed': 'No se ha podido copiar el valor. Selecciónalo y cópialo a mano.',
-  'm349.review.title': 'Ingresos por revisar',
+  'm349.review.title': 'Ingresos y gastos por revisar',
   'm349.review.lede':
-    'Estos ingresos no sujetos podrían ir en el Modelo 349, pero todavía no se pueden asignar a un operador y no se cuentan. Complétalos en Ingresos.',
+    'Estos ingresos no sujetos y gastos con inversión del sujeto pasivo podrían ir en el Modelo 349, pero todavía no se pueden asignar a un operador y no se cuentan. Completa los ingresos en Ingresos y los gastos en Gastos.',
+  'm349.review.source': 'Tipo',
+  'm349.review.source.income': 'Ingreso',
+  'm349.review.source.expense': 'Gasto',
+  'm349.review.party': 'Cliente o proveedor',
+  'm349.review.noNumber': 'Sin número de factura',
   'm349.review.reason': 'Motivo',
   'm349.reason.missing_country': 'Falta el país del cliente.',
   'm349.reason.missing_vat_number': 'Falta el NIF-IVA del cliente.',
   'm349.reason.vat_prefix_mismatch': 'El NIF-IVA no empieza por el prefijo del país del cliente.',
+  'm349.reasonExpense.missing_country': 'Falta el país del proveedor.',
+  'm349.reasonExpense.missing_vat_number': 'Falta el NIF-IVA del proveedor.',
+  'm349.reasonExpense.vat_prefix_mismatch': 'El NIF-IVA no empieza por el prefijo del país del proveedor.',
 
   'm390.lede': 'Resumen anual del IVA',
   'm390.scope':

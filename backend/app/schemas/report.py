@@ -59,7 +59,7 @@ class Modelo390Summary(BaseModel):
 
 
 class Modelo349ReviewReason(StrEnum):
-    """Why a non-subject income could not be placed on Modelo 349 without the user's help."""
+    """Why an income or a gasto could not be placed on Modelo 349 without the user's help."""
 
     MISSING_COUNTRY = "missing_country"
     MISSING_VAT_NUMBER = "missing_vat_number"
@@ -71,26 +71,38 @@ class Modelo349Operator(BaseModel):
     # Normalised: upper case, no spaces, dots or hyphens, with the country's VAT prefix.
     vat_number: str
     name: str
-    # Only services provided (S) are modelled; a field so other keys can be added later.
-    clave: Literal["S"]
+    # S: services the entity provides (incomes). I: services it buys (gastos).
+    clave: Literal["S", "I"]
     base: Decimal
     operaciones: int
     # The operator's total is zero or negative: AEAT takes such a correction as a rectification.
     revisar: bool
 
 
+class Modelo349Total(BaseModel):
+    """The operators of one key. Never added across keys: S and I are different declarations of IVA."""
+
+    clave: Literal["S", "I"]
+    base: Decimal
+    operadores: int
+
+
 class Modelo349ReviewItem(BaseModel):
-    income_id: uuid.UUID
-    invoice_number: str
-    issue_date: date
-    client_name: str
+    """An income (key S) or a gasto (key I) left out of every operator until the user completes it."""
+
+    source: Literal["income", "expense"]
+    entry_id: uuid.UUID
+    # The invoice number: always there for an income, optional for a gasto.
+    reference: str | None
+    date: date
+    # The client of an income, the provider of a gasto.
+    party_name: str
     reason: Modelo349ReviewReason
 
 
 class Modelo349Summary(BaseModel):
     period: str
     operadores: list[Modelo349Operator]
-    total_base: Decimal
-    total_operadores: int
-    # Incomes left out of every operator until the user completes them.
+    # Always one entry for S and one for I, zero when the key has no operators.
+    totales: list[Modelo349Total]
     revisar: list[Modelo349ReviewItem]

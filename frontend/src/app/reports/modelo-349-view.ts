@@ -15,7 +15,7 @@ import { PeriodSelector } from './period-selector';
 import { QUARTER_END, QUARTER_START, defaultPeriod } from './period';
 import { ReportsData } from './reports-data';
 
-/** Modelo 349 for the services the entity provided to EU businesses (operator key S). */
+/** Modelo 349: the services the entity provided to EU businesses (operator key S) and bought from them (key I). */
 @Component({
   selector: 'app-modelo-349-view',
   imports: [MatButtonModule, MatIconModule, MatProgressSpinnerModule, MoneyPipe, PeriodSelector, TranslatePipe],

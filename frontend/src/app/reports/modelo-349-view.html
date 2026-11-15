@@ -6,8 +6,9 @@
 <app-period-selector [(period)]="period" (periodChange)="copied.set('')" />
 
 <div class="notice info">
-  <p class="num">{{ 'm349.scope' | t: scope() }}</p>
+  <p>{{ 'm349.scope' | t: scope() }}</p>
   <p>{{ 'm349.quarterNote' | t }}</p>
+  <p>{{ 'm349.purchasesNote' | t }}</p>
   <p>{{ 'report.draft' | t }}</p>
 </div>
 
@@ -29,7 +30,7 @@
       </tr>
     </thead>
     <tbody>
-      @for (operator of figures.operadores; track operator.country + operator.vat_number) {
+      @for (operator of figures.operadores; track operator.clave + operator.country + operator.vat_number) {
         <tr [class.flagged]="operator.revisar">
           <td>
             <span class="mono">{{ operator.country }}</span>&ngsp;<span class="country-name">{{ country(operator.country) }}</span>
@@ -43,7 +44,7 @@
               </span>
             }
           </td>
-          <td class="mono">{{ operator.clave }}</td>
+          <td class="mono" [attr.title]="'m349.key.' + operator.clave | t">{{ operator.clave }}</td>
           <td class="amount num">{{ operator.base | money }}</td>
           <td class="copy-cell">
             <button
@@ -71,13 +72,16 @@
       }
     </tbody>
     <tfoot>
-      <tr class="total">
-        <th scope="row" colspan="4">
-          {{ 'm349.total' | t }} · <span class="num">{{ 'm349.operators' | t: { count: figures.total_operadores } }}</span>
-        </th>
-        <td class="amount num">{{ figures.total_base | money: true }}</td>
-        <td></td>
-      </tr>
+      @for (total of figures.totales; track total.clave) {
+        <tr class="total">
+          <th scope="row" colspan="4">
+            {{ 'm349.total' | t }} · {{ 'm349.key.' + total.clave | t }} ·
+            <span class="num">{{ 'm349.operators' | t: { count: total.operadores } }}</span>
+          </th>
+          <td class="amount num">{{ total.base | money: true }}</td>
+          <td></td>
+        </tr>
+      }
     </tfoot>
   </table>
   <p class="copied" role="status">{{ copied() }}</p>
@@ -89,19 +93,33 @@
       <table class="figures" [attr.aria-label]="'m349.review.title' | t">
         <thead>
           <tr>
+            <th scope="col">{{ 'm349.review.source' | t }}</th>
             <th scope="col">{{ 'incomes.col.invoice' | t }}</th>
             <th scope="col">{{ 'field.date' | t }}</th>
-            <th scope="col">{{ 'incomes.col.client' | t }}</th>
+            <th scope="col">{{ 'm349.review.party' | t }}</th>
             <th scope="col">{{ 'm349.review.reason' | t }}</th>
           </tr>
         </thead>
         <tbody>
-          @for (item of figures.revisar; track item.income_id) {
+          @for (item of figures.revisar; track item.source + item.entry_id) {
             <tr>
-              <th scope="row" class="mono">{{ item.invoice_number }}</th>
-              <td class="num">{{ formatDate(item.issue_date) }}</td>
-              <td>{{ item.client_name }}</td>
-              <td>{{ 'm349.reason.' + item.reason | t }}</td>
+              <th scope="row">{{ 'm349.review.source.' + item.source | t }}</th>
+              <td class="mono">
+                @if (item.reference) {
+                  {{ item.reference }}
+                } @else {
+                  <span aria-hidden="true">—</span>&ngsp;<span class="visually-hidden">{{ 'm349.review.noNumber' | t }}</span>
+                }
+              </td>
+              <td class="num">{{ formatDate(item.date) }}</td>
+              <td>{{ item.party_name }}</td>
+              <td>
+                @if (item.source === 'income') {
+                  {{ 'm349.reason.' + item.reason | t }}
+                } @else {
+                  {{ 'm349.reasonExpense.' + item.reason | t }}
+                }
+              </td>
             </tr>
           }
         </tbody>

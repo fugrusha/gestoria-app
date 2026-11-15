@@ -38,8 +38,10 @@ const eu349 = (period: string): Modelo349 => ({
   operadores: [
     { country: 'DE', vat_number: 'DE123456789', name: 'Acme GmbH', clave: 'S', base: '1500.00', operaciones: 2, revisar: false },
   ],
-  total_base: '1500.00',
-  total_operadores: 1,
+  totales: [
+    { clave: 'S', base: '1500.00', operadores: 1 },
+    { clave: 'I', base: '0.00', operadores: 0 },
+  ],
   revisar: [],
 });
 

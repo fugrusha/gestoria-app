@@ -421,9 +421,13 @@ export const EN: Record<TranslationKey, string> = {
 
   'm349.lede': 'Summary of intra-EU operations',
   'm349.scope':
-    'Only services you provided to EU businesses, {{start}} to {{end}}. Purchases of services, goods and rectifications of earlier periods are not included.',
+    'Services you provided to and bought from EU businesses, {{start}} to {{end}}. Goods and rectifications of earlier periods are not included.',
   'm349.quarterNote':
-    'Each income is placed in the quarter of its issue date; AEAT uses the date the IVA accrues, which can fall in another quarter.',
+    'Each income is placed in the quarter of its issue date and each gasto in the quarter of its date; AEAT uses the date the IVA accrues, which can fall in another quarter.',
+  'm349.purchasesNote':
+    'Every reverse-charge gasto from an EU provider is reported as a service (key I), since the app does not tell goods from services.',
+  'm349.key.S': 'Services provided (S)',
+  'm349.key.I': 'Services bought (I)',
   'm349.figures': 'Modelo 349 operators',
   'm349.col.country': 'Country',
   'm349.col.vat': 'NIF-IVA',
@@ -440,13 +444,21 @@ export const EN: Record<TranslationKey, string> = {
   'm349.copyBase': 'Copy the amount of {{name}}',
   'm349.copied': 'Copied: {{value}}',
   'm349.copyFailed': 'The value could not be copied. Select it and copy it by hand.',
-  'm349.review.title': 'Incomes to review',
+  'm349.review.title': 'Incomes and gastos to review',
   'm349.review.lede':
-    'These non-subject incomes might belong on the Modelo 349, but cannot be assigned to an operator yet and are not counted. Complete them in Ingresos.',
+    'These non-subject incomes and reverse-charge gastos might belong on the Modelo 349, but cannot be assigned to an operator yet and are not counted. Complete the incomes in Ingresos and the gastos in Gastos.',
+  'm349.review.source': 'Type',
+  'm349.review.source.income': 'Income',
+  'm349.review.source.expense': 'Gasto',
+  'm349.review.party': 'Client or provider',
+  'm349.review.noNumber': 'No invoice number',
   'm349.review.reason': 'Reason',
   'm349.reason.missing_country': "The client's country is missing.",
   'm349.reason.missing_vat_number': "The client's NIF-IVA is missing.",
   'm349.reason.vat_prefix_mismatch': "The NIF-IVA does not start with the prefix of the client's country.",
+  'm349.reasonExpense.missing_country': "The provider's country is missing.",
+  'm349.reasonExpense.missing_vat_number': "The provider's NIF-IVA is missing.",
+  'm349.reasonExpense.vat_prefix_mismatch': "The NIF-IVA does not start with the prefix of the provider's country.",
 
   'm390.lede': 'Annual IVA summary',
   'm390.scope':

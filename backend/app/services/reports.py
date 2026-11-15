@@ -19,6 +19,7 @@ from app.schemas.report import (
     Modelo349ReviewItem,
     Modelo349ReviewReason,
     Modelo349Summary,
+    Modelo349Total,
     Modelo390Summary,
 )
 from app.services.amortization import year_to_date_amortization
@@ -220,71 +221,120 @@ def _load_incomes(db: Session, entity_id: uuid.UUID, start: date, end: date) -> 
     )
 
 
-def _classify_349(income: Income) -> tuple[str, str] | Modelo349ReviewReason | None:
-    """Where a non-subject income stands for Modelo 349 (services provided, key S).
+def _load_expenses(db: Session, entity_id: uuid.UUID, start: date, end: date) -> list[Expense]:
+    """Gastos dated in [start, end), oldest first (creation order breaks same-day ties)."""
+    return list(
+        db.scalars(
+            select(Expense)
+            .where(Expense.entity_id == entity_id, Expense.expense_date >= start, Expense.expense_date < end)
+            .order_by(Expense.expense_date, Expense.created_at)
+        )
+    )
 
-    Returns the (country, normalised VAT number) of its operator, the reason it needs the user's
-    attention, or None when it is simply not an intra-EU operation (not non-subject, or a client
-    in Spain or outside the EU).
+
+def _classify_intra_eu(
+    operation_type: OperationType, country: str | None, tax_id: str | None, qualifying: OperationType
+) -> tuple[str, str] | Modelo349ReviewReason | None:
+    """Where an entry stands for Modelo 349, the same rule for both keys.
+
+    `qualifying` is the operation type that makes an entry a candidate: non-subject for the services
+    provided (key S), reverse charge for the services bought (key I). Returns the (country, normalised
+    VAT number) of its operator, the reason it needs the user's attention, or None when it is simply
+    not an intra-EU operation (another operation type, or a party in Spain or outside the EU).
     """
-    if income.operation_type != OperationType.NON_SUBJECT:
+    if operation_type != qualifying:
         return None
-    if income.client_country is None:
+    if country is None:
         return Modelo349ReviewReason.MISSING_COUNTRY
-    if not is_foreign_eu(income.client_country):
+    if not is_foreign_eu(country):
         return None
-    vat_number = normalise_vat(income.client_tax_id or "")
+    vat_number = normalise_vat(tax_id or "")
     if not vat_number:
         return Modelo349ReviewReason.MISSING_VAT_NUMBER
-    if not has_vat_prefix(income.client_country, vat_number):
+    if not has_vat_prefix(country, vat_number):
         return Modelo349ReviewReason.VAT_PREFIX_MISMATCH
-    return income.client_country, vat_number
+    return country, vat_number
+
+
+def _classify_349(income: Income) -> tuple[str, str] | Modelo349ReviewReason | None:
+    """Where an income stands for Modelo 349 (services provided, key S)."""
+    return _classify_intra_eu(
+        income.operation_type, income.client_country, income.client_tax_id, OperationType.NON_SUBJECT
+    )
+
+
+def _classify_349_expense(expense: Expense) -> tuple[str, str] | Modelo349ReviewReason | None:
+    """Where a gasto stands for Modelo 349 (services bought, key I)."""
+    return _classify_intra_eu(
+        expense.operation_type, expense.provider_country, expense.provider_tax_id, OperationType.REVERSE_CHARGE
+    )
 
 
 def compute_modelo_349(db: Session, entity_id: uuid.UUID, year: int, quarter: int) -> Modelo349Summary:
-    """Services provided to EU businesses in the quarter, one operator per client VAT number.
+    """EU services provided (key S) and bought (key I) in the quarter, one operator per key and VAT number.
 
-    The quarter is that of the income's issue date. Incomes that might belong but cannot be
-    placed are listed for review and never counted.
+    The quarter is that of the income's issue date and of the gasto's date. Entries that might
+    belong but cannot be placed are listed for review and never counted. Every qualifying gasto is
+    taken as a service: the app does not tell goods from services.
     """
     start, end = _quarter_bounds(year, quarter)
-    operators: dict[tuple[str, str], list[Income]] = {}
+    operators: dict[tuple[str, str, str], list[Income | Expense]] = {}
     review: list[Modelo349ReviewItem] = []
     for income in _load_incomes(db, entity_id, start, end):
         placed = _classify_349(income)
         if isinstance(placed, tuple):
-            operators.setdefault(placed, []).append(income)
+            operators.setdefault(("S", *placed), []).append(income)
         elif placed is not None:
             review.append(
                 Modelo349ReviewItem(
-                    income_id=income.id,
-                    invoice_number=income.invoice_number,
-                    issue_date=income.issue_date,
-                    client_name=income.client_name,
+                    source="income",
+                    entry_id=income.id,
+                    reference=income.invoice_number,
+                    date=income.issue_date,
+                    party_name=income.client_name,
+                    reason=placed,
+                )
+            )
+    for expense in _load_expenses(db, entity_id, start, end):
+        placed = _classify_349_expense(expense)
+        if isinstance(placed, tuple):
+            operators.setdefault(("I", *placed), []).append(expense)
+        elif placed is not None:
+            review.append(
+                Modelo349ReviewItem(
+                    source="expense",
+                    entry_id=expense.id,
+                    reference=expense.invoice_number,
+                    date=expense.expense_date,
+                    party_name=expense.provider_name,
                     reason=placed,
                 )
             )
 
     operadores = []
-    for (country, vat_number), incomes in sorted(operators.items()):
-        base = sum((income.base_amount for income in incomes), Decimal("0.00"))
+    # Services provided (S) before services bought (I), then by country and VAT number.
+    for (clave, country, vat_number), entries in sorted(operators.items(), key=lambda item: ("SI".index(item[0][0]), *item[0][1:])):
+        base = sum((entry.base_amount for entry in entries), Decimal("0.00"))
+        latest = entries[-1]  # the latest entry, as loaded oldest first
         operadores.append(
             Modelo349Operator(
                 country=country,
                 vat_number=vat_number,
-                name=incomes[-1].client_name,  # the latest income, as loaded oldest first
-                clave="S",
+                name=latest.client_name if isinstance(latest, Income) else latest.provider_name,
+                clave=clave,
                 base=money(base),
-                operaciones=len(incomes),
+                operaciones=len(entries),
                 revisar=base <= 0,
             )
         )
-    review.sort(key=lambda item: (item.issue_date, item.invoice_number))
+    review.sort(key=lambda item: (item.date, item.reference or "", item.source))
 
-    return Modelo349Summary(
-        period=f"{year}-T{quarter}",
-        operadores=operadores,
-        total_base=money(sum((operator.base for operator in operadores), Decimal("0.00"))),
-        total_operadores=len(operadores),
-        revisar=review,
-    )
+    totales = [
+        Modelo349Total(
+            clave=clave,
+            base=money(sum((o.base for o in operadores if o.clave == clave), Decimal("0.00"))),
+            operadores=sum(1 for o in operadores if o.clave == clave),
+        )
+        for clave in ("S", "I")
+    ]
+    return Modelo349Summary(period=f"{year}-T{quarter}", operadores=operadores, totales=totales, revisar=review)

@@ -1,7 +1,8 @@
 # Modelo 349 research (services supplied to EU businesses, key "S")
 
 Scope: an autónomo in IVA régimen general (CNAE 6210) who supplies services to businesses in other EU
-member states (operator key **S**). Out of scope: purchases of services (key I), goods, Modelo 100.
+member states (operator key **S**). Purchases of services (key I) are researched in their own section near the end.
+Out of scope: goods, Modelo 100.
 
 Researched 2026-10-31 from primary sources only. Statements that no primary source confirms are marked
 **UNVERIFIED** and listed again at the end.
@@ -355,8 +356,96 @@ having one.**
 - A flag should distinguish "credit note refers to an invoice of an earlier period" (needs a rectification record)
   from "net zero in same period" (netting).
 
+---
+
+## Key I (purchases of services), researched 2026-11-15
+
+Scope: services the entity **buys** from a business established in another EU member state, reported under
+operator key **I** (adquisiciones intracomunitarias de servicios). Read from the BOE consolidated RIVA (art. 79 and
+80, downloaded 2026-11-15), AEAT-INSTR (re-read) and AEAT-MANUAL "Contenido" (page shows "Página actualizada:
+29/septiembre/2026"). Goods (key A) stay out of scope.
+
+### I.1 Conditions for key I
+
+**Answer.** RIVA art. 79.1.4.º (as amended by RD 1171/2023, in force 1.1.2024): "se considerarán adquisiciones
+intracomunitarias de servicios las prestaciones de servicios **sujetas y no exentas en el territorio de aplicación del
+Impuesto** que sean prestadas por un empresario o profesional cuya sede de actividad económica o establecimiento
+permanente desde el que las preste o, en su defecto, el lugar de su domicilio o residencia habitual, se encuentre en la
+Comunidad pero fuera del territorio de aplicación del Impuesto **y el sujeto pasivo sea el destinatario**." So key I needs
+all of: (a) the service is taxable and not exempt in Spain; (b) the provider is established in the EU but not in Spain;
+(c) the recipient is the person liable for the IVA (reverse charge).
+
+Contrast with key S: S is defined by the service **not** being localised in Spain; I by it **being** localised in Spain.
+The provider's nationality does not matter, its establishment does.
+
+AEAT-MANUAL adds that condition (c) "excluye del modelo 349 los servicios de intermediación en el arrendamiento de
+inmuebles" (there the provider charges Spanish IVA and the recipient is not the taxable person). The app stores such a
+purchase as taxable, not reverse charge, so it never reaches the report.
+
+What is excluded for the app's data:
+- A **taxable** or **exempt** gasto: fails (a) or (c). The app stores exempt as its own operation type.
+- A reverse-charge gasto whose provider is in **Spain**: fails (b). Domestic reverse charge is not intra-EU.
+- A reverse-charge gasto whose provider is **outside the EU** (US, GB, CH, ...): fails (b). The UK is a third country
+  since 1.1.2021 and AEAT-INSTR (Brexit section) says keys S and I accept neither the GB nor the XI prefix.
+- Services subject to Spanish IVA under the special localisation rules of art. 70 LIVA are **not** excluded: key I looks
+  at Spanish localisation, so an art. 70 service from an EU provider that is taxable in Spain with reverse charge is
+  key I. Whether such a gasto is correctly entered as reverse charge is the user's call (the app does not know art. 70
+  cases). This differs from key S, where art. 70 cases may fall out.
+
+The AEAT-INSTR wording of the same article is older and shorter ("sometidas a gravamen en el TAI", no mention of the
+recipient being liable); the BOE text is the one to follow.
+
+**Source(s).** RIVA art. 79.1.4.º; AEAT-MANUAL "Contenido" A and B (clave I); AEAT-INSTR "Operaciones a declarar" 4.º, the
+type 2 record key table (position 133: "I: Adquisiciones intracomunitarias de servicios localizadas en el TAI prestadas por
+empresarios o profesionales establecidos en otros EM cuyo destinatario es el declarante") and Brexit section.
+
+### I.2 Provider without a VAT number
+
+**Answer.** Not stated. Art. 79.1.4.º does not require the provider to hold a VAT number, but art. 80.1.1.º requires "los
+datos de identificación de los ... prestadores" and the type 2 record has a mandatory 17-character NIF-IVA field (country
+code plus number; the country table has no Spanish row and Greece is `EL`, see section 2). Whether an EU provider with no
+VAT number (a small business under a franchise scheme invoicing without VAT) is reported, and with what identification,
+is **UNVERIFIED**. The app lists such a gasto for review (missing VAT number); nothing contradicts that.
+
+### I.3 Period for a purchase
+
+**Answer.** Same rule as for S: RIVA art. 80.3, "el período de declaración en el que se hayan devengado" (AEAT-INSTR
+and AEAT-MANUAL section C repeat it). The text says nothing different for key I, and it names neither the invoice date nor
+the date the invoice is received. For a reverse-charge service bought in Spain the accrual is under Spanish law (LIVA
+art. 75, read in section 6 above), so unlike S the "which state's rule" question is less open: the service is taxable in
+Spain. That reading is an inference, not a statement in the sources: **UNVERIFIED**. The app uses `expense_date`, which
+is a proxy for the accrual date, as for incomes (section 6, item (d)).
+
+### I.4 Credit notes from the provider
+
+**Answer.** Same mechanics as S and written for both ("destinatario de los bienes o servicios"): a correction in a later
+period is entered in the declaration of the period in which it was notified to the recipient (RIVA art. 80.3, last
+paragraph); same-period corrections are netted into the one record per key and period (AEAT-MANUAL "Rectificaciones",
+read for key S). Whether the manual's netting example is meant to hold for key I: no source says otherwise, but the examples
+use key S, so for I it is an inference, **UNVERIFIED**. A zero or negative net: same open question as for S (section 7).
+
+### I.5 Same counterparty under both keys
+
+**Answer.** Operations are accumulated "por clave de operación" per operator and period (AEAT-MANUAL B; "se hará un solo
+apunte" per operator for key I), so a counterparty that is both client and provider appears as two records, one with key S
+and one with key I. Confirmed by the wording; no source shows the two-record case explicitly.
+
+### Verdict against `design.md` and the specs
+
+- Rule "reverse charge + EU country other than ES + provider VAT number with matching prefix": **CONFIRMED** as
+  necessary and the app's mirror. Not proven sufficient: the app cannot know whether the purchase is goods (key A) rather
+  than services, which the proposal already assumes away.
+- Grouping by key, country and VAT number: **CONFIRMED**.
+- Period by `expense_date`: accrual date is the rule; `expense_date` is a proxy, the same stated assumption as for incomes.
+- No source contradicts the mirror rule, so the artifacts need no change before the code is written.
+
 ## Unverified items
 
+- [ ] Key I: a provider established in the EU with no VAT number (franchise scheme): reported at all, and with what
+      identification? The app flags it for review.
+- [ ] Key I: that the accrual date of a reverse-charge purchase follows Spanish LIVA art. 75 (inference, not stated for I).
+- [ ] Key I: provider credit notes netted in the same quarter and a zero net: the manual's examples are for key S only.
+- [ ] Key I: a purchase of goods entered as reverse charge would be key A, not I; the app has no goods flag.
 - [ ] Web form: how the NIF operador is entered (single field with prefix, or separate country code), and whether spaces
       or hyphens are accepted (AEAT-FORM does not say; only the manual example `PT123456789`).
 - [ ] Web form: how amounts with cents are typed ("1500,00" vs "1500.00"); the file layout is clear, the form is not.
