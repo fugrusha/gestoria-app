@@ -75,6 +75,17 @@ against modern `bcrypt` releases.
   which casilla of the AEAT form it goes into, so it can be copied into the Sede Electrónica
   without looking the box up. Casillas not yet verified against AEAT's instructions stay unlabelled
   rather than guessed.
+- **Import a libro registro Excel file into the ledgers**: the inverse of the export. Upload the
+  AEAT-format `.xlsx` that ContaSimple produces (sheets `EXPEDIDAS_INGRESOS`, `RECIBIDAS_GASTOS` and
+  `BIENES-INVERSION`; a sample is in `ai-docs/excel-examples/`) and create the entity's incomes, gastos and
+  bienes from its rows, so existing history can move over without retyping. Open questions for the design:
+  a preview with per-row problems before anything is saved (as the export lists what it cannot place);
+  duplicate handling on a re-import (the income invoice number is unique per entity; gastos have no unique
+  key); mapping AEAT's `I..` / `G..` concept codes back to the ContaSimple accounts (the export's table
+  goes the other way and is our judgement, so some accounts are ambiguous); recovering the operation type
+  and the IVA/IRPF rates from the row's calificación, clave and amounts; and the bienes sheet, which the
+  export does not write yet. Reuses the derivation knowledge in `app/services/libro_registro.py` and
+  `ai-docs/libro-registro-research.md`, and should be all-or-nothing per file.
 
 ## Phase 2 — AEAT export upgrade + AI assistant
 
