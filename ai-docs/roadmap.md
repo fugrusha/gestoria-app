@@ -86,6 +86,14 @@ against modern `bcrypt` releases.
   and the IVA/IRPF rates from the row's calificación, clave and amounts; and the bienes sheet, which the
   export does not write yet. Reuses the derivation knowledge in `app/services/libro_registro.py` and
   `ai-docs/libro-registro-research.md`, and should be all-or-nothing per file.
+- **Add and edit ingresos and gastos on a page, not in a modal dialog**: the create/edit dialogs have
+  outgrown their size (invoice details, country, contact picker, amortization choice, legal mention,
+  PDF and issue actions), so adding or editing an ingreso or gasto would open its own routed page
+  (`/ingresos/nuevo`, `/ingresos/:id`, and the same for gastos) with room for the whole form, and
+  return to the list on save or cancel. The dialogs are deliberately not abstracted today (see
+  `CLAUDE.md`), so this is a rewrite of those two forms; contacts and bienes can stay dialogs. Open
+  points: how the list screens' `add` / `edit` events become navigation, keeping the current filter
+  and sort when coming back, and unsaved-changes protection when leaving the page.
 
 ## Phase 2 — AEAT export upgrade + AI assistant
 
