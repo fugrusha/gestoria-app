@@ -1,6 +1,6 @@
 from fastapi import APIRouter
 
-from app.api.v1.endpoints import assets, auth, contacts, entities, expenses, incomes, reports
+from app.api.v1.endpoints import assets, auth, contacts, entities, expenses, incomes, libro_registro, reports
 
 api_router = APIRouter()
 api_router.include_router(auth.router, prefix="/auth", tags=["auth"])
@@ -10,3 +10,6 @@ api_router.include_router(expenses.router, prefix="/entities/{entity_id}/expense
 api_router.include_router(contacts.router, prefix="/entities/{entity_id}/contacts", tags=["contacts"])
 api_router.include_router(assets.router, prefix="/entities/{entity_id}/assets", tags=["assets"])
 api_router.include_router(reports.router, prefix="/entities/{entity_id}/reports", tags=["reports"])
+api_router.include_router(
+    libro_registro.router, prefix="/entities/{entity_id}/libro-registro", tags=["libro-registro"]
+)

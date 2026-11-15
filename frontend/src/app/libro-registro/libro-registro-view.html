@@ -1,0 +1,137 @@
+<div class="page-header">
+  <h1>Libro registro</h1>
+  <p class="lede">{{ 'libro.lede' | t }}</p>
+</div>
+
+<app-period-selector [(period)]="period" (periodChange)="outcome.set(undefined)" />
+
+<div class="notice info">
+  <p>{{ 'libro.scope' | t: scope() }}</p>
+  <p>{{ 'libro.note' | t }}</p>
+  <p>{{ 'libro.unverified' | t }}</p>
+  <p>{{ 'report.draft' | t }}</p>
+</div>
+
+@if (failed()) {
+  <div class="state">
+    <p role="alert">{{ 'report.loadError' | t: { model: 'Libro registro' } }}</p>
+    <button mat-flat-button type="button" (click)="retry()">{{ 'common.retry' | t }}</button>
+  </div>
+} @else if (summary(); as figures) {
+  <table class="figures counts" [attr.aria-label]="'libro.rows' | t">
+    <tbody>
+      <tr>
+        <th scope="row">{{ 'libro.rows.ingresos' | t }}</th>
+        <td class="amount num">{{ figures.filas.ingresos }}</td>
+      </tr>
+      <tr>
+        <th scope="row">{{ 'libro.rows.gastos' | t }}</th>
+        <td class="amount num">{{ figures.filas.gastos }}</td>
+      </tr>
+      <tr>
+        <th scope="row">{{ 'libro.rows.amortizaciones' | t }}</th>
+        <td class="amount num">{{ figures.filas.amortizaciones }}</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <table class="figures comparison" [attr.aria-label]="'libro.totals' | t">
+    <thead>
+      <tr>
+        <td></td>
+        <th scope="col" class="amount">{{ 'libro.totals.file' | t }}</th>
+        <th scope="col" class="amount">{{ 'libro.totals.modelo130' | t }}</th>
+      </tr>
+    </thead>
+    <tbody>
+      @for (figure of comparison(); track figure.label) {
+        <tr>
+          <th scope="row">{{ figure.label | t }}</th>
+          <td class="amount num">{{ figure.file | money: true }}</td>
+          <td class="amount num">{{ figure.modelo130 | money: true }}</td>
+        </tr>
+      }
+    </tbody>
+  </table>
+
+  @if (differences().length) {
+    <div class="notice warning" role="status">
+      <p>
+        <mat-icon aria-hidden="true">warning</mat-icon><strong>{{ 'libro.differ' | t }}</strong>
+      </p>
+      @for (difference of differences(); track difference.label) {
+        <p>{{ difference.text }}</p>
+      }
+    </div>
+  } @else {
+    <p class="match" role="status"><mat-icon aria-hidden="true">check_circle</mat-icon>{{ 'libro.match' | t }}</p>
+  }
+
+  @if (figures.revisar.length) {
+    <section class="notice warning review" aria-labelledby="review-heading">
+      <h2 id="review-heading">{{ 'libro.review.title' | t }}</h2>
+      <p>{{ 'libro.review.lede' | t }}</p>
+      <table class="figures" [attr.aria-label]="'libro.review.title' | t">
+        <thead>
+          <tr>
+            <th scope="col">{{ 'libro.review.col.entry' | t }}</th>
+            <th scope="col">{{ 'libro.review.col.reason' | t }}</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (item of figures.revisar; track item.id + item.reason) {
+            <tr>
+              <th scope="row">
+                <div class="entry">
+                  <span class="kind">{{ 'libro.review.kind.' + item.kind | t }}</span>
+                  <span class="name">
+                    @if (item.number) {
+                      <span class="mono">{{ item.number }}</span> ·
+                    }
+                    {{ item.name }}
+                  </span>
+                  @if (item.date) {
+                    <span class="num">{{ formatDate(item.date) }}</span>
+                  }
+                </div>
+              </th>
+              <td>
+                {{ 'libro.reason.' + item.reason | t }}
+                @if (item.kind === 'entity') {
+                  <a routerLink="/ajustes">{{ 'libro.review.settings' | t }}</a>
+                }
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </section>
+  } @else {
+    <p class="match" role="status"><mat-icon aria-hidden="true">check_circle</mat-icon>{{ 'libro.ready' | t }}</p>
+  }
+
+  <div class="download">
+    <button
+      mat-flat-button
+      type="button"
+      [disabled]="!figures.ready || downloading()"
+      [attr.aria-describedby]="figures.ready ? null : 'download-blocked'"
+      (click)="download()"
+    >
+      <mat-icon>download</mat-icon>{{ (downloading() ? 'libro.download.busy' : 'libro.download') | t }}
+    </button>
+    @if (!figures.ready) {
+      <p id="download-blocked" class="reason">{{ 'libro.download.blocked' | t }}</p>
+    }
+  </div>
+} @else {
+  <div class="state"><mat-spinner diameter="40" /></div>
+}
+
+@if (outcome(); as result) {
+  @if (result.ok) {
+    <p class="match" role="status">{{ result.text }}</p>
+  } @else {
+    <p class="notice error" role="alert">{{ result.text }}</p>
+  }
+}

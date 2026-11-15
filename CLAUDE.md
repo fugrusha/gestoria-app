@@ -14,7 +14,7 @@ in `ai-docs/tech-stack.md`; phased plan and current status in
 
 The Phase 1 FastAPI backend (`backend/`) and a first slice of the Angular
 frontend (`frontend/`: sign-in, legal-entity switcher and settings, gastos, ingresos,
-bienes, contactos, Modelo 130/303/349/390) exist so far. The LangChain/Claude RAG assistant
+bienes, contactos, Modelo 130/303/349/390, libro registro export) exist so far. The LangChain/Claude RAG assistant
 and the Telegram ingestion bot described in the tech stack and roadmap docs
 are later phases — don't assume their code exists.
 
@@ -235,9 +235,46 @@ operation type, country or tax id changes, replacing notes only while they are e
 suggestion. VeriFactu and any locking are still deferred while the roadmap's date is 1 Jul 2027; an issued
 invoice can be edited and re-downloaded. See `openspec/changes/add-invoice-pdf/`.
 
+**Libro registro export** (`app/services/libro_registro.py`, `libro_registro_workbook.py`, `app/core/libro_registro.py`,
+`endpoints/libro_registro.py`): the unified libro (AEAT type `T`, IRPF and IVA) of one entity as the Excel file Pre130
+and Pre303 import, for the year to date through a chosen quarter (Pre130 wants it cumulative). `GET
+/entities/{id}/libro-registro?year&quarter` is the preview, `.../file` the workbook (409 with the review items while
+anything is unplaceable, 413 over AEAT's 4 MB). Two sheets, `EXPEDIDAS_INGRESOS` and `RECIBIDAS_GASTOS`, no bienes
+sheet; the file is named `<year><NIF>T<name>.xlsx` (name reduced to letters and digits, Unicode kept, so the header
+carries an ASCII `filename` and the real `filename*`). Nothing is stored and no ledger column or migration was added:
+the quarter, the other party's identification (Spanish NIF cleaned, EU other than Spain type `02`, anyone else type
+`06` with the country), the clave (`01`, `09` for an EU acquisition), the calificación (`S1`, `S2`, `N2`), the
+reverse-charge and investment-good flags and the receipt number are derived per request. The derivation is a pure
+function into typed rows (`build_libro_registro` gives a `LibroBook`); XlsxWriter writes them from one column table per
+sheet (header texts and merges from AEAT's `LSI.xlsx`, so a layout fix is a data edit) with amounts as numeric cells
+exact to the cent and real dates; openpyxl is a dev dependency used only to read the file back in tests. **An entry
+with a review reason yields no row** and the file is refused until the list is empty (reasons: country or tax id
+missing or invalid, VAT prefix mismatch, number over 20 characters for an income or 40 for a gasto, identifier over 20,
+exempt income because its E1-E6 cause is not stored, an F2 gasto with deductible IVA or over EUR 3,000, the entity's
+activity code, type or IAE epígrafe missing or malformed); a number or identifier is never truncated, a name is cut to
+40 characters and is not a reason. Receipt numbers run 1..n over the year to date by date then creation, counted over
+entries with a reason too so they do not shift when one is fixed. **Asset amortization goes out as `GY8` rows** of the
+expense sheet, one per asset per quarter whose year-to-date amortization changed (the change comes from
+`year_to_date_amortization`), type `SF`, no provider, IVA zero, dated the last day of the quarter and numbered in their
+own sequence, because AEAT's Modelo 130 workbook (`ai-docs/aeat-design/Traslado_Libros_a_Casillas_130.xlsx`) reads
+depreciation from the gastos sheet; the invoice of a linked asset is a normal row with `Bien de inversión = S` and no
+concept or deductible expense, as `compute_modelo_130` treats it. The account-to-concept tables
+(`IncomeCategory` to `I..`, `ExpenseCategory` to `G..`) are our judgement (`ai-docs/libro-registro-research.md`, section 5);
+a test fails when an account has no concept. The preview carries the file's ingresos computables and gastos deducibles
+beside `compute_modelo_130`'s two figures, computed independently, and `tests/test_libro_registro_api.py` reconciles them
+for every quarter. **Not verified against AEAT** (the change's task 8.4, the user's to run through AEAT's validation
+service and a Pre130/Pre303 import): the header layout, numeric cells, the empty identification type of Spanish parties,
+invoice type `SF` on the amortization rows (fallback `F6`), how Pre303 treats reverse-charge rows, and whether Pre130 adds
+the 5 % gastos de difícil justificación itself. See `openspec/changes/add-libro-registro-export/`. In the frontend the
+`libro-registro/` view (`LibroRegistroData`, an `httpResource` keyed on entity and period, plus a blob request that reads
+the name from `Content-Disposition`) shows the counts and the two sets of figures as the backend returns them, lists the
+review items with a sentence per reason (`libro.reason.<reason>`, one per backend reason, checked against the generated
+`libroReviewReasonValues`) and downloads through the interceptor and the injectable `SAVE_BLOB` (`core/save-blob.ts`). It
+sits under its own "Exportar" nav group; a spec that opens it must answer the preview GET and `provideRouter([])`.
+
 **Layering**: `app/models` (SQLAlchemy) → `app/schemas` (Pydantic, request/
 response) → `app/api/v1/endpoints` (one module per resource) → `app/services`
-(cross-model computation, currently just reports). `app/models/base.py`'s
+(cross-model computation: the reports, the invoice PDF and the libro registro export). `app/models/base.py`'s
 `TimestampMixin` provides `created_at`/`updated_at` on every model.
 
 ### Frontend (`frontend/`)

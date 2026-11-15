@@ -29,6 +29,8 @@ export const ES = {
   'nav.modelo303': 'Modelo 303',
   'nav.modelo349': 'Modelo 349',
   'nav.modelo390': 'Modelo 390',
+  'nav.export': 'Exportar',
+  'nav.libroRegistro': 'Libro registro',
 
   'language.aria': 'Idioma: {{name}}. Cambiar idioma',
 
@@ -453,6 +455,56 @@ export const ES = {
   'm390.byQuarter': 'Resultado por trimestre',
   'm390.byQuarterAria': 'Resultado del Modelo 303 por trimestre',
   'm390.sumNote': 'El resultado anual de arriba es la suma de estos cuatro trimestres.',
+
+  'libro.lede': 'Libro registro unificado de IRPF e IVA, para importarlo en Pre130 y Pre303',
+  'libro.scope': 'Acumulado del año: del {{start}} al {{end}}. Cada fila lleva su propio trimestre.',
+  'libro.note':
+    'El archivo Excel tiene las hojas EXPEDIDAS_INGRESOS y RECIBIDAS_GASTOS. Las amortizaciones salen como filas de gasto (GY8); no incluye la hoja de bienes de inversión.',
+  'libro.unverified':
+    'El archivo aún no se ha comprobado con el servicio de validación de la AEAT: pruébalo allí antes de importarlo.',
+  'libro.rows': 'Filas del archivo',
+  'libro.rows.ingresos': 'Ingresos',
+  'libro.rows.gastos': 'Gastos',
+  'libro.rows.amortizaciones': 'Amortizaciones',
+  'libro.totals': 'Cifras del archivo y del Modelo 130',
+  'libro.totals.file': 'Archivo',
+  'libro.totals.modelo130': 'Modelo 130',
+  'libro.totals.ingresos': 'Ingresos computables',
+  'libro.totals.gastos': 'Gastos deducibles',
+  'libro.match': 'Las cifras del archivo coinciden con las del Modelo 130.',
+  'libro.differ': 'Las cifras del archivo no coinciden con las del Modelo 130:',
+  'libro.differ.line': '{{label}}: archivo {{file}}, Modelo 130 {{modelo}}',
+  'libro.review.title': 'Entradas por revisar',
+  'libro.review.lede':
+    'Estas entradas no se pueden colocar en el archivo y no se han incluido. Corrígelas en Ingresos, en Gastos o en los ajustes de la entidad.',
+  'libro.review.col.entry': 'Entrada',
+  'libro.review.col.reason': 'Motivo',
+  'libro.review.kind.income': 'Ingreso',
+  'libro.review.kind.expense': 'Gasto',
+  'libro.review.kind.entity': 'Entidad',
+  'libro.review.settings': 'Abrir los ajustes de la entidad',
+  'libro.ready': 'El archivo está listo para descargar.',
+  'libro.download': 'Descargar archivo',
+  'libro.download.busy': 'Preparando el archivo…',
+  'libro.download.blocked': 'No se puede descargar mientras haya entradas por revisar.',
+  'libro.download.done': 'Descargado: {{name}}',
+  'libro.download.failed': 'No se ha podido generar el archivo. Se ha vuelto a cargar la vista previa.',
+  'libro.reason.missing_country': 'Falta el país del cliente o del proveedor.',
+  'libro.reason.missing_tax_id': 'Falta el NIF del cliente o del proveedor.',
+  'libro.reason.invalid_tax_id': 'El NIF español no tiene 9 letras o cifras.',
+  'libro.reason.vat_prefix_mismatch': 'El NIF-IVA no empieza por el prefijo del país.',
+  'libro.reason.number_too_long':
+    'El número de factura es demasiado largo para la AEAT (20 caracteres en ingresos, 40 en gastos).',
+  'libro.reason.tax_id_too_long': 'El identificador tiene más de 20 caracteres.',
+  'libro.reason.exempt_cause_unknown':
+    'Ingreso exento sin causa de exención: la AEAT la pide y la app no la guarda.',
+  'libro.reason.simplified_with_iva':
+    'Una factura simplificada (F2) no puede llevar IVA deducible en el libro de la AEAT.',
+  'libro.reason.simplified_over_limit': 'Una factura simplificada (F2) no puede superar 3.000 €.',
+  'libro.reason.entity_activity_missing':
+    'Faltan o no son válidos el código o el tipo de actividad, o el epígrafe del IAE de la entidad.',
+  'libro.reason.entity_epigrafe_invalid':
+    'El epígrafe del IAE de la entidad no es válido (4 caracteres como máximo).',
 };
 
 export type TranslationKey = keyof typeof ES;

@@ -1,0 +1,71 @@
+.counts,
+.comparison {
+  margin-block-end: 16px;
+}
+
+.comparison thead td {
+  border-bottom: 0;
+}
+
+.match {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 16px 0;
+  color: var(--gs-success);
+  font-size: 0.9375rem;
+
+  mat-icon {
+    width: 20px;
+    height: 20px;
+    font-size: 20px;
+  }
+}
+
+.notice p mat-icon {
+  vertical-align: middle;
+  margin-inline-end: 8px;
+  color: var(--gs-warning);
+}
+
+.review {
+  margin-top: 24px;
+
+  h2 {
+    margin: 0 0 8px;
+    font-size: 1rem;
+  }
+
+  a {
+    display: block;
+    margin-top: 4px;
+  }
+
+  .entry {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    font-weight: 400;
+
+    .kind {
+      font-weight: 600;
+    }
+
+    .name {
+      overflow-wrap: anywhere;
+    }
+  }
+}
+
+.download {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 16px;
+  margin-block-start: 24px;
+
+  .reason {
+    margin: 0;
+    color: var(--gs-text-2);
+  }
+}

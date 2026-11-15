@@ -8,6 +8,7 @@ import { authGuard } from './core/auth-guard';
 import { AssetList } from './assets/asset-list';
 import { ContactList } from './contacts/contact-list';
 import { IncomeList } from './incomes/income-list';
+import { LibroRegistroView } from './libro-registro/libro-registro-view';
 import { Modelo303View } from './reports/modelo-303-view';
 import { Modelo349View } from './reports/modelo-349-view';
 import { Modelo390View } from './reports/modelo-390-view';
@@ -64,7 +65,16 @@ describe('app routes', () => {
     expect(await modelo349.loadComponent!()).toBe(Modelo349View);
   });
 
-  it.each(['/contactos', '/modelo-303', '/modelo-349', '/modelo-390'])('sends a visitor without a session who opens %s to sign-in', async (url) => {
+  it('serves the Libro registro screen behind the same gate as the other entity screens', async () => {
+    const gate = routes.find((route) => route.children)!;
+    expect(gate.canActivate).toContain(authGuard);
+    expect(gate.loadComponent).toBeDefined();
+
+    const libro = gate.children!.find((route) => route.path === 'libro-registro')!;
+    expect(await libro.loadComponent!()).toBe(LibroRegistroView);
+  });
+
+  it.each(['/contactos', '/libro-registro', '/modelo-303', '/modelo-349', '/modelo-390'])('sends a visitor without a session who opens %s to sign-in', async (url) => {
     const harness = await RouterTestingHarness.create();
     await harness.navigateByUrl(url);
     expect(TestBed.inject(Router).url).toBe('/login');

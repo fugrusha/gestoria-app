@@ -28,6 +28,7 @@ describe('App shell', () => {
           { path: 'bienes', component: Page, canActivate: [authGuard] },
           { path: 'modelo-130', component: Page, canActivate: [authGuard] },
           { path: 'modelo-349', component: Page, canActivate: [authGuard] },
+          { path: 'libro-registro', component: Page, canActivate: [authGuard] },
         ]),
         provideHttpClient(),
         provideHttpClientTesting(),
@@ -69,7 +70,7 @@ describe('App shell', () => {
     expect(toolbar.textContent).not.toContain('Sign out');
   });
 
-  it('links Gastos, Ingresos, Bienes, Contactos and the Modelo screens and offers sign-out when signed in', async () => {
+  it('links Gastos, Ingresos, Bienes, Contactos, the Modelo screens and the Libro registro and offers sign-out when signed in', async () => {
     const fixture = await signedInApp();
 
     const links = [...(fixture.nativeElement as HTMLElement).querySelectorAll('nav a')].map((a) => [label(a), a.getAttribute('href')]);
@@ -82,6 +83,7 @@ describe('App shell', () => {
       ['Modelo 303', '/modelo-303'],
       ['Modelo 390', '/modelo-390'],
       ['Modelo 349', '/modelo-349'],
+      ['Libro registro', '/libro-registro'],
     ]);
     expect((fixture.nativeElement as HTMLElement).textContent).toContain('Sign out');
   });
@@ -94,6 +96,16 @@ describe('App shell', () => {
 
     const current = (fixture.nativeElement as HTMLElement).querySelector('nav a[aria-current=page]');
     expect(label(current)).toBe('Modelo 130');
+  });
+
+  it('marks the Libro registro link when that screen is current', async () => {
+    const fixture = await signedInApp();
+    const harness = await RouterTestingHarness.create();
+    await harness.navigateByUrl('/libro-registro');
+    await fixture.whenStable();
+
+    const current = (fixture.nativeElement as HTMLElement).querySelector('nav a[aria-current=page]');
+    expect(label(current)).toBe('Libro registro');
   });
 
   it('marks the Modelo 349 link when that screen is current', async () => {
@@ -122,6 +134,7 @@ describe('App shell', () => {
       ['IRPF', ['/modelo-130']],
       ['IVA', ['/modelo-303', '/modelo-390']],
       ['Operaciones intracomunitarias', ['/modelo-349']],
+      ['Exportar', ['/libro-registro']],
     ]);
     expect((fixture.nativeElement as HTMLElement).querySelector('nav')!.textContent).not.toContain('Modelos AEAT');
   });
@@ -134,6 +147,7 @@ describe('App shell', () => {
       'IRPF',
       'IVA',
       'Intra-EU operations',
+      'Export',
     ]);
   });
 

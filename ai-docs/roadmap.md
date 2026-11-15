@@ -35,10 +35,14 @@ An ingreso is also the invoice: the next number (`YYNNNN`) is suggested and uniq
 address and notes (with a suggested legal mention) are recorded, and the edit dialog opens a PDF in
 English and can stamp the invoice as issued. VeriFactu and any locking stay deferred (see Deferred
 below; see `openspec/changes/add-invoice-pdf/`).
-Groundwork for the Phase 2 Libro Registro export: a gasto records the provider's invoice number, country and
-invoice type (F1/F2), and the legal entity its activity code and type, the one set of AEAT row fields that could
-not be derived (see `openspec/changes/add-aeat-ledger-fields/`). The export itself, `add-libro-registro-export`,
-follows and waits for a test import in the Sede to settle how EU services are qualified (`N2` or `S2`).
+A gasto records the provider's invoice number, country and invoice type (F1/F2), and the legal entity its
+activity code and type, the one set of AEAT row fields that could not be derived (see
+`openspec/changes/add-aeat-ledger-fields/`). On that groundwork the Libro registro screen (`add-libro-registro-export`)
+previews and downloads the unified libro (type `T`) for a year to date through a quarter, the Excel file AEAT's
+Pre130 and Pre303 import, every row derived from the ledgers, with a list of what cannot be placed and the file's
+ingresos computables and gastos deducibles next to the Modelo 130's. The "`N2` or `S2`" question is settled by AEAT's
+own design document: an EU business client is `N2`, `S2` is domestic reverse charge. The generated file has not yet
+been through AEAT's validation service or a Pre130/Pre303 import (task 8.4 of that change, the user's to run).
 Still missing: real deployment to a VPS. Known gaps behind the IVA views: the 303
 does not carry negative results forward and does not split or regularise IVA on
 investment goods above EUR 3,005.06 (casillas 30/31), and the
@@ -75,10 +79,10 @@ against modern `bcrypt` releases.
 
 Two independent tracks, same phase:
 
-- **AEAT Libro Registro Excel export**: generate AEAT's own normalized
-  Excel schema for the Pre303/Pre130 "Importar libro de registro" import
-  button, auto-filling the declaration form. Confirmed viable for the
-  author's regime (IVA régimen general, not under SII or cash-criterion).
+- **AEAT Libro Registro Excel export**: done for ingresos and gastos (see Phase 1 status above): AEAT's
+  normalized Excel schema for the Pre303/Pre130 "Importar libro de registro" import button, auto-filling
+  the declaration form. Confirmed viable for the author's regime (IVA régimen general, not under SII or
+  cash-criterion). Follow-ups are listed under Deferred.
 - **AI assistant**: build the RAG pipeline with LangChain (Python), inside
   the same FastAPI codebase. Curated corpus: relevant AEAT Manual Práctico
   sections + TGSS pages. Claude as the LLM. Always grounded with citations;
@@ -95,6 +99,12 @@ Two independent tracks, same phase:
 
 ## Deferred / explicitly out of scope for now
 
+- Libro registro export follow-ups: the bienes de inversión sheet (needs a tipo de bien, accumulated
+  figures and IVA regularisation; Pre130 reads amortization from `GY8` rows of the gastos sheet, so the
+  file has two sheets), whether the 303 should skip simplified (F2) invoices, as AEAT does (the export lists
+  an F2 gasto with deductible IVA for review instead), a reconciliation of reverse-charge purchases against the
+  303 (the 130 is reconciled in a test), the exemption cause (E1-E6) of exempt incomes, and the Modelo 100
+  import, which can reuse the same derivation (`app/services/libro_registro.py`).
 - Modelo 100 (annual IRPF return). The activity figures already exist in the
   year-end Modelo 130; a first step would be an annual summary of the economic
   activity laid out for Renta WEB, which needs a record of the Modelo 130

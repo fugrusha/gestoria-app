@@ -60,9 +60,9 @@ Global utilities in `styles.scss`: `.num`, `.mono`, `.visually-hidden`, `.page-h
 ## Shell
 
 - From 1024px: a side navigation that is always open, with the entity switcher (name and NIF) on
-  top, four groups of links, each under its own flat heading: Libros (Gastos, Ingresos, Bienes de
+  top, five groups of links, each under its own flat heading: Libros (Gastos, Ingresos, Bienes de
   inversión, Contactos), then the modelos by tax: IRPF (130), IVA (303, 390) and Operaciones
-  intracomunitarias (349). A group keeps its heading when it has a single link. The language and
+  intracomunitarias (349), and last Exportar (Libro registro). A group keeps its heading when it has a single link. The language and
   sign-out sit at the bottom.
 - Below 1024px: a top bar with a menu button that opens the same navigation as a drawer.
 - Signed out: a top bar with the name and the language switcher only.

@@ -30,6 +30,8 @@ export const EN: Record<TranslationKey, string> = {
   'nav.modelo303': 'Modelo 303',
   'nav.modelo349': 'Modelo 349',
   'nav.modelo390': 'Modelo 390',
+  'nav.export': 'Export',
+  'nav.libroRegistro': 'Libro registro',
 
   'language.aria': 'Language: {{name}}. Change language',
 
@@ -452,4 +454,52 @@ export const EN: Record<TranslationKey, string> = {
   'm390.byQuarter': 'Resultado by quarter',
   'm390.byQuarterAria': 'Modelo 303 resultado by quarter',
   'm390.sumNote': 'The annual resultado above is the sum of these four quarters.',
+
+  'libro.lede': 'Unified IRPF and IVA libro registro, to import into Pre130 and Pre303',
+  'libro.scope': 'Year to date: from {{start}} to {{end}}. Each row carries its own quarter.',
+  'libro.note':
+    'The Excel file has the sheets EXPEDIDAS_INGRESOS and RECIBIDAS_GASTOS. Amortization goes out as expense rows (GY8); the investment-assets sheet is not included.',
+  'libro.unverified':
+    "The file has not been checked against AEAT's validation service yet: try it there before importing it.",
+  'libro.rows': 'Rows in the file',
+  'libro.rows.ingresos': 'Income',
+  'libro.rows.gastos': 'Expenses',
+  'libro.rows.amortizaciones': 'Amortization',
+  'libro.totals': 'File and Modelo 130 figures',
+  'libro.totals.file': 'File',
+  'libro.totals.modelo130': 'Modelo 130',
+  'libro.totals.ingresos': 'Ingresos computables',
+  'libro.totals.gastos': 'Gastos deducibles',
+  'libro.match': "The file's figures match the Modelo 130's.",
+  'libro.differ': "The file's figures differ from the Modelo 130's:",
+  'libro.differ.line': '{{label}}: file {{file}}, Modelo 130 {{modelo}}',
+  'libro.review.title': 'Entries to review',
+  'libro.review.lede':
+    'These entries cannot be placed in the file and are not included. Fix them in Ingresos, in Gastos or in the entity settings.',
+  'libro.review.col.entry': 'Entry',
+  'libro.review.col.reason': 'Reason',
+  'libro.review.kind.income': 'Income',
+  'libro.review.kind.expense': 'Expense',
+  'libro.review.kind.entity': 'Entity',
+  'libro.review.settings': 'Open the entity settings',
+  'libro.ready': 'The file is ready to download.',
+  'libro.download': 'Download file',
+  'libro.download.busy': 'Preparing the file…',
+  'libro.download.blocked': 'It cannot be downloaded while there are entries to review.',
+  'libro.download.done': 'Downloaded: {{name}}',
+  'libro.download.failed': 'The file could not be produced. The preview has been reloaded.',
+  'libro.reason.missing_country': "The client's or provider's country is missing.",
+  'libro.reason.missing_tax_id': "The client's or provider's tax id is missing.",
+  'libro.reason.invalid_tax_id': 'The Spanish NIF is not 9 letters or digits.',
+  'libro.reason.vat_prefix_mismatch': "The NIF-IVA does not start with the country's prefix.",
+  'libro.reason.number_too_long':
+    'The invoice number is too long for AEAT (20 characters for income, 40 for expenses).',
+  'libro.reason.tax_id_too_long': 'The identifier has more than 20 characters.',
+  'libro.reason.exempt_cause_unknown':
+    'Exempt income without an exemption cause: AEAT asks for it and the app does not store it.',
+  'libro.reason.simplified_with_iva': "A simplified invoice (F2) cannot carry deductible IVA in AEAT's book.",
+  'libro.reason.simplified_over_limit': 'A simplified invoice (F2) cannot exceed €3,000.',
+  'libro.reason.entity_activity_missing':
+    "The entity's activity code or type, or its IAE epígrafe, is missing or not valid.",
+  'libro.reason.entity_epigrafe_invalid': "The entity's IAE epígrafe is not valid (4 characters at most).",
 };

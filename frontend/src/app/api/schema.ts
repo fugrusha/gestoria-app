@@ -374,6 +374,43 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/entities/{entity_id}/libro-registro": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Preview
+         * @description What the file for the year to date through `quarter` would hold and what keeps it from being built.
+         */
+        get: operations["get_preview_api_v1_entities__entity_id__libro_registro_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/entities/{entity_id}/libro-registro/file": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get File */
+        get: operations["get_file_api_v1_entities__entity_id__libro_registro_file_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/health": {
         parameters: {
             query?: never;
@@ -976,6 +1013,72 @@ export interface components {
             iva_regime?: string | null;
             /** Irpf Regime */
             irpf_regime?: string | null;
+        };
+        /**
+         * LibroRegistroBlocked
+         * @description Body of the 409 answering a file request while something cannot be placed.
+         */
+        LibroRegistroBlocked: {
+            /** Detail */
+            detail: string;
+            /** Revisar */
+            revisar: components["schemas"]["LibroReviewItem"][];
+        };
+        /** LibroRegistroPreview */
+        LibroRegistroPreview: {
+            /** Period */
+            period: string;
+            filas: components["schemas"]["LibroRowCounts"];
+            /** Ingresos Computables */
+            ingresos_computables: string;
+            /** Gastos Deducibles */
+            gastos_deducibles: string;
+            /** Modelo 130 Ingresos Computables */
+            modelo_130_ingresos_computables: string;
+            /** Modelo 130 Gastos Deducibles */
+            modelo_130_gastos_deducibles: string;
+            /** Ready */
+            ready: boolean;
+            /** Revisar */
+            revisar: components["schemas"]["LibroReviewItem"][];
+        };
+        /**
+         * LibroReviewItem
+         * @description One entry (or the entity) and one reason; an entry with two problems appears twice.
+         */
+        LibroReviewItem: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "income" | "expense" | "entity";
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Number */
+            number: string | null;
+            /** Name */
+            name: string;
+            /** Date */
+            date: string | null;
+            reason: components["schemas"]["LibroReviewReason"];
+        };
+        /**
+         * LibroReviewReason
+         * @description Why an entry, or the entity, cannot be placed in the libro registro without the user's help.
+         * @enum {string}
+         */
+        LibroReviewReason: "missing_country" | "missing_tax_id" | "invalid_tax_id" | "vat_prefix_mismatch" | "number_too_long" | "tax_id_too_long" | "exempt_cause_unknown" | "simplified_with_iva" | "simplified_over_limit" | "entity_activity_missing" | "entity_epigrafe_invalid";
+        /** LibroRowCounts */
+        LibroRowCounts: {
+            /** Ingresos */
+            ingresos: number;
+            /** Gastos */
+            gastos: number;
+            /** Amortizaciones */
+            amortizaciones: number;
         };
         /** Modelo130Summary */
         Modelo130Summary: {
@@ -2309,6 +2412,90 @@ export interface operations {
             };
         };
     };
+    get_preview_api_v1_entities__entity_id__libro_registro_get: {
+        parameters: {
+            query: {
+                year: number;
+                quarter: number;
+            };
+            header?: never;
+            path: {
+                entity_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LibroRegistroPreview"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_file_api_v1_entities__entity_id__libro_registro_file_get: {
+        parameters: {
+            query: {
+                year: number;
+                quarter: number;
+            };
+            header?: never;
+            path: {
+                entity_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The libro registro workbook */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": unknown;
+                };
+            };
+            /** @description Something cannot be placed; see `revisar` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LibroRegistroBlocked"];
+                };
+            };
+            /** @description The workbook would exceed AEAT's 4 MB import limit */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     health_health_get: {
         parameters: {
             query?: never;
@@ -2344,5 +2531,7 @@ export const amortizationMethodValues: ReadonlyArray<FlattenedDeepRequired<compo
 export const expenseCategoryValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ExpenseCategory"]> = ["600", "602", "607", "621", "622", "623", "6231", "624", "625", "626", "627", "628", "629", "6291", "6292", "6293", "6294", "6295", "6297", "631", "640", "641", "642", "6421", "6422", "649", "660", "662", "663", "680", "681", "682"];
 export const incomeCategoryValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["IncomeCategory"]> = ["700", "705", "7098", "7099", "740", "746", "747", "752", "769"];
 export const invoiceTypeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["InvoiceType"]> = ["F1", "F2"];
+export const libroReviewItemKindValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["LibroReviewItem"]["kind"]> = ["income", "expense", "entity"];
+export const libroReviewReasonValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["LibroReviewReason"]> = ["missing_country", "missing_tax_id", "invalid_tax_id", "vat_prefix_mismatch", "number_too_long", "tax_id_too_long", "exempt_cause_unknown", "simplified_with_iva", "simplified_over_limit", "entity_activity_missing", "entity_epigrafe_invalid"];
 export const modelo349ReviewReasonValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["Modelo349ReviewReason"]> = ["missing_country", "missing_vat_number", "vat_prefix_mismatch"];
 export const operationTypeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["OperationType"]> = ["taxable", "exempt", "non_subject", "reverse_charge"];

@@ -18,7 +18,7 @@ interface NavLink {
   icon: string;
 }
 
-/** The shell's groups, in the order an autónomo works: record, then file by tax. */
+/** The shell's groups, in the order an autónomo works: record, file by tax, then export the books for AEAT's import. */
 const NAV: ReadonlyArray<{ heading: string; links: NavLink[] }> = [
   {
     heading: 'nav.books',
@@ -43,6 +43,10 @@ const NAV: ReadonlyArray<{ heading: string; links: NavLink[] }> = [
   {
     heading: 'nav.intraEu',
     links: [{ path: '/modelo-349', label: 'nav.modelo349', icon: 'description' }],
+  },
+  {
+    heading: 'nav.export',
+    links: [{ path: '/libro-registro', label: 'nav.libroRegistro', icon: 'download' }],
   },
 ];
 
