@@ -26,7 +26,7 @@
 
 ## 5. Integration
 
-- [ ] 5.1 Run `make test` and `openspec validate add-casilla-column --strict`. Verify: both pass.
+- [x] 5.1 Run `make test` and `openspec validate add-casilla-column --strict`. Verify: both pass.
 - [ ] 5.2 With a registered user and a quarter that has income, a gasto, an asset and a reverse-charge gasto, compare each labelled figure with the Sede's online 130 and 303 forms (the user opens the forms and checks that each casilla number is the one the form shows). Verify: every labelled casilla matches the form, or `ai-docs/casilla-research.md` and the mapping are corrected before the change is archived.
 
 ## Workflow follow-up
