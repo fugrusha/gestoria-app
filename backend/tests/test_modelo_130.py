@@ -1,4 +1,5 @@
 import itertools
+from decimal import Decimal
 
 import pytest
 
@@ -346,3 +347,102 @@ def test_gasto_with_an_asset_of_another_entity_does_not_leak(client):
     _expense(client, headers, entity_id, base="100.00", on="2026-02-10")
 
     assert _modelo_130(client, headers, entity_id, quarter=1)["gastos_deducibles"] == "100.00"
+
+
+# --- AEAT's casillas 02 and 03 (see ai-docs/casilla-research.md) ---
+
+
+def test_casilla_02_and_03_below_the_cap(setup):
+    client, headers, entity_id = setup
+    _income(client, headers, entity_id, base="1000.00")
+    _expense(client, headers, entity_id, base="100.00")
+
+    report = _modelo_130(client, headers, entity_id, quarter=1)
+
+    assert report["deduccion_dificil_justificacion"] == "45.00"
+    assert report["gastos_casilla_02"] == "145.00"
+    assert report["rendimiento_casilla_03"] == "855.00"
+    assert report["base_pago_fraccionado"] == "855.00"
+
+
+def test_casilla_02_and_03_with_the_deduction_capped(setup):
+    client, headers, entity_id = setup
+    _income(client, headers, entity_id, base="100000.00")
+
+    report = _modelo_130(client, headers, entity_id, quarter=1)
+
+    assert report["deduccion_dificil_justificacion"] == "2000.00"
+    assert report["gastos_casilla_02"] == "2000.00"
+    assert report["rendimiento_casilla_03"] == "98000.00"
+
+
+def test_casilla_03_is_negative_in_a_loss_quarter_while_the_base_is_floored(setup):
+    client, headers, entity_id = setup
+    _income(client, headers, entity_id, base="100.00")
+    _expense(client, headers, entity_id, base="300.00")
+
+    report = _modelo_130(client, headers, entity_id, quarter=1)
+
+    assert report["deduccion_dificil_justificacion"] == "0.00"
+    assert report["gastos_casilla_02"] == "300.00"
+    assert report["rendimiento_casilla_03"] == "-200.00"
+    assert report["base_pago_fraccionado"] == "0.00"
+    assert report["pago_fraccionado"] == "0.00"
+
+
+def test_casilla_02_and_03_are_computed_from_year_to_date_totals(setup):
+    client, headers, entity_id = setup
+    _income(client, headers, entity_id, base="1000.00", on="2026-02-01")
+    _expense(client, headers, entity_id, base="100.00", on="2026-02-10")
+    _income(client, headers, entity_id, base="2000.00", on="2026-05-01")
+    _expense(client, headers, entity_id, base="200.00", on="2026-05-10")
+
+    report = _modelo_130(client, headers, entity_id, quarter=2)
+
+    # Year to date: ingresos 3000.00, gastos 300.00, rendimiento neto 2700.00, deduction 135.00.
+    assert report["gastos_casilla_02"] == "435.00"
+    assert report["rendimiento_casilla_03"] == "2565.00"
+
+
+def test_the_existing_figures_keep_their_values(setup):
+    client, headers, entity_id = setup
+    _income(client, headers, entity_id)
+    _expense(client, headers, entity_id)
+
+    report = _modelo_130(client, headers, entity_id, quarter=1)
+
+    assert {key: report[key] for key in report if not key.endswith(("casilla_02", "casilla_03"))} == {
+        "period": "2026-T1",
+        "ingresos_computables": "1000.00",
+        "gastos_deducibles": "100.00",
+        "amortizaciones": "0.00",
+        "rendimiento_neto": "900.00",
+        "deduccion_dificil_justificacion": "45.00",
+        "base_pago_fraccionado": "855.00",
+        "pago_fraccionado": "171.00",
+        "retenciones_soportadas": "150.00",
+        "pagos_trimestres_anteriores": "0.00",
+        "a_ingresar": "21.00",
+    }
+
+
+def test_casilla_03_equals_the_base_whenever_the_base_is_positive_and_02_adds_the_deduction(setup):
+    client, headers, entity_id = setup
+    _income(client, headers, entity_id, base="5000.00", on="2026-01-20")
+    _laptop(client, headers, entity_id)
+    _income(client, headers, entity_id, base="800.00", on="2026-04-20")
+    _expense(client, headers, entity_id, base="100.00", on="2026-04-25")
+    _expense(client, headers, entity_id, base="9000.00", on="2026-10-05")
+
+    for quarter in (1, 2, 3, 4):
+        report = _modelo_130(client, headers, entity_id, quarter=quarter)
+        gastos = Decimal(report["gastos_deducibles"]) + Decimal(report["deduccion_dificil_justificacion"])
+        assert report["gastos_casilla_02"] == str(gastos)
+        if Decimal(report["base_pago_fraccionado"]) > 0:
+            assert report["rendimiento_casilla_03"] == report["base_pago_fraccionado"]
+        else:
+            assert Decimal(report["rendimiento_casilla_03"]) <= 0
+
+    # The year does contain a positive and a loss quarter, so both branches ran.
+    assert Decimal(_modelo_130(client, headers, entity_id, quarter=4)["rendimiento_casilla_03"]) < 0
+    assert Decimal(_modelo_130(client, headers, entity_id, quarter=1)["base_pago_fraccionado"]) > 0

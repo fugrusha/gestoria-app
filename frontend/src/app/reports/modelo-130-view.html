@@ -8,6 +8,8 @@
 <div class="notice info">
   <p class="num">{{ 'm130.scope' | t: scope() }}</p>
   <p>{{ 'report.draft' | t }}</p>
+  <p>{{ 'm130.note.previous' | t }}</p>
+  <p>{{ 'm130.note.result' | t }}</p>
 </div>
 
 @if (failed()) {
@@ -21,6 +23,7 @@
       @for (row of rows; track row.label) {
         <tr [class.total]="row.total" [class.nested]="row.nested">
           <th scope="row">{{ row.label | t }}</th>
+          <td class="box"><app-casilla [boxes]="row.casilla" /></td>
           <td class="amount">{{ row.value | money: row.total }}</td>
         </tr>
       }

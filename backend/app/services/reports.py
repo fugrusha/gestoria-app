@@ -109,6 +109,9 @@ def _modelo_130_year_to_date(
     base_pago_fraccionado = max(rendimiento_neto - deduccion, Decimal("0.00"))
     pago_fraccionado = money(base_pago_fraccionado * PAGO_FRACCIONADO_RATE)
     a_ingresar = max(pago_fraccionado - retenciones_soportadas - pagos_trimestres_anteriores, Decimal("0.00"))
+    # AEAT's casilla 02 includes the difícil justificación deduction and 03 is 01 minus 02, signed (not floored).
+    gastos_casilla_02 = money(gastos_deducibles) + deduccion
+    rendimiento_casilla_03 = money(ingresos_computables) - gastos_casilla_02
 
     return Modelo130Summary(
         period=f"{year}-T{quarter}",
@@ -117,6 +120,8 @@ def _modelo_130_year_to_date(
         amortizaciones=money(amortizaciones),
         rendimiento_neto=money(rendimiento_neto),
         deduccion_dificil_justificacion=deduccion,
+        gastos_casilla_02=money(gastos_casilla_02),
+        rendimiento_casilla_03=money(rendimiento_casilla_03),
         base_pago_fraccionado=money(base_pago_fraccionado),
         pago_fraccionado=pago_fraccionado,
         retenciones_soportadas=money(retenciones_soportadas),

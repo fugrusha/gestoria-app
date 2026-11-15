@@ -7,6 +7,13 @@
     color: var(--gs-text-2);
   }
 
+  // Narrow column for the casilla, so the amounts still line up.
+  .box {
+    width: 1%;
+    padding-inline-end: 0;
+    white-space: nowrap;
+  }
+
   .total > * {
     border-top: 2px solid var(--gs-outline);
   }

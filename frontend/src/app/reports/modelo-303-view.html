@@ -19,7 +19,7 @@
   <section class="result" [class]="outcome()" aria-labelledby="result-heading">
     <div class="result-head">
       <h2 id="result-heading">{{ 'm303.result.' + outcome() | t }}</h2>
-      <span class="casilla mono">{{ 'm303.casilla' | t: { box: resultBox } }}</span>
+      <app-casilla [boxes]="casillas.resultado" />
     </div>
     <p class="result-amount num">{{ figures.resultado | money: true }}</p>
     <p class="result-gloss">{{ 'm303.result.' + outcome() + '.gloss' | t }}</p>
@@ -35,7 +35,13 @@
     <p><strong>{{ 'm303.warning' | t }}.</strong> {{ 'm303.offsetWarning' | t }}</p>
   </div>
 
-  <app-iva-summary [figures]="figures" [showResult]="false" />
+  @if (reverseCharge()) {
+    <div class="notice warning">
+      <p>{{ 'm303.note.reverseCharge' | t }}</p>
+    </div>
+  }
+
+  <app-iva-summary [figures]="figures" [showResult]="false" [casillas]="casillas" />
 } @else {
   <div class="state"><mat-spinner diameter="40" /></div>
 }

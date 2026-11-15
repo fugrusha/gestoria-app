@@ -4,6 +4,8 @@ import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { EntityContext } from '../core/entity-context';
 import { MoneyPipe } from '../core/money.pipe';
 import { TranslatePipe } from '../core/translate.pipe';
+import { Casilla } from './casilla';
+import { Box, M130_CASILLAS } from './casillas';
 import { PeriodSelector } from './period-selector';
 import { QUARTER_END, QUARTER_START, defaultPeriod } from './period';
 import { Modelo130, ReportsData } from './reports-data';
@@ -15,6 +17,8 @@ interface Figure {
   total: boolean;
   /** A breakdown of the figure above it, not an additional one. */
   nested: boolean;
+  /** AEAT's casilla for this figure, when `casillas.ts` has a verified one. */
+  casilla: Box | undefined;
 }
 
 /** The figures in the order of AEAT's Modelo 130; each is labelled by `m130.<backend field>`. */
@@ -24,6 +28,8 @@ const FIGURES: ReadonlyArray<{ field: keyof Modelo130; total?: boolean; nested?:
   { field: 'amortizaciones', nested: true },
   { field: 'rendimiento_neto' },
   { field: 'deduccion_dificil_justificacion' },
+  { field: 'gastos_casilla_02' },
+  { field: 'rendimiento_casilla_03' },
   { field: 'base_pago_fraccionado' },
   { field: 'pago_fraccionado' },
   { field: 'retenciones_soportadas' },
@@ -33,7 +39,7 @@ const FIGURES: ReadonlyArray<{ field: keyof Modelo130; total?: boolean; nested?:
 
 @Component({
   selector: 'app-modelo-130-view',
-  imports: [MatButtonModule, MatProgressSpinnerModule, MoneyPipe, PeriodSelector, TranslatePipe],
+  imports: [Casilla, MatButtonModule, MatProgressSpinnerModule, MoneyPipe, PeriodSelector, TranslatePipe],
   templateUrl: './modelo-130-view.html',
   styleUrl: './modelo-130-view.scss',
 })
@@ -62,6 +68,7 @@ export class Modelo130View {
       value: summary[field],
       total: total ?? false,
       nested: nested ?? false,
+      casilla: M130_CASILLAS[field],
     }));
   });
 

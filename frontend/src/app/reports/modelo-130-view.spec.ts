@@ -28,6 +28,8 @@ const FIXTURE: Modelo130 = {
   amortizaciones: '75.07',
   rendimiento_neto: '1111.11',
   deduccion_dificil_justificacion: '90.01',
+  gastos_casilla_02: '290.02',
+  rendimiento_casilla_03: '1709.98',
   base_pago_fraccionado: '1710.02',
   pago_fraccionado: '342.03',
   retenciones_soportadas: '300.04',
@@ -78,7 +80,13 @@ describe('Modelo130View', () => {
     (await loader.getHarness(MatButtonToggleGroupHarness)).getToggles({ text }).then(([toggle]) => toggle);
 
   const rowsText = () =>
-    [...root.querySelectorAll('table.figures tr')].map((row) => [row.querySelector('th')!.textContent!.trim(), row.querySelector('td')!.textContent!.trim()]);
+    [...root.querySelectorAll('table.figures tr')].map((row) => [row.querySelector('th')!.textContent!.trim(), row.querySelector('td.amount')!.textContent!.trim()]);
+
+  /** The casilla shown beside a figure, as the visible `[NN]` text, or undefined when there is none. */
+  const casillaOf = (label: string) =>
+    [...root.querySelectorAll('table.figures tr')]
+      .find((row) => row.querySelector('th')!.textContent!.trim() === label)!
+      .querySelector('td.box [aria-hidden]')?.textContent;
 
   beforeEach(() => {
     localStorage.clear();
@@ -97,7 +105,7 @@ describe('Modelo130View', () => {
     await flush(req, FIXTURE);
   });
 
-  it('shows all ten figures in AEAT order, exactly as the backend returned them', async () => {
+  it('shows all twelve figures in AEAT order, exactly as the backend returned them', async () => {
     await flush(await open(), FIXTURE);
 
     expect(rowsText()).toEqual([
@@ -106,6 +114,8 @@ describe('Modelo130View', () => {
       ['De los cuales, amortizaciones', '75.07'],
       ['Rendimiento neto', '1,111.11'],
       ['Gastos de difícil justificación (5%)', '90.01'],
+      ['Total gastos, incl. difícil justificación', '290.02'],
+      ['Rendimiento (ingresos − gastos)', '1,709.98'],
       ['Base del pago fraccionado', '1,710.02'],
       ['Pago fraccionado (20%)', '342.03'],
       ['Retenciones soportadas', '300.04'],
@@ -172,7 +182,7 @@ describe('Modelo130View', () => {
     await settle();
     await flush(backend.expectOne((r) => r.url.endsWith('/reports/modelo-130')), FIXTURE);
     expect(root.querySelector('[role=alert]')).toBeNull();
-    expect(rowsText().length).toBe(10);
+    expect(rowsText().length).toBe(12);
   });
 
   it('never shows the previous period\'s figures under the new quarter', async () => {
@@ -235,8 +245,73 @@ describe('Modelo130View', () => {
     const rows = rowsText();
     expect(rows[0]).toEqual(['Ingresos computables', '2.000,00']);
     expect(rows[4]).toEqual(['Gastos de difícil justificación (5\u00a0%)', '90,01']);
-    expect(rows[9]).toEqual(['A ingresar', '21,06\u00a0€']);
+    expect(rows[6]).toEqual(['Rendimiento (ingresos − gastos)', '1.709,98']);
+    expect(rows[11]).toEqual(['A ingresar', '21,06\u00a0€']);
     expect(root.textContent).toContain('Acumulado del año');
     expect(root.textContent).toContain('borrador');
+    expect(root.textContent).toContain('Los pagos de trimestres anteriores (casilla 05) se recalculan');
+    expect(root.textContent).toContain('A ingresar es la casilla 07. El importe final es la casilla 19');
+    expect(root.textContent).toContain('casillas 13, 15, 16 y 18');
+  });
+
+  it('shows the verified casilla beside seven figures and none beside the others', async () => {
+    await flush(await open(), FIXTURE);
+
+    expect(casillaOf('Ingresos computables')).toBe('[01]');
+    expect(casillaOf('Total gastos, incl. difícil justificación')).toBe('[02]');
+    expect(casillaOf('Rendimiento (ingresos − gastos)')).toBe('[03]');
+    expect(casillaOf('Pago fraccionado (20%)')).toBe('[04]');
+    expect(casillaOf('Pagos de trimestres anteriores')).toBe('[05]');
+    expect(casillaOf('Retenciones soportadas')).toBe('[06]');
+    expect(casillaOf('A ingresar')).toBe('[07]');
+    for (const label of [
+      'Gastos deducibles',
+      'De los cuales, amortizaciones',
+      'Rendimiento neto',
+      'Gastos de difícil justificación (5%)',
+      'Base del pago fraccionado',
+    ]) {
+      expect(casillaOf(label), label).toBeUndefined();
+    }
+  });
+
+  it('announces a casilla as text with the figure, not through colour or a tooltip', async () => {
+    await flush(await open(), FIXTURE);
+    const cell = [...root.querySelectorAll('table.figures tr')][0].querySelector('td.box')!;
+    expect(cell.textContent).toContain('Casilla 01');
+    expect(cell.querySelector('.visually-hidden')).not.toBeNull();
+  });
+
+  it('shows a loss as negative beside casilla 03 while the base shows 0.00', async () => {
+    await flush(await open(), {
+      ...FIXTURE,
+      gastos_casilla_02: '300.00',
+      rendimiento_casilla_03: '-200.00',
+      base_pago_fraccionado: '0.00',
+    });
+    const rows = Object.fromEntries(rowsText());
+    expect(rows['Rendimiento (ingresos − gastos)']).toBe('\u2212200.00');
+    expect(casillaOf('Rendimiento (ingresos − gastos)')).toBe('[03]');
+    expect(rows['Base del pago fraccionado']).toBe('0.00');
+    expect(casillaOf('Base del pago fraccionado')).toBeUndefined();
+  });
+
+  it('says casilla 05 is recomputed and that the amount to pay is 07, not the final 19', async () => {
+    await flush(await open(), FIXTURE);
+    const notice = root.querySelector('.notice')!.textContent!;
+    expect(notice).toContain('Pagos de trimestres anteriores (casilla 05) are recomputed from your ledgers');
+    expect(notice).toContain('may differ from what you actually filed');
+    expect(notice).toContain('A ingresar is casilla 07. The final amount is casilla 19');
+    expect(notice).toContain('casillas 13, 15, 16 and 18');
+    expect(notice).toContain('those reductions are not applied');
+  });
+
+  it('shows no casilla while loading or failed', async () => {
+    const req = await open();
+    expect(root.querySelector('.casilla')).toBeNull();
+    req.flush({}, { status: 500, statusText: 'Server Error' });
+    await settle();
+    await fixture.whenStable();
+    expect(root.querySelector('.casilla')).toBeNull();
   });
 });

@@ -371,6 +371,7 @@ export const EN: Record<TranslationKey, string> = {
 
   'report.draft': 'These figures are a draft to check before filing, not a filed return.',
   'report.loadError': 'The {{model}} could not be loaded.',
+  'report.casilla': 'Casilla {{box}}',
 
   'm130.lede': 'Quarterly IRPF prepayment, estimación directa',
   'm130.scope': 'Year to date: {{start}} to {{end}}.',
@@ -380,11 +381,17 @@ export const EN: Record<TranslationKey, string> = {
   'm130.amortizaciones': 'De los cuales, amortizaciones',
   'm130.rendimiento_neto': 'Rendimiento neto',
   'm130.deduccion_dificil_justificacion': 'Gastos de difícil justificación (5%)',
+  'm130.gastos_casilla_02': 'Total gastos, incl. difícil justificación',
+  'm130.rendimiento_casilla_03': 'Rendimiento (ingresos − gastos)',
   'm130.base_pago_fraccionado': 'Base del pago fraccionado',
   'm130.pago_fraccionado': 'Pago fraccionado (20%)',
   'm130.retenciones_soportadas': 'Retenciones soportadas',
   'm130.pagos_trimestres_anteriores': 'Pagos de trimestres anteriores',
   'm130.a_ingresar': 'A ingresar',
+  'm130.note.previous':
+    'Pagos de trimestres anteriores (casilla 05) are recomputed from your ledgers and may differ from what you actually filed.',
+  'm130.note.result':
+    'A ingresar is casilla 07. The final amount is casilla 19, after casillas 13, 15, 16 and 18, which are not computed here, so those reductions are not applied.',
 
   'm303.lede': 'Quarterly IVA return',
   'm303.scope': 'This quarter only: {{start}} to {{end}}, not the year to date.',
@@ -397,10 +404,11 @@ export const EN: Record<TranslationKey, string> = {
   'm303.result.pay.gloss': 'Amount to pay to AEAT',
   'm303.result.offset.gloss': 'Amount to offset in later quarters',
   'm303.result.zero.gloss': 'Nothing to pay or offset this quarter',
-  'm303.casilla': 'Box [{{box}}]',
   'm303.copy': 'Copy amount',
   'm303.copied': 'Amount copied: {{value}}',
   'm303.copyFailed': 'The amount could not be copied. Select it and copy it by hand.',
+  'm303.note.reverseCharge':
+    'The app does not self-assess IVA on reverse-charge purchases. In the Sede, casillas 27 and 45 will be higher by that same amount; the resultado is unaffected.',
 
   'iva.figures': 'IVA figures',
   'iva.concept': 'Concept',
@@ -466,6 +474,10 @@ export const EN: Record<TranslationKey, string> = {
   'm390.byQuarter': 'Resultado by quarter',
   'm390.byQuarterAria': 'Modelo 303 resultado by quarter',
   'm390.sumNote': 'The annual resultado above is the sum of these four quarters.',
+  'm390.note.casilla86':
+    'The resultado shown is the sum of the four quarterly Modelo 303 results. It equals casilla 86 only when there is no compensation from the previous year (85), no customs IVA (659) and no art. 80.Cinco.5ª regularisation (658), none of which is computed.',
+  'm390.note.reverseCharge':
+    'The total devengado (casilla 47) does not include IVA self-assessed on reverse-charge purchases, so the Sede\'s figure will be higher by that amount.',
 
   'libro.lede': 'Unified IRPF and IVA libro registro, to import into Pre130 and Pre303',
   'libro.scope': 'Year to date: from {{start}} to {{end}}. Each row carries its own quarter.',

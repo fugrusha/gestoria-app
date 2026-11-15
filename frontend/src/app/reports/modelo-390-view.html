@@ -16,7 +16,14 @@
     <button mat-flat-button type="button" (click)="retry()">{{ 'common.retry' | t }}</button>
   </div>
 } @else if (summary(); as figures) {
-  <app-iva-summary [figures]="figures" [labelResult]="false" />
+  <div class="notice info">
+    <p>{{ 'm390.note.casilla86' | t }}</p>
+    @if (reverseCharge()) {
+      <p>{{ 'm390.note.reverseCharge' | t }}</p>
+    }
+  </div>
+
+  <app-iva-summary [figures]="figures" [labelResult]="false" [casillas]="casillas" />
 
   <h2>{{ 'm390.byQuarter' | t }}</h2>
   <table class="figures quarters" [attr.aria-label]="'m390.byQuarterAria' | t">

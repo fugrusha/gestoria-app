@@ -9,19 +9,18 @@ import { I18n } from '../core/i18n';
 import { compareMoney, formatAeat, isNegative } from '../core/money';
 import { MoneyPipe } from '../core/money.pipe';
 import { TranslatePipe } from '../core/translate.pipe';
+import { Casilla } from './casilla';
+import { M303_CASILLAS } from './casillas';
 import { IvaSummary } from './iva-summary';
 import { PeriodSelector } from './period-selector';
 import { QUARTER_END, QUARTER_START, defaultPeriod } from './period';
 import { ReportsData } from './reports-data';
 
-/** AEAT's box for the result of the self-assessment. */
-const RESULT_BOX = 71;
-
 type Outcome = 'pay' | 'offset' | 'zero';
 
 @Component({
   selector: 'app-modelo-303-view',
-  imports: [MatButtonModule, MatIconModule, MatProgressSpinnerModule, IvaSummary, MoneyPipe, PeriodSelector, TranslatePipe],
+  imports: [Casilla, MatButtonModule, MatIconModule, MatProgressSpinnerModule, IvaSummary, MoneyPipe, PeriodSelector, TranslatePipe],
   templateUrl: './modelo-303-view.html',
   styleUrl: './modelo-303-view.scss',
 })
@@ -32,7 +31,7 @@ export class Modelo303View {
   private readonly snackBar = inject(MatSnackBar);
   private readonly i18n = inject(I18n);
 
-  protected readonly resultBox = RESULT_BOX;
+  protected readonly casillas = M303_CASILLAS;
 
   protected readonly period = signal(defaultPeriod());
   protected readonly scope = computed(() => {
@@ -56,6 +55,12 @@ export class Modelo303View {
       return 'offset';
     }
     return compareMoney(summary.resultado, '0') === 0 ? 'zero' : 'pay';
+  });
+
+  /** Whether the backend reports reverse-charge gastos, whose IVA the app does not self-assess. */
+  protected readonly reverseCharge = computed(() => {
+    const summary = this.summary();
+    return summary !== undefined && compareMoney(summary.inversion_sujeto_pasivo_gastos, '0.00') !== 0;
   });
 
   /** Announced after a copy, so the effect is visible without a snackbar. */

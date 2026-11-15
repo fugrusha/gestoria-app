@@ -18,3 +18,13 @@
     color: var(--gs-text-2);
   }
 }
+
+// On a phone the casilla sits above its amount instead of beside it, so the three columns still fit.
+@media (max-width: 599.98px) {
+  app-casilla {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 0;
+  }
+}

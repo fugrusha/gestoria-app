@@ -15,6 +15,10 @@ class Modelo130Summary(BaseModel):
     amortizaciones: Decimal
     rendimiento_neto: Decimal
     deduccion_dificil_justificacion: Decimal
+    # AEAT's casilla 02 (gastos_deducibles plus the deduction) and casilla 03 (ingresos minus 02, signed, not
+    # floored). See ai-docs/casilla-research.md.
+    gastos_casilla_02: Decimal
+    rendimiento_casilla_03: Decimal
     base_pago_fraccionado: Decimal
     pago_fraccionado: Decimal
     retenciones_soportadas: Decimal

@@ -119,8 +119,12 @@ expenses; 303 and 390 ignore assets themselves (a gasto an asset points at count
 in them like any other, see the purchase link below). `total_soportado_base` is the full base
 of the taxable expenses (the deductible percentage only reduces the cuota),
 so the form's one soportado base and cuota pair needs no summing in the
-browser; whether the form wants the full or the proportional base for a
-partially deductible expense is not verified against AEAT's instructions. Not modeled: the 130 low-income
+browser. That is the base casilla 28 wants: AEAT's 303 instructions say the bases go "sin prorratear", so a
+prorrata does not change it; whether the same holds for a partly deductible purchase because of afectación is not
+verified (`ai-docs/casilla-research.md`). The 130 also returns `gastos_casilla_02` (`gastos_deducibles` plus
+`deduccion_dificil_justificacion`: AEAT's casilla 02 includes the 5 %) and `rendimiento_casilla_03` (ingresos minus
+that, signed, not floored, so it equals `base_pago_fraccionado` only while that is positive); the two exist so the
+user has one number to copy for 02 and 03, and no other figure changed. Not modeled: the 130 low-income
 reduction (casilla 13), negative-result carry-forward (casilla 15), and
 reduced rates for Ceuta/Melilla/La Palma. It is built for a single-activity
 autónomo in estimación directa simplificada; treat output as a draft to check
@@ -365,6 +369,17 @@ loaded; while loading or failed no table is rendered. The resultado's "to pay" /
 "to offset" label comes from its sign (`isNegative`, since `compareMoney`
 takes unsigned input); the value shown is always the backend's amount, only formatted. The
 303 does not carry negative results forward, and the views say so.
+
+**Casillas in the report views** (`reports/casillas.ts`, `reports/casilla.ts`): beside each figure whose AEAT casilla
+`ai-docs/casilla-research.md` marks verified, the 130, 303 and 390 views show `[NN]` as visible text (the `Casilla`
+component: monospace `.casilla`, a visually hidden "Casilla NN" before it, no tooltip), and a figure without a
+verified casilla shows none. The mapping is data, one constant per model (`M130_CASILLAS` by backend field,
+`M303_CASILLAS` and `M390_CASILLAS` for `IvaSummary`'s optional `casillas` input, rates matched by value), so a
+number that changes next year is an edit there; the 303 and the 390 number differently and must not share one (a
+spec checks it), and the 390 shows only 47 and 86. The 130 notes say 05 is recomputed, 07 is not the final 19 and
+13, 15, 16 and 18 are not applied. The known gap: the app computes no self-assessed IVA for reverse-charge
+purchases, so the 303 and 390 show a note when `inversion_sujeto_pasivo_gastos` is not 0.00: the Sede's 27 and 45
+(47 in the 390) will be higher by that amount, and the resultado is unaffected. See `openspec/changes/add-casilla-column/`.
 
 The 349 view (`modelo-349-view`) is a table of operators from the backend
 (country code and name, VAT number in `.mono`, name, key S or I, base) with the

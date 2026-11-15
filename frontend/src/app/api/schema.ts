@@ -1094,6 +1094,10 @@ export interface components {
             rendimiento_neto: string;
             /** Deduccion Dificil Justificacion */
             deduccion_dificil_justificacion: string;
+            /** Gastos Casilla 02 */
+            gastos_casilla_02: string;
+            /** Rendimiento Casilla 03 */
+            rendimiento_casilla_03: string;
             /** Base Pago Fraccionado */
             base_pago_fraccionado: string;
             /** Pago Fraccionado */

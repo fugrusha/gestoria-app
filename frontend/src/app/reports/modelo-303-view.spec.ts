@@ -46,6 +46,13 @@ const settle = async () => {
   TestBed.tick();
 };
 
+/** A cell's amount text, without the casilla shown beside it (the casillas have their own tests). */
+const amountOf = (cell: Element): string => {
+  const copy = cell.cloneNode(true) as Element;
+  copy.querySelectorAll('.casilla').forEach((casilla) => casilla.remove());
+  return copy.textContent!.trim();
+};
+
 describe('Modelo303View', () => {
   let backend: HttpTestingController;
   let fixture: ComponentFixture<Modelo303View>;
@@ -82,13 +89,13 @@ describe('Modelo303View', () => {
   const rowCells = (name: string) => {
     const row = [...root.querySelectorAll('tbody tr')].find((r) => r.querySelector('th')!.textContent!.replace(/\s+/g, ' ').trim().startsWith(name));
     expect(row, `row "${name}"`).toBeDefined();
-    return [...row!.querySelectorAll('td')].map((cell) => cell.textContent!.trim());
+    return [...row!.querySelectorAll('td')].map(amountOf);
   };
   /** The result card, shown once and first: what to file, its box and the amount. */
   const result = () => {
     const card = root.querySelector('section.result')!;
     const text = (selector: string) => card.querySelector(selector)!.textContent!.trim();
-    return { heading: text('h2'), box: text('.casilla'), amount: text('.result-amount') };
+    return { heading: text('h2'), box: text('.casilla [aria-hidden]'), amount: text('.result-amount') };
   };
   const quarterToggle = async (text: string) =>
     (await loader.getHarness(MatButtonToggleGroupHarness)).getToggles({ text }).then(([toggle]) => toggle);
@@ -122,9 +129,9 @@ describe('Modelo303View', () => {
     expect(root.textContent).not.toContain('260.00');
   });
 
-  it('shows a positive resultado first, once, as an amount to pay in box 71', async () => {
+  it('shows a positive resultado first, once, as an amount to pay in casilla 71', async () => {
     await flush(await open(), FIXTURE);
-    expect(result()).toEqual({ heading: 'A ingresar', box: 'Box [71]', amount: '€160.00' });
+    expect(result()).toEqual({ heading: 'A ingresar', box: '[71]', amount: '€160.00' });
     expect(root.textContent).toContain('Amount to pay to AEAT');
     // the table leaves the resultado to the card, so the total is on screen once
     expect([...root.querySelectorAll('tbody th')].map((th) => th.textContent!.trim())).not.toContain('Resultado');
@@ -135,12 +142,12 @@ describe('Modelo303View', () => {
 
   it('shows a negative resultado as an amount to offset, with a true minus sign', async () => {
     await flush(await open(), { ...FIXTURE, resultado: '-40.00' });
-    expect(result()).toEqual({ heading: 'A compensar', box: 'Box [71]', amount: '\u2212€40.00' });
+    expect(result()).toEqual({ heading: 'A compensar', box: '[71]', amount: '\u2212€40.00' });
   });
 
   it('shows a zero resultado as 0.00 with nothing to pay or offset', async () => {
     await flush(await open(), { ...FIXTURE, resultado: '0.00' });
-    expect(result()).toEqual({ heading: 'Sin importe', box: 'Box [71]', amount: '€0.00' });
+    expect(result()).toEqual({ heading: 'Sin importe', box: '[71]', amount: '€0.00' });
   });
 
   it('copies the resultado in the format the Sede Electrónica takes and says so', async () => {
@@ -154,10 +161,80 @@ describe('Modelo303View', () => {
     expect(root.querySelector('.copied[role=status]')?.textContent).toBe('Amount copied: 1618,51');
   });
 
+  /** The casillas shown in a row's cells, as the visible `[NN]` texts. */
+  const boxesIn = (name: string) => {
+    const row = [...root.querySelectorAll('tbody tr')].find((r) => r.querySelector('th')!.textContent!.replace(/\s+/g, ' ').trim().startsWith(name))!;
+    return [...row.querySelectorAll('td')].map((cell) => [...cell.querySelectorAll('.casilla [aria-hidden]')].map((box) => box.textContent));
+  };
+
+  it('shows the casillas beside the fixed rate rows, even for a rate the backend returned no line for', async () => {
+    await flush(await open(), { ...FIXTURE, devengado: [] });
+    expect(rowCells('21%')).toEqual(['0.00', '0.00']);
+    expect(boxesIn('21%')).toEqual([['[7]'], ['[9]']]);
+    expect(boxesIn('10%')).toEqual([['[4]'], ['[6]']]);
+    expect(boxesIn('4%')).toEqual([['[1]'], ['[3]']]);
+  });
+
+  it('shows casillas 154 and 155 on a 5 % line, 150 and 152 on a 0 % line and none on a 2 % line', async () => {
+    await flush(await open(), {
+      ...FIXTURE,
+      devengado: [
+        { rate: '0.00', base: '10.00', cuota: '0.00' },
+        { rate: '2.00', base: '10.00', cuota: '0.20' },
+        { rate: '5.00', base: '10.00', cuota: '0.50' },
+      ],
+    });
+    expect(boxesIn('5%')).toEqual([['[154]'], ['[155]']]);
+    expect(boxesIn('0%')).toEqual([['[150]'], ['[152]']]);
+    expect(boxesIn('2%')).toEqual([[], []]);
+  });
+
+  it('shows casillas on the totals and the reverse-charge incomes and none on the other operations', async () => {
+    await flush(await open(), FIXTURE);
+    expect(boxesIn('Total devengado')).toEqual([[], ['[27]']]);
+    expect(boxesIn('Operaciones interiores')).toEqual([['[28]'], ['[29]', '[45]']]);
+    expect(boxesIn('Inversión del sujeto pasivo, ingresos')).toEqual([['[122]'], []]);
+    expect(boxesIn('Inversión del sujeto pasivo, gastos')).toEqual([[], []]);
+    expect(boxesIn('Exentas')).toEqual([[], []]);
+    expect(boxesIn('No sujetas')).toEqual([[], []]);
+  });
+
+  it('announces a casilla as text with the figure', async () => {
+    await flush(await open(), FIXTURE);
+    const casilla = root.querySelector('section.result .casilla')!;
+    expect(casilla.textContent).toContain('Casilla 71');
+    expect(casilla.querySelector('.visually-hidden')).not.toBeNull();
+  });
+
+  it('shows no casilla while loading or after a failure', async () => {
+    const req = await open();
+    expect(root.querySelector('.casilla')).toBeNull();
+    req.flush({}, { status: 500, statusText: 'Server Error' });
+    await settle();
+    await fixture.whenStable();
+    expect(root.querySelector('.casilla')).toBeNull();
+  });
+
+  it('notes that casillas 27 and 45 will be higher when there are reverse-charge gastos, without an amount', async () => {
+    await flush(await open(), { ...FIXTURE, inversion_sujeto_pasivo_gastos: '400.00' });
+    const note = [...root.querySelectorAll('.notice')].find((n) => n.textContent!.includes('self-assess'))!;
+    expect(note.textContent).toContain('casillas 27 and 45 will be higher by that same amount');
+    expect(note.textContent).toContain('resultado is unaffected');
+    // 400.00 is the gastos figure the note must not repeat or derive anything from
+    expect(note.textContent).not.toMatch(/\d+[.,]\d{2}/);
+  });
+
+  it('hides that note when there are no reverse-charge gastos', async () => {
+    await flush(await open(), { ...FIXTURE, inversion_sujeto_pasivo_gastos: '0.00' });
+    expect(root.textContent).not.toContain('self-assess');
+  });
+
   it('reads in Spanish by default', async () => {
     localStorage.removeItem(LOCALE_KEY);
     await flush(await open(), { ...FIXTURE, resultado: '1618.51' });
-    expect(result()).toEqual({ heading: 'A ingresar', box: 'Casilla [71]', amount: '1.618,51\u00a0€' });
+    expect(result()).toEqual({ heading: 'A ingresar', box: '[71]', amount: '1.618,51\u00a0€' });
+    expect(root.textContent).toContain('La app no autoliquida el IVA de las compras con inversión del sujeto pasivo');
+    expect(root.textContent).toContain('las casillas 27 y 45 saldrán más altas');
     expect(rowCells('21 %')).toEqual(['1.000,00', '210,00']);
   });
 

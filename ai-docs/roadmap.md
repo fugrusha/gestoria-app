@@ -71,10 +71,6 @@ against modern `bcrypt` releases.
 
 ### Next up (Phase 1 follow-ups)
 
-- **Tooltips with the casilla number on modelo fields**: each figure in the Modelo views shows
-  which casilla of the AEAT form it goes into, so it can be copied into the Sede Electrónica
-  without looking the box up. Casillas not yet verified against AEAT's instructions stay unlabelled
-  rather than guessed.
 - **Import a libro registro Excel file into the ledgers**: the inverse of the export. Upload the
   AEAT-format `.xlsx` that ContaSimple produces (sheets `EXPEDIDAS_INGRESOS`, `RECIBIDAS_GASTOS` and
   `BIENES-INVERSION`; a sample is in `ai-docs/excel-examples/`) and create the entity's incomes, gastos and

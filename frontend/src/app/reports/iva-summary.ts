@@ -3,6 +3,8 @@ import { I18n } from '../core/i18n';
 import { MoneyPipe } from '../core/money.pipe';
 import { compareMoney, formatPercent, isNegative } from '../core/money';
 import { TranslatePipe } from '../core/translate.pipe';
+import { Casilla } from './casilla';
+import { Boxes, IvaCasillas } from './casillas';
 import { Modelo303 } from './reports-data';
 
 /** What the Modelo 303 and the Modelo 390 share: the figures of one set of IVA operations. */
@@ -26,6 +28,8 @@ interface RateRow {
   label: string;
   base: string;
   cuota: string;
+  baseBoxes: Boxes;
+  cuotaBoxes: Boxes;
 }
 
 /**
@@ -36,7 +40,7 @@ interface RateRow {
  */
 @Component({
   selector: 'app-iva-summary',
-  imports: [MoneyPipe, TranslatePipe],
+  imports: [Casilla, MoneyPipe, TranslatePipe],
   templateUrl: './iva-summary.html',
   styleUrl: './iva-summary.scss',
 })
@@ -48,18 +52,35 @@ export class IvaSummary {
   readonly labelResult = input(true);
   /** Include the resultado row; the 303 shows it once, first, in its result card instead. */
   readonly showResult = input(true);
+  /** The model's casillas (`casillas.ts`); without it no casilla is shown. */
+  readonly casillas = input<IvaCasillas | undefined>(undefined);
 
   /** 4 %, 10 % and 21 % always, then every other rate the backend returned, as returned. */
   protected readonly devengadoRows = computed<RateRow[]>(() => {
     const lines = this.figures().devengado;
     const locale = this.i18n.locale();
+    const boxesOf = (rate: string) => {
+      const byRate = this.casillas()?.devengado ?? {};
+      const key = Object.keys(byRate).find((candidate) => compareMoney(candidate, rate) === 0);
+      return { baseBoxes: key === undefined ? [] : byRate[key].base, cuotaBoxes: key === undefined ? [] : byRate[key].cuota };
+    };
     const fixed = FIXED_RATES.map((rate) => {
       const line = lines.find((candidate) => compareMoney(candidate.rate, rate) === 0);
-      return { label: formatPercent(rate, locale), base: line?.base ?? '0.00', cuota: line?.cuota ?? '0.00' };
+      return {
+        label: formatPercent(rate, locale),
+        base: line?.base ?? '0.00',
+        cuota: line?.cuota ?? '0.00',
+        ...boxesOf(rate),
+      };
     });
     const others = lines
       .filter((line) => !FIXED_RATES.some((rate) => compareMoney(line.rate, rate) === 0))
-      .map((line) => ({ label: formatPercent(line.rate, locale), base: line.base, cuota: line.cuota }));
+      .map((line) => ({
+        label: formatPercent(line.rate, locale),
+        base: line.base,
+        cuota: line.cuota,
+        ...boxesOf(line.rate),
+      }));
     return [...fixed, ...others];
   });
 

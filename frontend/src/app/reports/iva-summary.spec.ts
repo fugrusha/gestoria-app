@@ -31,6 +31,13 @@ const FIXTURE: IvaFigures = {
   inversion_sujeto_pasivo_gastos: '400.00',
 };
 
+/** A cell's amount text, without the casilla shown beside it (the casillas have their own tests). */
+const amountOf = (cell: Element): string => {
+  const copy = cell.cloneNode(true) as Element;
+  copy.querySelectorAll('.casilla').forEach((casilla) => casilla.remove());
+  return copy.textContent!.trim();
+};
+
 describe('IvaSummary', () => {
   let host: Host;
   let fixture: ComponentFixture<Host>;
@@ -38,7 +45,7 @@ describe('IvaSummary', () => {
 
   const rows = () => [...root.querySelectorAll('tbody tr')];
   const label = (row: Element) => row.querySelector('th')!.textContent!.replace(/\s+/g, ' ').trim();
-  const cells = (row: Element) => [...row.querySelectorAll('td')].map((cell) => cell.textContent!.trim());
+  const cells = (row: Element) => [...row.querySelectorAll('td')].map(amountOf);
   const row = (name: string) => {
     const found = rows().find((candidate) => label(candidate).startsWith(name));
     expect(found, `row "${name}"`).toBeDefined();

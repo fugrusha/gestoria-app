@@ -62,6 +62,13 @@ const settle = async () => {
   TestBed.tick();
 };
 
+/** A cell's amount text, without the casilla shown beside it (the casillas have their own tests). */
+const amountOf = (cell: Element): string => {
+  const copy = cell.cloneNode(true) as Element;
+  copy.querySelectorAll('.casilla').forEach((casilla) => casilla.remove());
+  return copy.textContent!.trim();
+};
+
 describe('Modelo390View', () => {
   let backend: HttpTestingController;
   let fixture: ComponentFixture<Modelo390View>;
@@ -97,7 +104,7 @@ describe('Modelo390View', () => {
   const cellsOf = (table: string, name: string) => {
     const row = [...root.querySelectorAll(`${table} tbody tr`)].find((r) => r.querySelector('th')!.textContent!.replace(/\s+/g, ' ').trim().startsWith(name));
     expect(row, `row "${name}"`).toBeDefined();
-    return [...row!.querySelectorAll('td')].map((cell) => cell.textContent!.trim());
+    return [...row!.querySelectorAll('td')].map(amountOf);
   };
   const annual = (name: string) => cellsOf('app-iva-summary table', name);
   const quarters = () =>
@@ -249,6 +256,69 @@ describe('Modelo390View', () => {
     expect(annual('Resultado')).toEqual(['', '9.99']);
   });
 
+  /** Every casilla shown in the annual table, as `[row label, boxes]` for the rows that have one. */
+  const annualCasillas = () =>
+    [...root.querySelectorAll('app-iva-summary tbody tr')]
+      .map((row) => [
+        row.querySelector('th')!.textContent!.replace(/\s+/g, ' ').trim(),
+        [...row.querySelectorAll('.casilla [aria-hidden]')].map((box) => box.textContent),
+      ] as const)
+      .filter(([, boxes]) => boxes.length > 0);
+
+  it('shows casilla 47 beside the total devengado and 86 beside the resultado, and no other casilla', async () => {
+    await flush(await open(), FIXTURE);
+    expect(annualCasillas()).toEqual([
+      ['Total devengado', ['[47]']],
+      ['Resultado', ['[86]']],
+    ]);
+    expect(root.querySelector('table.quarters .casilla')).toBeNull();
+  });
+
+  it('shows none of the Modelo 303 casillas on the rate rows, which have no verified 390 casilla', async () => {
+    await flush(await open(), FIXTURE);
+    for (const rate of ['4%', '10%', '21%']) {
+      expect(annualCasillas().map(([name]) => name)).not.toContain(rate);
+    }
+    const shown = new Set(annualCasillas().flatMap(([, boxes]) => boxes));
+    for (const box of ['[1]', '[3]', '[4]', '[6]', '[7]', '[9]', '[27]', '[28]', '[29]', '[45]', '[71]', '[122]']) {
+      expect(shown.has(box), box).toBe(false);
+    }
+  });
+
+  it('announces a casilla as text with the figure', async () => {
+    await flush(await open(), FIXTURE);
+    const casilla = root.querySelector('app-iva-summary .casilla')!;
+    expect(casilla.textContent).toContain('Casilla 47');
+  });
+
+  it('shows no casilla while loading or after a failure', async () => {
+    const req = await open();
+    expect(root.querySelector('.casilla')).toBeNull();
+    req.flush({}, { status: 500, statusText: 'Server Error' });
+    await settle();
+    await fixture.whenStable();
+    expect(root.querySelector('.casilla')).toBeNull();
+  });
+
+  it('always says when casilla 86 differs from the resultado', async () => {
+    await flush(await open(), { ...FIXTURE, inversion_sujeto_pasivo_gastos: '0.00' });
+    const text = root.textContent!;
+    expect(text).toContain('sum of the four quarterly Modelo 303 results');
+    expect(text).toContain('equals casilla 86 only when there is no compensation from the previous year (85)');
+    expect(text).toContain('customs IVA (659)');
+    expect(text).toContain('regularisation (658)');
+  });
+
+  it('notes that casilla 47 excludes self-assessed IVA only when there are reverse-charge gastos', async () => {
+    await flush(await open(), { ...FIXTURE, inversion_sujeto_pasivo_gastos: '400.00' });
+    expect(root.textContent).toContain('casilla 47) does not include IVA self-assessed');
+  });
+
+  it('hides the reverse-charge note when there are none', async () => {
+    await flush(await open(), { ...FIXTURE, inversion_sujeto_pasivo_gastos: '0.00' });
+    expect(root.textContent).not.toContain('self-assessed');
+  });
+
   it('reads in Spanish by default, with the year-only period control', async () => {
     localStorage.removeItem(LOCALE_KEY);
     await flush(await open(), FIXTURE);
@@ -256,6 +326,8 @@ describe('Modelo390View', () => {
     expect(annual('10 %')).toEqual(['2.200,00', '220,00']);
     expect(annual('Resultado')).toEqual(['', '210,00']);
     expect(root.textContent).toContain('Resumen anual de');
+    expect(root.textContent).toContain('Coincide con la casilla 86 solo si no hay compensación del año anterior (85)');
+    expect(root.textContent).toContain('no incluye el IVA autoliquidado');
     expect(root.textContent).toContain('Resultado por trimestre');
     expect(quarters().map(([quarter]) => quarter)).toEqual(['1T', '2T', '3T', '4T']);
     expect(root.querySelector('mat-label')?.textContent).toContain('Ejercicio');

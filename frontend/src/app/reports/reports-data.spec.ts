@@ -12,6 +12,8 @@ const summary = (period: string): Modelo130 => ({
   amortizaciones: '0.00',
   rendimiento_neto: '900.00',
   deduccion_dificil_justificacion: '45.00',
+  gastos_casilla_02: '145.00',
+  rendimiento_casilla_03: '855.00',
   base_pago_fraccionado: '855.00',
   pago_fraccionado: '171.00',
   retenciones_soportadas: '150.00',

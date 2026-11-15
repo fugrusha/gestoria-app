@@ -250,7 +250,8 @@ been received, or in any later period within 4 years**; it does **not** follow t
 - [ ] Whether the EUR 3,005.06 threshold is measured on the price without IVA or with IVA (LIVA: "valor de adquisición"; AEAT: "valor";
       AEAT's worked example cannot discriminate). No effect for a EUR 1,500 laptop.
 - [ ] Whether the base in casillas 28/30 is the full base or the deductible proportion when an investment good is only partly deductible
-      for affectation (not prorrata) reasons. The instructions for 28-39 mention only prorrata ("las bases figurarán sin prorratear").
+      for affectation (not prorrata) reasons. Answered for prorrata: the full base ("las bases figurarán sin prorratear",
+      `ai-docs/casilla-research.md`, section 2). Still open for afectación: the instructions for 28-39 mention only prorrata.
 - [ ] Whether AEAT tolerates trivial private use of a non-investment good for IVA (art. 95 says "directa y exclusivamente"; the manual
       example covers simultaneous use).
 - [ ] Whether a laptop counts as an indivisible element for RIRPF art. 22.3 (no primary text read classifies computers).

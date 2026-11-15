@@ -372,6 +372,7 @@ export const ES = {
 
   'report.draft': 'Estas cifras son un borrador para revisar antes de presentar, no una declaración presentada.',
   'report.loadError': 'No se ha podido cargar el {{model}}.',
+  'report.casilla': 'Casilla {{box}}',
 
   'm130.lede': 'Pago fraccionado del IRPF, estimación directa',
   'm130.scope': 'Acumulado del año: del {{start}} al {{end}}.',
@@ -381,11 +382,17 @@ export const ES = {
   'm130.amortizaciones': 'De los cuales, amortizaciones',
   'm130.rendimiento_neto': 'Rendimiento neto',
   'm130.deduccion_dificil_justificacion': 'Gastos de difícil justificación (5 %)',
+  'm130.gastos_casilla_02': 'Total gastos, con difícil justificación',
+  'm130.rendimiento_casilla_03': 'Rendimiento (ingresos − gastos)',
   'm130.base_pago_fraccionado': 'Base del pago fraccionado',
   'm130.pago_fraccionado': 'Pago fraccionado (20 %)',
   'm130.retenciones_soportadas': 'Retenciones soportadas',
   'm130.pagos_trimestres_anteriores': 'Pagos de trimestres anteriores',
   'm130.a_ingresar': 'A ingresar',
+  'm130.note.previous':
+    'Los pagos de trimestres anteriores (casilla 05) se recalculan a partir de tus libros y pueden diferir de lo que presentaste en realidad.',
+  'm130.note.result':
+    'A ingresar es la casilla 07. El importe final es la casilla 19, tras las casillas 13, 15, 16 y 18, que no se calculan aquí, así que esas reducciones no se aplican.',
 
   'm303.lede': 'Autoliquidación trimestral del IVA',
   'm303.scope': 'Solo este trimestre: del {{start}} al {{end}}, no el acumulado del año.',
@@ -398,10 +405,11 @@ export const ES = {
   'm303.result.pay.gloss': 'Importe a pagar a la AEAT',
   'm303.result.offset.gloss': 'Importe a compensar en los trimestres siguientes',
   'm303.result.zero.gloss': 'Este trimestre no hay nada que pagar ni compensar',
-  'm303.casilla': 'Casilla [{{box}}]',
   'm303.copy': 'Copiar importe',
   'm303.copied': 'Importe copiado: {{value}}',
   'm303.copyFailed': 'No se ha podido copiar el importe. Selecciónalo y cópialo a mano.',
+  'm303.note.reverseCharge':
+    'La app no autoliquida el IVA de las compras con inversión del sujeto pasivo. En la Sede, las casillas 27 y 45 saldrán más altas por ese mismo importe; el resultado no cambia.',
 
   'iva.figures': 'Cifras del IVA',
   'iva.concept': 'Concepto',
@@ -467,6 +475,10 @@ export const ES = {
   'm390.byQuarter': 'Resultado por trimestre',
   'm390.byQuarterAria': 'Resultado del Modelo 303 por trimestre',
   'm390.sumNote': 'El resultado anual de arriba es la suma de estos cuatro trimestres.',
+  'm390.note.casilla86':
+    'El resultado mostrado es la suma de los cuatro Modelo 303 trimestrales. Coincide con la casilla 86 solo si no hay compensación del año anterior (85), IVA de aduanas (659) ni regularización del art. 80.Cinco.5ª (658), que no se calculan.',
+  'm390.note.reverseCharge':
+    'El total devengado (casilla 47) no incluye el IVA autoliquidado de las compras con inversión del sujeto pasivo, así que la cifra de la Sede será más alta por ese importe.',
 
   'libro.lede': 'Libro registro unificado de IRPF e IVA, para importarlo en Pre130 y Pre303',
   'libro.scope': 'Acumulado del año: del {{start}} al {{end}}. Cada fila lleva su propio trimestre.',

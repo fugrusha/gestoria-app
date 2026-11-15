@@ -81,6 +81,10 @@ Global utilities in `styles.scss`: `.num`, `.mono`, `.visually-hidden`, `.page-h
 - **Tax report**: scope and "draft" notice first; the Modelo 303 result comes first, once, in a card
   with its outcome (A ingresar / A compensar / Sin importe), the casilla [71], the amount with the
   euro sign and a "Copiar importe" button; the IVA table follows without repeating the resultado.
+- **Casilla**: the AEAT box a figure goes into, as visible text `[NN]` (monospace, `--gs-text-2`) before the amount
+  (a narrow column in the 130, inside the cell in the IVA tables), with a visually hidden "Casilla NN" so a screen
+  reader says it; never a tooltip or colour alone. Show one only where `ai-docs/casilla-research.md` verifies it
+  for exactly that figure; the numbers live in `reports/casillas.ts`.
 - Snackbars only for failures and effects the user cannot see (a failed delete, a failed copy).
   A successful copy is announced inline through a status region.
 
