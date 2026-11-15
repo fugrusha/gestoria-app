@@ -1,0 +1,257 @@
+<div class="page-header">
+  <h1>{{ 'libro.import.title' | t }}</h1>
+  <p class="lede">{{ 'libro.import.lede' | t }}</p>
+</div>
+
+<div class="notice info">
+  <p>
+    <strong>{{ 'libro.import.destination' | t: { name: entityName() } }}</strong>
+  </p>
+  <p>{{ 'libro.import.newEntity' | t }}</p>
+  <p>{{ 'report.draft' | t }}</p>
+</div>
+
+<div class="choose">
+  <input
+    #picker
+    class="visually-hidden"
+    type="file"
+    accept=".xlsx"
+    tabindex="-1"
+    aria-hidden="true"
+    (change)="choose($event)"
+  />
+  <button mat-stroked-button type="button" [disabled]="importing()" (click)="picker.click()">
+    <mat-icon>upload_file</mat-icon>{{ (file() ? 'libro.import.chooseAnother' : 'libro.import.choose') | t }}
+  </button>
+  @if (file(); as chosen) {
+    <span class="file-name">{{ 'libro.import.chosen' | t: { name: chosen.name } }}</span>
+  }
+</div>
+
+@if (saved(); as result) {
+  <section class="notice done" role="status">
+    <p>
+      <mat-icon aria-hidden="true">check_circle</mat-icon><strong>{{ 'libro.import.done' | t }}</strong>
+    </p>
+    <p>
+      {{
+        'libro.import.saved'
+          | t
+            : {
+                ingresos: result.counts.ingresos.new,
+                gastos: result.counts.gastos.new,
+              }
+      }}
+    </p>
+    <p class="links">
+      <a mat-stroked-button routerLink="/gastos">{{ 'nav.expenses' | t }}</a>
+      <a mat-stroked-button routerLink="/ingresos">{{ 'nav.incomes' | t }}</a>
+    </p>
+  </section>
+} @else if (file()) {
+  @if (readError(); as problem) {
+    <div class="state">
+      <p role="alert">{{ problem.key | t }}</p>
+      @if (problem.retry) {
+        <button mat-flat-button type="button" (click)="retry()">{{ 'common.retry' | t }}</button>
+      }
+    </div>
+  } @else if (report(); as r) {
+    @if (failed()) {
+      <p class="notice error" role="alert">{{ 'libro.import.failed' | t }}</p>
+    }
+
+    <div class="scroll" role="region" tabindex="0" [attr.aria-label]="'libro.import.counts' | t">
+    <table class="figures counts" [attr.aria-label]="'libro.import.counts' | t">
+      <thead>
+        <tr>
+          <td></td>
+          <th scope="col" class="amount">{{ 'libro.import.col.read' | t }}</th>
+          <th scope="col" class="amount">{{ 'libro.import.col.new' | t }}</th>
+          <th scope="col" class="amount">{{ 'libro.import.col.present' | t }}</th>
+          <th scope="col" class="amount">{{ 'libro.import.col.different' | t }}</th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (sheet of sheets; track sheet.key) {
+          <tr>
+            <th scope="row">{{ sheet.label | t }}</th>
+            <td class="amount num">{{ r.counts[sheet.key].read }}</td>
+            <td class="amount num">{{ r.counts[sheet.key].new }}</td>
+            <td class="amount num">{{ r.counts[sheet.key].already_present }}</td>
+            <td class="amount num">{{ r.counts[sheet.key].different }}</td>
+          </tr>
+        }
+      </tbody>
+    </table>
+    </div>
+    @if (r.counts.ingresos.already_present > 0 || r.counts.gastos.already_present > 0) {
+      <p class="hint">{{ 'libro.import.skip' | t }}</p>
+    }
+
+    @if (r.different.length) {
+      <section class="notice warning section" aria-labelledby="different-heading">
+        <h2 id="different-heading">{{ 'libro.import.different.title' | t }}</h2>
+        <p>{{ 'libro.import.different.lede' | t }}</p>
+        <ul>
+          @for (row of r.different; track row.row) {
+            <li>
+              {{ where(row) }} ·
+              @if (row.number) {
+                <span class="mono">{{ row.number }}</span> ·
+              }
+              {{ row.name }}:
+              @for (field of row.fields; track field; let last = $last) {
+                {{ 'libro.import.field.' + field | t }}{{ last ? '' : ', ' }}
+              }
+            </li>
+          }
+        </ul>
+      </section>
+    }
+
+    @if (r.errors.length) {
+      <section class="notice error section" aria-labelledby="errors-heading">
+        <h2 id="errors-heading">{{ 'libro.import.errors.title' | t }}</h2>
+        <p>{{ 'libro.import.errors.lede' | t }}</p>
+        <div class="scroll" role="region" tabindex="0" [attr.aria-label]="'libro.import.errors.title' | t">
+        <table class="figures issues" [attr.aria-label]="'libro.import.errors.title' | t">
+          <thead>
+            <tr>
+              <th scope="col">{{ 'libro.import.col.where' | t }}</th>
+              <th scope="col">{{ 'libro.review.col.entry' | t }}</th>
+              <th scope="col">{{ 'libro.review.col.reason' | t }}</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (item of r.errors; track item.sheet + item.row + item.reason) {
+              <tr>
+                <th scope="row">{{ where(item) }}</th>
+                <td>
+                  @if (item.number) {
+                    <span class="mono">{{ item.number }}</span> ·
+                  }
+                  {{ item.name }}
+                </td>
+                <td>{{ 'libro.import.reason.' + item.reason | t }}</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+        </div>
+      </section>
+    }
+
+    @if (r.warnings.length) {
+      <section class="notice warning section" aria-labelledby="warnings-heading">
+        <h2 id="warnings-heading">{{ 'libro.import.warnings.title' | t }}</h2>
+        <p>{{ 'libro.import.warnings.lede' | t }}</p>
+        <div class="scroll" role="region" tabindex="0" [attr.aria-label]="'libro.import.warnings.title' | t">
+        <table class="figures issues" [attr.aria-label]="'libro.import.warnings.title' | t">
+          <thead>
+            <tr>
+              <th scope="col">{{ 'libro.import.col.where' | t }}</th>
+              <th scope="col">{{ 'libro.review.col.entry' | t }}</th>
+              <th scope="col">{{ 'libro.review.col.reason' | t }}</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (item of r.warnings; track $index) {
+              <tr>
+                <th scope="row">{{ where(item) }}</th>
+                <td>
+                  @if (item.number) {
+                    <span class="mono">{{ item.number }}</span> ·
+                  }
+                  {{ item.name }}
+                </td>
+                <td>{{ 'libro.import.reason.' + item.reason | t }}</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+        </div>
+      </section>
+    }
+
+    @if (r.reconciliation.length) {
+      <section class="section" aria-labelledby="recon-heading">
+        <h2 id="recon-heading">{{ 'libro.import.recon.title' | t }}</h2>
+        <p class="hint">{{ 'libro.import.recon.lede' | t }}</p>
+        @for (quarter of r.reconciliation; track quarter.year + '-' + quarter.quarter) {
+          <h3>{{ 'period.q' | t: { quarter: quarter.quarter } }} {{ quarter.year }}</h3>
+          @if (quarter.matches) {
+            <p class="match" role="status">
+              <mat-icon aria-hidden="true">check_circle</mat-icon>{{ 'libro.import.recon.match' | t }}
+            </p>
+          } @else {
+            <p class="differ" role="status">
+              <mat-icon aria-hidden="true">warning</mat-icon>{{ 'libro.import.recon.differs' | t }}
+            </p>
+          }
+          <div class="scroll" role="region" tabindex="0" [attr.aria-label]="'libro.import.recon.title' | t">
+          <table class="figures recon" [attr.aria-label]="'libro.import.recon.title' | t">
+            <thead>
+              <tr>
+                <th scope="col">{{ 'libro.import.recon.col.figure' | t }}</th>
+                <th scope="col" class="amount">{{ 'libro.import.recon.col.file' | t }}</th>
+                <th scope="col" class="amount">{{ 'libro.import.recon.col.app' | t }}</th>
+                <th scope="col" class="amount">{{ 'libro.import.recon.col.diff' | t }}</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (figure of quarter.figures; track figure.key + figure.rate) {
+                <tr [class.differs]="figure.rows.length || figure.difference !== '0.00'">
+                  <th scope="row">
+                    @if (hasRate(figure)) {
+                      {{ 'libro.import.recon.rate' | t: { label: ('libro.import.key.' + figure.key | t), rate: (figure.rate! | money) } }}
+                    } @else {
+                      {{ 'libro.import.key.' + figure.key | t }}
+                    }
+                    @if (figure.rows.length) {
+                      <ul class="rows">
+                        @for (row of figure.rows; track row.sheet + row.row + row.cause) {
+                          <li>
+                            {{ where(row) }} ·
+                            @if (row.number) {
+                              <span class="mono">{{ row.number }}</span> ·
+                            }
+                            {{ 'libro.import.cause.' + row.cause | t }}
+                          </li>
+                        }
+                      </ul>
+                    }
+                  </th>
+                  <td class="amount num">{{ figure.file | money: true }}</td>
+                  <td class="amount num">{{ figure.app | money: true }}</td>
+                  <td class="amount num">{{ figure.difference | money: true }}</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+          </div>
+        }
+      </section>
+    }
+
+    <div class="action">
+      <button
+        mat-flat-button
+        type="button"
+        [disabled]="r.errors.length > 0 || importing()"
+        [attr.aria-describedby]="r.errors.length ? 'import-blocked' : 'import-hint'"
+        (click)="confirm()"
+      >
+        <mat-icon>cloud_upload</mat-icon>{{ (importing() ? 'libro.import.action.busy' : 'libro.import.action') | t }}
+      </button>
+      @if (r.errors.length) {
+        <p id="import-blocked" class="reason">{{ 'libro.import.action.blocked' | t }}</p>
+      } @else {
+        <p id="import-hint" class="reason">{{ 'libro.import.action.hint' | t }}</p>
+      }
+    </div>
+  } @else if (loading()) {
+    <div class="state"><mat-spinner diameter="40" [attr.aria-label]="'libro.import.checking' | t" /></div>
+  }
+}

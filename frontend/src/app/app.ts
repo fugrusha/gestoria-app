@@ -46,7 +46,10 @@ const NAV: ReadonlyArray<{ heading: string; links: NavLink[] }> = [
   },
   {
     heading: 'nav.export',
-    links: [{ path: '/libro-registro', label: 'nav.libroRegistro', icon: 'download' }],
+    links: [
+      { path: '/libro-registro', label: 'nav.libroRegistro', icon: 'download' },
+      { path: '/importar', label: 'nav.libroImport', icon: 'upload_file' },
+    ],
   },
 ];
 

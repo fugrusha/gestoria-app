@@ -44,6 +44,10 @@ Pre130 and Pre303 import, every row derived from the ledgers, with a list of wha
 ingresos computables and gastos deducibles next to the Modelo 130's. The "`N2` or `S2`" question is settled by AEAT's
 own design document: an EU business client is `N2`, `S2` is domestic reverse charge. The generated file has not yet
 been through AEAT's validation service or a Pre130/Pre303 import (task 8.4 of that change, the user's to run).
+The inverse exists too (`add-libro-registro-import`): an Importar screen reads ContaSimple's own export into a new
+entity's incomes and gastos, all-or-nothing per file, skipping rows already present and reconciling the resulting
+Modelo 130 and 303 with the file's figures. Its last task, importing the author's real file and comparing with the
+figures already filed, is the user's to run.
 Still missing: real deployment to a VPS. Known gaps behind the IVA views: the 303
 does not carry negative results forward and does not split or regularise IVA on
 investment goods above EUR 3,005.06 (casillas 30/31), and the
@@ -71,17 +75,6 @@ against modern `bcrypt` releases.
 
 ### Next up (Phase 1 follow-ups)
 
-- **Import a libro registro Excel file into the ledgers**: the inverse of the export. Upload the
-  AEAT-format `.xlsx` that ContaSimple produces (sheets `EXPEDIDAS_INGRESOS`, `RECIBIDAS_GASTOS` and
-  `BIENES-INVERSION`; a sample is in `ai-docs/excel-examples/`) and create the entity's incomes, gastos and
-  bienes from its rows, so existing history can move over without retyping. Open questions for the design:
-  a preview with per-row problems before anything is saved (as the export lists what it cannot place);
-  duplicate handling on a re-import (the income invoice number is unique per entity; gastos have no unique
-  key); mapping AEAT's `I..` / `G..` concept codes back to the ContaSimple accounts (the export's table
-  goes the other way and is our judgement, so some accounts are ambiguous); recovering the operation type
-  and the IVA/IRPF rates from the row's calificación, clave and amounts; and the bienes sheet, which the
-  export does not write yet. Reuses the derivation knowledge in `app/services/libro_registro.py` and
-  `ai-docs/libro-registro-research.md`, and should be all-or-nothing per file.
 - **Add and edit ingresos and gastos on a page, not in a modal dialog**: the create/edit dialogs have
   outgrown their size (invoice details, country, contact picker, amortization choice, legal mention,
   PDF and issue actions), so adding or editing an ingreso or gasto would open its own routed page
@@ -115,6 +108,12 @@ Two independent tracks, same phase:
 
 ## Deferred / explicitly out of scope for now
 
+- Libro registro import follow-ups (the import itself exists, see `openspec/changes/add-libro-registro-import/`):
+  undoing an import (nothing marks the rows an import created, so the way back is deleting the entity, which is
+  why the screen asks for a first migration into a new one), reading the `BIENES-INVERSION` sheet and
+  recognising `GY8` rows as assets (they import as plain gastos in 680-682), creating contacts from the file,
+  a cuota override so the 303 can match a file to the cent (the app recomputes the cuota from base and rate), and
+  files other than ContaSimple's own export.
 - Libro registro export follow-ups: the bienes de inversión sheet (needs a tipo de bien, accumulated
   figures and IVA regularisation; Pre130 reads amortization from `GY8` rows of the gastos sheet, so the
   file has two sheets), whether the 303 should skip simplified (F2) invoices, as AEAT does (the export lists

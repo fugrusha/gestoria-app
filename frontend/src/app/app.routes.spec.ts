@@ -8,6 +8,7 @@ import { authGuard } from './core/auth-guard';
 import { AssetList } from './assets/asset-list';
 import { ContactList } from './contacts/contact-list';
 import { IncomeList } from './incomes/income-list';
+import { LibroRegistroImportView } from './libro-registro/libro-registro-import-view';
 import { LibroRegistroView } from './libro-registro/libro-registro-view';
 import { Modelo303View } from './reports/modelo-303-view';
 import { Modelo349View } from './reports/modelo-349-view';
@@ -72,9 +73,12 @@ describe('app routes', () => {
 
     const libro = gate.children!.find((route) => route.path === 'libro-registro')!;
     expect(await libro.loadComponent!()).toBe(LibroRegistroView);
+
+    const importer = gate.children!.find((route) => route.path === 'importar')!;
+    expect(await importer.loadComponent!()).toBe(LibroRegistroImportView);
   });
 
-  it.each(['/contactos', '/libro-registro', '/modelo-303', '/modelo-349', '/modelo-390'])('sends a visitor without a session who opens %s to sign-in', async (url) => {
+  it.each(['/contactos', '/libro-registro', '/importar', '/modelo-303', '/modelo-349', '/modelo-390'])('sends a visitor without a session who opens %s to sign-in', async (url) => {
     const harness = await RouterTestingHarness.create();
     await harness.navigateByUrl(url);
     expect(TestBed.inject(Router).url).toBe('/login');

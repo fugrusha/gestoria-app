@@ -1,0 +1,212 @@
+.choose {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  margin-block: 16px;
+
+  .file-name {
+    overflow-wrap: anywhere;
+  }
+}
+
+.counts,
+.issues,
+.recon {
+  margin-block-end: 8px;
+}
+
+.hint {
+  margin: 4px 0 16px;
+  color: var(--gs-text-2);
+  font-size: 0.875rem;
+}
+
+.section {
+  margin-top: 24px;
+
+  h2 {
+    margin: 0 0 8px;
+    font-size: 1rem;
+  }
+
+  h3 {
+    margin: 16px 0 4px;
+    font-size: 0.9375rem;
+  }
+
+  ul {
+    margin: 8px 0 0;
+    padding-inline-start: 20px;
+  }
+}
+
+.issues {
+  max-width: none;
+  margin-top: 8px;
+
+  td,
+  th {
+    overflow-wrap: anywhere;
+    vertical-align: top;
+  }
+}
+
+.match,
+.differ {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 8px 0;
+  font-size: 0.9375rem;
+
+  mat-icon {
+    width: 20px;
+    height: 20px;
+    font-size: 20px;
+  }
+}
+
+.match {
+  color: var(--gs-success);
+}
+
+.differ mat-icon {
+  color: var(--gs-warning);
+}
+
+.recon {
+  max-width: none;
+
+  th[scope='row'] {
+    overflow-wrap: anywhere;
+  }
+
+  .rows {
+    margin: 4px 0 0;
+    padding-inline-start: 18px;
+    color: var(--gs-text-2);
+    font-size: 0.8125rem;
+  }
+
+  .differs > * {
+    background: var(--gs-surface-2);
+  }
+}
+
+.done {
+  margin-top: 16px;
+
+  mat-icon {
+    vertical-align: middle;
+    margin-inline-end: 8px;
+    color: var(--gs-success);
+  }
+
+  .links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+}
+
+.action {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 16px;
+  margin-block-start: 24px;
+
+  .reason {
+    margin: 0;
+    color: var(--gs-text-2);
+  }
+}
+
+/** A table wider than the screen scrolls inside its own region instead of being clipped or widening the page. */
+.scroll {
+  overflow-x: auto;
+  max-width: 100%;
+
+  .figures {
+    min-width: 480px;
+  }
+
+  .counts {
+    min-width: 0;
+
+    th,
+    td {
+      padding-inline: 8px;
+    }
+
+    thead th {
+      white-space: normal;
+    }
+  }
+
+  .issues {
+    min-width: 600px;
+  }
+
+  th,
+  td {
+    padding-inline: 12px;
+  }
+}
+
+/** Below 600px each issue becomes a card (where, entry, reason) so the reason needs no sideways scrolling. */
+@media (max-width: 599.98px) {
+  .scroll .issues {
+    min-width: 0;
+
+    thead {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+    }
+
+    tr,
+    th,
+    td {
+      display: block;
+    }
+
+    th,
+    td {
+      padding-block: 2px;
+      border-bottom: 0;
+    }
+
+    tr {
+      padding: 8px 0;
+      border-bottom: 1px solid var(--gs-outline-variant);
+    }
+
+    tr:last-child {
+      border-bottom: 0;
+    }
+
+    tbody th {
+      font-weight: 600;
+    }
+  }
+}
+
+@media (max-width: 599.98px) {
+  .scroll .recon {
+    min-width: 0;
+    font-size: 0.875rem;
+
+    th,
+    td {
+      padding-inline: 6px;
+    }
+
+    thead th {
+      white-space: normal;
+    }
+  }
+}

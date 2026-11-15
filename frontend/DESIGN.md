@@ -62,7 +62,7 @@ Global utilities in `styles.scss`: `.num`, `.mono`, `.visually-hidden`, `.page-h
 - From 1024px: a side navigation that is always open, with the entity switcher (name and NIF) on
   top, five groups of links, each under its own flat heading: Libros (Gastos, Ingresos, Bienes de
   inversión, Contactos), then the modelos by tax: IRPF (130), IVA (303, 390) and Operaciones
-  intracomunitarias (349), and last Exportar (Libro registro). A group keeps its heading when it has a single link. The language and
+  intracomunitarias (349), and last Exportar (Libro registro and Importar libro registro). A group keeps its heading when it has a single link. The language and
   sign-out sit at the bottom.
 - Below 1024px: a top bar with a menu button that opens the same navigation as a drawer.
 - Signed out: a top bar with the name and the language switcher only.
@@ -81,6 +81,11 @@ Global utilities in `styles.scss`: `.num`, `.mono`, `.visually-hidden`, `.page-h
 - **Tax report**: scope and "draft" notice first; the Modelo 303 result comes first, once, in a card
   with its outcome (A ingresar / A compensar / Sin importe), the casilla [71], the amount with the
   euro sign and a "Copiar importe" button; the IVA table follows without repeating the resultado.
+- **Import report** (`libro-registro-import-view`): the destination entity and the new-entity advice first, then
+  the file choice, the counts per sheet, errors, warnings and the reconciliation per quarter; Import is disabled while
+  errors are listed, with the reason beside it. A table wider than the screen sits in a `.scroll` region (focusable, with
+  a label) instead of being clipped, and below 600px an issues table (errors, warnings) becomes cards of where, entry and
+  reason.
 - **Casilla**: the AEAT box a figure goes into, as visible text `[NN]` (monospace, `--gs-text-2`) before the amount
   (a narrow column in the 130, inside the cell in the IVA tables), with a visually hidden "Casilla NN" so a screen
   reader says it; never a tooltip or colour alone. Show one only where `ai-docs/casilla-research.md` verifies it

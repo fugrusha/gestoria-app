@@ -84,6 +84,7 @@ describe('App shell', () => {
       ['Modelo 390', '/modelo-390'],
       ['Modelo 349', '/modelo-349'],
       ['Libro registro', '/libro-registro'],
+      ['Import libro registro', '/importar'],
     ]);
     expect((fixture.nativeElement as HTMLElement).textContent).toContain('Sign out');
   });
@@ -134,7 +135,7 @@ describe('App shell', () => {
       ['IRPF', ['/modelo-130']],
       ['IVA', ['/modelo-303', '/modelo-390']],
       ['Operaciones intracomunitarias', ['/modelo-349']],
-      ['Exportar', ['/libro-registro']],
+      ['Exportar', ['/libro-registro', '/importar']],
     ]);
     expect((fixture.nativeElement as HTMLElement).querySelector('nav')!.textContent).not.toContain('Modelos AEAT');
   });

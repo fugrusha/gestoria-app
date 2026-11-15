@@ -529,6 +529,96 @@ export const ES = {
     'Faltan o no son válidos el código o el tipo de actividad, o el epígrafe del IAE de la entidad.',
   'libro.reason.entity_epigrafe_invalid':
     'El epígrafe del IAE de la entidad no es válido (4 caracteres como máximo).',
+  'nav.libroImport': 'Importar libro registro',
+  'libro.import.title': 'Importar libro registro',
+  'libro.import.lede':
+    'Trae tus ingresos y gastos desde el archivo que exporta ContaSimple (hojas EXPEDIDAS_INGRESOS y RECIBIDAS_GASTOS).',
+  'libro.import.destination': 'Destino de la importación: {{name}}',
+  'libro.import.newEntity':
+    'Para una primera migración, importa en una entidad nueva: una importación no se puede deshacer y borrar esa entidad es la única forma de volver atrás.',
+  'libro.import.choose': 'Elegir archivo .xlsx',
+  'libro.import.chooseAnother': 'Elegir otro archivo',
+  'libro.import.chosen': 'Archivo: {{name}}',
+  'libro.import.checking': 'Leyendo el archivo…',
+  'libro.import.tooLarge': 'El archivo es demasiado grande (4 MB como máximo).',
+  'libro.import.notWorkbook':
+    'El archivo no es un libro registro de la AEAT con las hojas EXPEDIDAS_INGRESOS y RECIBIDAS_GASTOS.',
+  'libro.import.readFailed': 'No se ha podido leer el archivo.',
+  'libro.import.counts': 'Filas del archivo por hoja',
+  'libro.import.col.read': 'Leídas',
+  'libro.import.col.new': 'Nuevas',
+  'libro.import.col.present': 'Ya existentes',
+  'libro.import.col.different': 'Distintas',
+  'libro.import.skip': 'Las filas ya existentes se omiten y nunca se modifican.',
+  'libro.import.different.title': 'Ingresos que ya existen y difieren del archivo',
+  'libro.import.different.lede': 'Se quedan como están: la importación no modifica ninguna fila existente.',
+  'libro.import.field.client': 'cliente',
+  'libro.import.field.base': 'base imponible',
+  'libro.import.field.date': 'fecha',
+  'libro.import.errors.title': 'Errores',
+  'libro.import.errors.lede':
+    'No se guarda nada hasta que el archivo no tenga ninguno. Corrígelos en el archivo y súbelo de nuevo.',
+  'libro.import.warnings.title': 'Avisos',
+  'libro.import.warnings.lede': 'Estas filas se importan con el valor indicado. No impiden importar.',
+  'libro.import.col.where': 'Hoja y fila',
+  'libro.import.file': 'El archivo',
+  'libro.import.rowOf': '{{sheet}}, fila {{row}}',
+  'libro.import.recon.title': 'Comparación con los Modelos 130 y 303',
+  'libro.import.recon.lede':
+    'Las cifras del archivo junto a las que darían tus libros después de importar. Una diferencia no impide importar.',
+  'libro.import.recon.col.figure': 'Cifra',
+  'libro.import.recon.col.file': 'Archivo',
+  'libro.import.recon.col.app': 'Aplicación',
+  'libro.import.recon.col.diff': 'Diferencia',
+  'libro.import.recon.match': 'Las cifras coinciden.',
+  'libro.import.recon.differs': 'Hay diferencias:',
+  'libro.import.recon.rate': '{{label}} al {{rate}} %',
+  'libro.import.key.ingresos_computables': 'Ingresos computables acumulados (Modelo 130)',
+  'libro.import.key.gastos_deducibles': 'Gastos deducibles acumulados (Modelo 130)',
+  'libro.import.key.devengado_base': 'IVA devengado: base',
+  'libro.import.key.devengado_cuota': 'IVA devengado: cuota',
+  'libro.import.key.soportado_base': 'IVA soportado: base',
+  'libro.import.key.soportado_cuota': 'IVA soportado deducible: cuota',
+  'libro.import.cause.cuota_differs': 'la cuota del archivo no es base por tipo',
+  'libro.import.cause.deductible_rounded': 'el gasto deducible del archivo no es base por porcentaje',
+  'libro.import.cause.period_differs': 'el periodo del archivo no es el de su fecha',
+  'libro.import.cause.different': 'ya existe con otros datos',
+  'libro.import.action': 'Importar',
+  'libro.import.action.busy': 'Importando…',
+  'libro.import.action.blocked': 'No se puede importar mientras haya errores.',
+  'libro.import.action.hint': 'Se guardarán las filas nuevas. No se puede deshacer.',
+  'libro.import.done': 'Importación completada.',
+  'libro.import.saved': 'Guardados: {{ingresos}} ingresos y {{gastos}} gastos.',
+  'libro.import.failed': 'No se ha guardado nada. Se ha vuelto a leer el archivo.',
+  'libro.import.reason.date_invalid': 'La fecha de expedición falta o no es una fecha real.',
+  'libro.import.reason.amount_invalid': 'Un importe falta o no es un número.',
+  'libro.import.reason.code_unknown':
+    'Un código (concepto, calificación, clave, tipo de NIF, tipo de factura o periodo) no es uno de la AEAT o la app no lo admite.',
+  'libro.import.reason.unsupported_column':
+    'La fila usa recargo de equivalencia, criterio de caja, retención en un gasto o deducción en otro periodo, que la app no guarda.',
+  'libro.import.reason.field_too_long':
+    'Un valor es más largo de lo que admite la app (nombre 255, identificador 32, número 50).',
+  'libro.import.reason.invoice_number_missing': 'El ingreso no tiene número de factura.',
+  'libro.import.reason.invoice_number_duplicate':
+    'El número de factura aparece más de una vez en el archivo.',
+  'libro.import.reason.tax_id_country_mismatch': 'El NIF-IVA no empieza por el prefijo del país.',
+  'libro.import.reason.deductible_inconsistent':
+    'El gasto deducible y la cuota deducible no corresponden al mismo porcentaje.',
+  'libro.import.reason.account_defaulted':
+    'Se ha elegido una cuenta para el concepto, que puede salir de varias o de ninguna. Cámbiala en el gasto si no es la tuya.',
+  'libro.import.reason.operation_type_assumed':
+    'El archivo no dice por qué no hay IVA: se ha supuesto el tipo de operación (exenta, no sujeta o con IVA al 0 %).',
+  'libro.import.reason.cuota_differs':
+    'La cuota del archivo no es base por tipo: la app la recalcula y puede diferir en un céntimo o más.',
+  'libro.import.reason.deductible_rounded':
+    'El gasto deducible del archivo no es base por un porcentaje entero: se ha redondeado el porcentaje (100 como máximo).',
+  'libro.import.reason.name_truncated':
+    'El nombre ya viene cortado en 40 caracteres en el archivo; se importa tal cual.',
+  'libro.import.reason.tax_id_not_vat':
+    'El identificador no es un NIF-IVA (un pasaporte, una dirección u otro documento); se guarda tal cual.',
+  'libro.import.reason.period_differs':
+    'El periodo del archivo no es el trimestre de la fecha. La comparación usa el del archivo.',
+  'libro.import.reason.entity_nif_differs': 'El NIF del nombre del archivo no es el de esta entidad.',
 };
 
 export type TranslationKey = keyof typeof ES;

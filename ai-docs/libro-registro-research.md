@@ -370,3 +370,44 @@ account 740 or 746 would differ), and the 5 % gastos de difícil justificación 
 8. Everything read from the SAMPLE only: the author's file has been through Excel and is not proof of
    acceptance. In particular, duplicate Número recepción (43 twice), float noise in amounts and the `04`/`ES`
    typing of Spanish providers contradict the design.
+
+
+---
+
+## 10. Reading the file back (the import)
+
+What `add-libro-registro-import` learned from the one real file, ContaSimple's export (9 incomes, 47 gastos, an empty
+bienes sheet; the anonymised copy is `backend/tests/fixtures/libro_sample.xlsx`).
+
+- **Cents.** 7 of the 47 gastos carry a cuota of 29.50 where base 140.50 times 21 % rounds to 29.51 (ContaSimple derived
+  the base from a total of 170.00). The app stores base and rate and recomputes the cuota, so these import with a
+  `cuota_differs` warning and the 303 differs by one cent each; the reconciliation lists them. The author confirmed
+  the invoices themselves state 170.00 with IVA 29.50, so the file is right and the one-cent difference is the app's
+  rounding, accepted (a cuota override stays deferred).
+- **Deductible amounts that are not the base.** 4 gastos (the US reverse-charge subscriptions) have a Gasto deducible
+  of 17.47 against a base of 17.48, and three above the base (18.20 against 17.48, and two like it). The app keeps one
+  percentage for base and cuota, so the ratio is rounded and capped at 100 (`deductible_rounded`) and the 130 differs by
+  the amounts, listed against the figure. The author confirmed these amounts were edited by hand in
+  ContaSimple (rows 38, 39, 43 and 44), so the 2.15 difference in the 130 of 3T is accepted.
+- **The serie of an income is a literal** (`Facturas normales`); the number is `Número` alone and the serie is ignored.
+- **Duplicate Número recepción** (43 twice, the two TGSS gastos of 3T) and two gastos with no invoice number: the receipt
+  number is read for nothing, and a gasto may have no number.
+- **Spanish parties are typed `04` with country `ES`**, where the export writes both empty. The reader accepts both:
+  a NIF with no type is Spanish, an EU VAT number (type `02`) with no country takes the country of its prefix.
+- **Non-EU "identifiers" are addresses or OSS numbers** (`PMB 90375`, `EU372041333`): kept as written, with
+  `tax_id_not_vat`.
+- **Clave `09` with Inversión del Sujeto Pasivo `N`** is how the export writes an intra-EU acquisition. The import
+  follows the spec and reads reverse charge from the flag `S` only, so such a row imports as taxable at 0 % with
+  `operation_type_assumed` and does not reach Modelo 349 key I until the user marks it reverse charge.
+
+**Concept to account** (the reverse of section 5; also judgement). One account per concept, in
+`EXPENSE_ACCOUNT_BY_CONCEPT` and `INCOME_ACCOUNT_BY_CONCEPT` (`app/core/libro_registro.py`). Where the forward table has
+several accounts for a concept the plain case is chosen (G22: 629, G03: 602, G05: 642, G23: 662, I01: 705); where it has
+none the nearest account is chosen (28 expense concepts and 4 income ones, pinned in `tests/test_libro_registro_codes.py`).
+`G37`, the sample's software subscriptions, imports as 6294 (Material informático), the choice confirmed by the user;
+6297 (subscriptions) was the alternative.
+The amortization concepts (`GY8`, `G27`-`G33`, `G38`) import as non-subject gastos in 680-682.
+
+**Still unverified:** that AEAT's own files, as opposed to ContaSimple's, read back through the same layout; the meaning
+of the exemption causes `E1`-`E6` for the app (an exempt income imports as exempt with a warning); invoice types other
+than `F1`, `F2` and `SF` (rectifying invoices are refused with `code_unknown`).

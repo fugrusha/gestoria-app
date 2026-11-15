@@ -526,4 +526,94 @@ export const EN: Record<TranslationKey, string> = {
   'libro.reason.entity_activity_missing':
     "The entity's activity code or type, or its IAE epígrafe, is missing or not valid.",
   'libro.reason.entity_epigrafe_invalid': "The entity's IAE epígrafe is not valid (4 characters at most).",
+  'nav.libroImport': 'Import libro registro',
+  'libro.import.title': 'Import libro registro',
+  'libro.import.lede':
+    'Bring your incomes and gastos over from the file ContaSimple exports (sheets EXPEDIDAS_INGRESOS and RECIBIDAS_GASTOS).',
+  'libro.import.destination': 'Importing into: {{name}}',
+  'libro.import.newEntity':
+    'For a first migration, import into a new entity: an import cannot be undone and deleting that entity is the only way back.',
+  'libro.import.choose': 'Choose an .xlsx file',
+  'libro.import.chooseAnother': 'Choose another file',
+  'libro.import.chosen': 'File: {{name}}',
+  'libro.import.checking': 'Reading the file…',
+  'libro.import.tooLarge': 'The file is too large (4 MB at most).',
+  'libro.import.notWorkbook':
+    'The file is not an AEAT libro registro workbook with the sheets EXPEDIDAS_INGRESOS and RECIBIDAS_GASTOS.',
+  'libro.import.readFailed': 'The file could not be read.',
+  'libro.import.counts': 'Rows of the file by sheet',
+  'libro.import.col.read': 'Read',
+  'libro.import.col.new': 'New',
+  'libro.import.col.present': 'Already present',
+  'libro.import.col.different': 'Different',
+  'libro.import.skip': 'Rows already present are skipped and never changed.',
+  'libro.import.different.title': 'Incomes already present that differ from the file',
+  'libro.import.different.lede': 'They stay as they are: the import never changes an existing row.',
+  'libro.import.field.client': 'client',
+  'libro.import.field.base': 'base amount',
+  'libro.import.field.date': 'date',
+  'libro.import.errors.title': 'Errors',
+  'libro.import.errors.lede':
+    'Nothing is saved until the file has none. Fix them in the file and upload it again.',
+  'libro.import.warnings.title': 'Warnings',
+  'libro.import.warnings.lede':
+    'These rows are imported with the stated default. They do not block the import.',
+  'libro.import.col.where': 'Sheet and row',
+  'libro.import.file': 'The file',
+  'libro.import.rowOf': '{{sheet}}, row {{row}}',
+  'libro.import.recon.title': 'Comparison with Modelo 130 and 303',
+  'libro.import.recon.lede':
+    "The file's figures beside the ones your books would give after the import. A difference does not block the import.",
+  'libro.import.recon.col.figure': 'Figure',
+  'libro.import.recon.col.file': 'File',
+  'libro.import.recon.col.app': 'App',
+  'libro.import.recon.col.diff': 'Difference',
+  'libro.import.recon.match': 'The figures match.',
+  'libro.import.recon.differs': 'There are differences:',
+  'libro.import.recon.rate': '{{label}} at {{rate}} %',
+  'libro.import.key.ingresos_computables': 'Ingresos computables year to date (Modelo 130)',
+  'libro.import.key.gastos_deducibles': 'Gastos deducibles year to date (Modelo 130)',
+  'libro.import.key.devengado_base': 'IVA devengado: base',
+  'libro.import.key.devengado_cuota': 'IVA devengado: cuota',
+  'libro.import.key.soportado_base': 'IVA soportado: base',
+  'libro.import.key.soportado_cuota': 'IVA soportado deducible: cuota',
+  'libro.import.cause.cuota_differs': "the file's cuota is not base times rate",
+  'libro.import.cause.deductible_rounded': "the file's gasto deducible is not base times percentage",
+  'libro.import.cause.period_differs': "the file's period is not the one of its date",
+  'libro.import.cause.different': 'already present with other data',
+  'libro.import.action': 'Import',
+  'libro.import.action.busy': 'Importing…',
+  'libro.import.action.blocked': 'The import is not possible while there are errors.',
+  'libro.import.action.hint': 'The new rows will be saved. This cannot be undone.',
+  'libro.import.done': 'Import complete.',
+  'libro.import.saved': 'Saved: {{ingresos}} incomes and {{gastos}} gastos.',
+  'libro.import.failed': 'Nothing was saved. The file has been read again.',
+  'libro.import.reason.date_invalid': 'The issue date is missing or is not a real date.',
+  'libro.import.reason.amount_invalid': 'An amount is missing or is not a number.',
+  'libro.import.reason.code_unknown':
+    "A code (concept, calificación, clave, NIF type, invoice type or period) is not one of AEAT's or is not supported.",
+  'libro.import.reason.unsupported_column':
+    'The row uses recargo de equivalencia, cash criterion, a retention on a gasto or a deduction in a later period, which the app does not keep.',
+  'libro.import.reason.field_too_long':
+    'A value is longer than the app allows (name 255, identifier 32, number 50).',
+  'libro.import.reason.invoice_number_missing': 'The income has no invoice number.',
+  'libro.import.reason.invoice_number_duplicate': 'The invoice number appears more than once in the file.',
+  'libro.import.reason.tax_id_country_mismatch': "The VAT number does not start with the country's prefix.",
+  'libro.import.reason.deductible_inconsistent':
+    'The deductible gasto and the deductible cuota are not the same share.',
+  'libro.import.reason.account_defaulted':
+    'An account was chosen for the concept, which can come from several or from none. Change it on the gasto if it is not yours.',
+  'libro.import.reason.operation_type_assumed':
+    'The file does not say why there is no IVA: the operation type was assumed (exempt, non-subject or taxable at 0 %).',
+  'libro.import.reason.cuota_differs':
+    "The file's cuota is not base times rate: the app recomputes it and may differ by a cent or more.",
+  'libro.import.reason.deductible_rounded':
+    "The file's gasto deducible is not base times a whole percentage: the percentage was rounded (100 at most).",
+  'libro.import.reason.name_truncated':
+    'The name is already cut at 40 characters in the file; it is imported as written.',
+  'libro.import.reason.tax_id_not_vat':
+    'The identifier is not a VAT number (a passport, an address or another document); it is kept as written.',
+  'libro.import.reason.period_differs':
+    "The file's period is not the quarter of the date. The comparison uses the file's.",
+  'libro.import.reason.entity_nif_differs': "The NIF in the file's name is not this entity's.",
 };

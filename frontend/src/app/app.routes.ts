@@ -23,6 +23,11 @@ export const routes: Routes = [
         path: 'libro-registro',
         loadComponent: () => import('./libro-registro/libro-registro-view').then((m) => m.LibroRegistroView),
       },
+      {
+        path: 'importar',
+        loadComponent: () =>
+          import('./libro-registro/libro-registro-import-view').then((m) => m.LibroRegistroImportView),
+      },
       { path: 'ajustes', loadComponent: () => import('./entities/entity-settings').then((m) => m.EntitySettings) },
       { path: 'entities/new', loadComponent: () => import('./entities/create-entity').then((m) => m.CreateEntity) },
     ],

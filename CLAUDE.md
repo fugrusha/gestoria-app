@@ -14,7 +14,7 @@ in `ai-docs/tech-stack.md`; phased plan and current status in
 
 The Phase 1 FastAPI backend (`backend/`) and a first slice of the Angular
 frontend (`frontend/`: sign-in, legal-entity switcher and settings, gastos, ingresos,
-bienes, contactos, Modelo 130/303/349/390, libro registro export) exist so far. The LangChain/Claude RAG assistant
+bienes, contactos, Modelo 130/303/349/390, libro registro export and import) exist so far. The LangChain/Claude RAG assistant
 and the Telegram ingestion bot described in the tech stack and roadmap docs
 are later phases — don't assume their code exists.
 
@@ -290,9 +290,38 @@ review items with a sentence per reason (`libro.reason.<reason>`, one per backen
 `libroReviewReasonValues`) and downloads through the interceptor and the injectable `SAVE_BLOB` (`core/save-blob.ts`). It
 sits under its own "Exportar" nav group; a spec that opens it must answer the preview GET and `provideRouter([])`.
 
+**Libro registro import** (`app/services/libro_registro_import.py`, `libro_registro_import_ledger.py`, `endpoints/libro_registro.py`,
+`schemas/libro_registro_import.py`): the inverse of the export, for moving a ContaSimple history over once. `POST
+/entities/{id}/libro-registro/import?dry_run=` takes the `.xlsx` as multipart (field `file`, default `dry_run=true`) and
+returns the same `LibroImportReport` either way; the server keeps nothing between the dry run and the real call, which
+read the whole file again. 413 over 4 MB, 422 for anything that is not the two sheets with AEAT's headers. **Errors block
+the whole file** (a real run answers 409 with the report, a dry run 200): `date_invalid`, `amount_invalid`,
+`code_unknown`, `unsupported_column` (recargo, cash criterion, retention on a gasto), `field_too_long`,
+`invoice_number_missing`/`_duplicate`, `tax_id_country_mismatch`, `deductible_inconsistent`. **Warnings import with a
+stated default**: `account_defaulted`, `operation_type_assumed`, `cuota_differs`, `deductible_rounded`,
+`name_truncated`, `tax_id_not_vat`, `period_differs`, `entity_nif_differs`. The file is read by position through the
+export's column table (`INCOME_ATTRIBUTES`/`EXPENSE_ATTRIBUTES` run parallel to it); `Número` alone is an income's
+number, a gasto's is the combined serie-number, the retention is 0 when empty (never the model's 15), a gasto's
+percentage is the ratio of Gasto deducible to the base rounded and capped at 100, reverse charge comes from the flag `S` only
+(clave `09` with `N` imports as taxable at 0 % with a warning), amortization concepts are non-subject gastos in 680-682 and no asset is ever created. The category comes from the
+reverse tables `INCOME_ACCOUNT_BY_CONCEPT`/`EXPENSE_ACCOUNT_BY_CONCEPT` (judgement; a test pins which concepts cannot
+round-trip). **Rows already present are skipped, never changed**: an income by invoice number (a differing one is listed
+as `different`), a gasto by the multiset of `(date, normalised tax id, number, base)`, so a ledger with more copies than
+the file loses nothing. `contact_id` is set only when exactly one contact has the row's tax id; no contact is created.
+The report reconciles the ledger *after* saving (the new rows are flushed, `compute_modelo_130`/`303` run on them, then
+the transaction is rolled back for a dry run) with the file's own figures by the file's Ejercicio and Periodo, listing
+the rows that explain a difference; the cents of a cuota and the deductible amounts that are not the base always show.
+There is no undo and no batch id, hence the screen's advice to import a first migration into a new entity. Read for
+checks only and never stored: Número recepción, activity columns, Bien de inversión. See
+`openspec/changes/add-libro-registro-import/` and section 10 of `ai-docs/libro-registro-research.md`. The frontend view
+(`libro-registro/libro-registro-import-view`, route `/importar` under the "Exportar" nav group, `LibroRegistroImportData`:
+an `httpResource` POST of the chosen file for the dry run, `save()` for the real one) shows the report as returned, with a
+sentence per reason in `libro.import.reason.<reason>` (a spec checks both lists against the generated ones); changing the
+file or the entity drops the report, and a spec that opens it must provide the auth interceptor and `provideRouter([])`.
+
 **Layering**: `app/models` (SQLAlchemy) → `app/schemas` (Pydantic, request/
 response) → `app/api/v1/endpoints` (one module per resource) → `app/services`
-(cross-model computation: the reports, the invoice PDF and the libro registro export). `app/models/base.py`'s
+(cross-model computation: the reports, the invoice PDF, the libro registro export and its import). `app/models/base.py`'s
 `TimestampMixin` provides `created_at`/`updated_at` on every model.
 
 ### Frontend (`frontend/`)

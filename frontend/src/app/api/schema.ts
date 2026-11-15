@@ -411,6 +411,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/entities/{entity_id}/libro-registro/import": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Import Libro Registro
+         * @description Reads a libro registro `.xlsx` (ContaSimple's export) into the entity's incomes and gastos.
+         *
+         *     Stateless: the dry run and the real run each read the whole file and compute the same report; only the real run
+         *     saves, and only when the report holds no error. Rows already in the ledger are skipped, never changed.
+         */
+        post: operations["import_libro_registro_api_v1_entities__entity_id__libro_registro_import_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/health": {
         parameters: {
             query?: never;
@@ -512,6 +535,11 @@ export interface components {
             amortization_method?: components["schemas"]["AmortizationMethod"] | null;
             /** Expense Id */
             expense_id?: string | null;
+        };
+        /** Body_import_libro_registro_api_v1_entities__entity_id__libro_registro_import_post */
+        Body_import_libro_registro_api_v1_entities__entity_id__libro_registro_import_post: {
+            /** File */
+            file: string;
         };
         /** Body_login_api_v1_auth_login_post */
         Body_login_api_v1_auth_login_post: {
@@ -749,6 +777,81 @@ export interface components {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
         };
+        /** ImportCounts */
+        ImportCounts: {
+            ingresos: components["schemas"]["ImportSheetCounts"];
+            gastos: components["schemas"]["ImportSheetCounts"];
+        };
+        /**
+         * ImportDifferentRow
+         * @description An income already in the ledger under the same number that disagrees with the file; left as it is.
+         */
+        ImportDifferentRow: {
+            /**
+             * Sheet
+             * @enum {string}
+             */
+            sheet: "ingresos" | "gastos";
+            /** Row */
+            row: number;
+            /** Number */
+            number: string | null;
+            /** Name */
+            name: string | null;
+            /** Fields */
+            fields: ("client" | "base" | "date")[];
+        };
+        /**
+         * ImportErrorReason
+         * @description Why a row blocks the whole file. A file that is not a libro registro workbook, or is too large, is refused
+         *     before any row is read (422 and 413), so those two are not rows' reasons.
+         * @enum {string}
+         */
+        ImportErrorReason: "date_invalid" | "amount_invalid" | "code_unknown" | "unsupported_column" | "field_too_long" | "invoice_number_missing" | "invoice_number_duplicate" | "tax_id_country_mismatch" | "deductible_inconsistent";
+        /** ImportRowError */
+        ImportRowError: {
+            /**
+             * Sheet
+             * @enum {string}
+             */
+            sheet: "ingresos" | "gastos";
+            /** Row */
+            row: number;
+            reason: components["schemas"]["ImportErrorReason"];
+            /** Number */
+            number: string | null;
+            /** Name */
+            name: string | null;
+        };
+        /** ImportRowWarning */
+        ImportRowWarning: {
+            /** Sheet */
+            sheet: ("ingresos" | "gastos") | null;
+            /** Row */
+            row: number | null;
+            reason: components["schemas"]["ImportWarningReason"];
+            /** Number */
+            number: string | null;
+            /** Name */
+            name: string | null;
+        };
+        /** ImportSheetCounts */
+        ImportSheetCounts: {
+            /** Read */
+            read: number;
+            /** New */
+            new: number;
+            /** Already Present */
+            already_present: number;
+            /** Different */
+            different: number;
+        };
+        /**
+         * ImportWarningReason
+         * @description Why a row is imported with a stated default, or a note about the file; never blocks.
+         * @enum {string}
+         */
+        ImportWarningReason: "account_defaulted" | "operation_type_assumed" | "cuota_differs" | "deductible_rounded" | "name_truncated" | "tax_id_not_vat" | "period_differs" | "entity_nif_differs";
         /**
          * IncomeCategory
          * @description The ingreso accounts of ContaSimple's picklist (PGC group 7), identified by account number.
@@ -1015,6 +1118,38 @@ export interface components {
             irpf_regime?: string | null;
         };
         /**
+         * LibroImportRejected
+         * @description Body of the 413 and 422 answers: the file could not even be read.
+         */
+        LibroImportRejected: {
+            /**
+             * Reason
+             * @enum {string}
+             */
+            reason: "file_too_large" | "not_a_libro_workbook";
+            /** Detail */
+            detail: string;
+        };
+        /**
+         * LibroImportReport
+         * @description The same body for a dry run and a real run; only `saved` tells them apart.
+         */
+        LibroImportReport: {
+            /** Dry Run */
+            dry_run: boolean;
+            /** Saved */
+            saved: boolean;
+            counts: components["schemas"]["ImportCounts"];
+            /** Errors */
+            errors: components["schemas"]["ImportRowError"][];
+            /** Warnings */
+            warnings: components["schemas"]["ImportRowWarning"][];
+            /** Different */
+            different: components["schemas"]["ImportDifferentRow"][];
+            /** Reconciliation */
+            reconciliation: components["schemas"]["ReconciliationQuarter"][];
+        };
+        /**
          * LibroRegistroBlocked
          * @description Body of the 409 answering a file request while something cannot be placed.
          */
@@ -1251,6 +1386,57 @@ export interface components {
          * @enum {string}
          */
         OperationType: "taxable" | "exempt" | "non_subject" | "reverse_charge";
+        /**
+         * ReconciliationCause
+         * @description What puts a row against a difference of the reconciliation.
+         * @enum {string}
+         */
+        ReconciliationCause: "cuota_differs" | "deductible_rounded" | "period_differs" | "different";
+        /** ReconciliationFigure */
+        ReconciliationFigure: {
+            key: components["schemas"]["ReconciliationKey"];
+            /** Rate */
+            rate: string | null;
+            /** File */
+            file: string;
+            /** App */
+            app: string;
+            /** Difference */
+            difference: string;
+            /** Rows */
+            rows: components["schemas"]["ReconciliationRow"][];
+        };
+        /**
+         * ReconciliationKey
+         * @enum {string}
+         */
+        ReconciliationKey: "ingresos_computables" | "gastos_deducibles" | "devengado_base" | "devengado_cuota" | "soportado_base" | "soportado_cuota";
+        /** ReconciliationQuarter */
+        ReconciliationQuarter: {
+            /** Year */
+            year: number;
+            /** Quarter */
+            quarter: number;
+            /** Matches */
+            matches: boolean;
+            /** Figures */
+            figures: components["schemas"]["ReconciliationFigure"][];
+        };
+        /** ReconciliationRow */
+        ReconciliationRow: {
+            /**
+             * Sheet
+             * @enum {string}
+             */
+            sheet: "ingresos" | "gastos";
+            /** Row */
+            row: number;
+            /** Number */
+            number: string | null;
+            /** Name */
+            name: string | null;
+            cause: components["schemas"]["ReconciliationCause"];
+        };
         /** UserCreate */
         UserCreate: {
             /**
@@ -2521,6 +2707,62 @@ export interface operations {
             };
         };
     };
+    import_libro_registro_api_v1_entities__entity_id__libro_registro_import_post: {
+        parameters: {
+            query?: {
+                /** @description Report what would be saved and save nothing */
+                dry_run?: boolean;
+            };
+            header?: never;
+            path: {
+                entity_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_import_libro_registro_api_v1_entities__entity_id__libro_registro_import_post"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LibroImportReport"];
+                };
+            };
+            /** @description A real run while the report holds an error: nothing was saved */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LibroImportReport"];
+                };
+            };
+            /** @description The file is over 4 MB */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LibroImportRejected"];
+                };
+            };
+            /** @description The file is not a libro registro workbook */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LibroImportRejected"];
+                };
+            };
+        };
+    };
     health_health_get: {
         parameters: {
             query?: never;
@@ -2554,8 +2796,15 @@ type ReadonlyArray<T> = [
 ] ? Readonly<Exclude<T, undefined>> : Readonly<Exclude<T, undefined>[]>;
 export const amortizationMethodValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["AmortizationMethod"]> = ["monthly", "quarterly", "full_year"];
 export const expenseCategoryValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ExpenseCategory"]> = ["600", "602", "607", "621", "622", "623", "6231", "624", "625", "626", "627", "628", "629", "6291", "6292", "6293", "6294", "6295", "6297", "631", "640", "641", "642", "6421", "6422", "649", "660", "662", "663", "680", "681", "682"];
+export const importDifferentRowSheetValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ImportDifferentRow"]["sheet"]> = ["ingresos", "gastos"];
+export const importDifferentRowFieldsValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ImportDifferentRow"]["fields"]> = ["client", "base", "date"];
+export const importErrorReasonValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ImportErrorReason"]> = ["date_invalid", "amount_invalid", "code_unknown", "unsupported_column", "field_too_long", "invoice_number_missing", "invoice_number_duplicate", "tax_id_country_mismatch", "deductible_inconsistent"];
+export const importRowErrorSheetValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ImportRowError"]["sheet"]> = ["ingresos", "gastos"];
+export const importRowWarningSheetAnyOf0Values: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ImportRowWarning"]["sheet"]> = ["ingresos", "gastos"];
+export const importWarningReasonValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ImportWarningReason"]> = ["account_defaulted", "operation_type_assumed", "cuota_differs", "deductible_rounded", "name_truncated", "tax_id_not_vat", "period_differs", "entity_nif_differs"];
 export const incomeCategoryValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["IncomeCategory"]> = ["700", "705", "7098", "7099", "740", "746", "747", "752", "769"];
 export const invoiceTypeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["InvoiceType"]> = ["F1", "F2"];
+export const libroImportRejectedReasonValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["LibroImportRejected"]["reason"]> = ["file_too_large", "not_a_libro_workbook"];
 export const libroReviewItemKindValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["LibroReviewItem"]["kind"]> = ["income", "expense", "entity"];
 export const libroReviewReasonValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["LibroReviewReason"]> = ["missing_country", "missing_tax_id", "invalid_tax_id", "vat_prefix_mismatch", "number_too_long", "tax_id_too_long", "exempt_cause_unknown", "simplified_with_iva", "simplified_over_limit", "entity_activity_missing", "entity_epigrafe_invalid"];
 export const modelo349OperatorClaveValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["Modelo349Operator"]["clave"]> = ["S", "I"];
@@ -2563,3 +2812,6 @@ export const modelo349ReviewItemSourceValues: ReadonlyArray<FlattenedDeepRequire
 export const modelo349ReviewReasonValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["Modelo349ReviewReason"]> = ["missing_country", "missing_vat_number", "vat_prefix_mismatch"];
 export const modelo349TotalClaveValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["Modelo349Total"]["clave"]> = ["S", "I"];
 export const operationTypeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["OperationType"]> = ["taxable", "exempt", "non_subject", "reverse_charge"];
+export const reconciliationCauseValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ReconciliationCause"]> = ["cuota_differs", "deductible_rounded", "period_differs", "different"];
+export const reconciliationKeyValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ReconciliationKey"]> = ["ingresos_computables", "gastos_deducibles", "devengado_base", "devengado_cuota", "soportado_base", "soportado_cuota"];
+export const reconciliationRowSheetValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ReconciliationRow"]["sheet"]> = ["ingresos", "gastos"];
