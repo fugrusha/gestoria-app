@@ -106,11 +106,16 @@ Two independent tracks, same phase:
   an F2 gasto with deductible IVA for review instead), a reconciliation of reverse-charge purchases against the
   303 (the 130 is reconciled in a test), the exemption cause (E1-E6) of exempt incomes, and the Modelo 100
   import, which can reuse the same derivation (`app/services/libro_registro.py`).
-- Modelo 100 (annual IRPF return). The activity figures already exist in the
-  year-end Modelo 130; a first step would be an annual summary of the economic
-  activity laid out for Renta WEB, which needs a record of the Modelo 130
-  payments actually filed (today they are recomputed). A full IRPF calculation
-  (personal circumstances, regional scales, deductions) stays out of scope.
+- Modelo 100 (annual IRPF return), postponed. The aim is a full return: personal data, state and
+  autonomous-community scales, deductions and other income, not only the activity. That is a different
+  kind of feature from the other Modelos: IRPF belongs to a person while the app is per legal entity, and the
+  scales and deductions change every campaign year, so they need their own research (AEAT sources and
+  casillas, as in `ai-docs/modelo-349-research.md`) before any design. The first slice would be an annual
+  summary of the economic activity laid out for Renta WEB: the activity figures already exist in the
+  year-end Modelo 130, but the annual rendimiento neto may differ from the 130's payment-on-account
+  calculation (unverified), and it needs a record of the Modelo 130 payments actually filed (today they are
+  recomputed). The libro registro export may also feed Renta WEB through AEAT's "Traslado Libros a Casillas RW"
+  table (not read yet, not in `ai-docs/aeat-design/`).
 - Modelo 349 beyond services provided and bought: goods (a purchase of goods is reported as a service today),
   rectifications of earlier periods, monthly returns with a warning when the
   EUR 50,000 quarterly threshold is crossed (Spain counts services in it; there
