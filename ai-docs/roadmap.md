@@ -78,7 +78,18 @@ against modern `bcrypt` releases.
 
 ### Next up (Phase 1 follow-ups)
 
-Nothing is queued here at the moment.
+- **Copy a gasto and copy an ingreso**: a "Copy" action on a row of the gastos and ingresos lists (and on the
+  edit page) that opens the create page (`/gastos/nuevo`, `/ingresos/nuevo`) prefilled from the chosen row, so
+  a recurring invoice (the same client every month, the same provider's subscription) is a matter of
+  changing what differs. Nothing is saved until the user saves the new entry, and the original is not touched.
+  To settle when this is specified:
+  - What a copy does not carry over: an ingreso gets a fresh suggested invoice number, today's date and no
+    `issued_at`; a gasto's date becomes today and its provider invoice number is blank (it differs every time).
+    Amounts, IVA, IRPF, category, operation type, party details, notes and `contact_id` are kept.
+  - Whether a gasto's "amortized" choice and nested asset are copied (probably not: the asset is a separate
+    purchase with its own start of depreciation).
+  - How the source reaches the create page (a route state or a query parameter holding the id, loaded with
+    `CrudData.item`), and that the unsaved-changes guard treats a copy as having changes only once the user edits it.
 
 ## Phase 2 — AEAT export upgrade + AI assistant
 
