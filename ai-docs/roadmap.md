@@ -106,6 +106,32 @@ Two independent tracks, same phase:
   (date, amount, IVA, counterparty, etc.) — no separate OCR pipeline.
 - Extracted data becomes a draft ledger entry, pending user confirmation.
 
+## Phase 4 — Financial dashboard and reminders
+
+Builds on the Phase 1 ledgers and Modelo calculations only, so it does not depend on Phases 2 or 3 and
+can be pulled forward. Everything here is informational: the app reminds and explains, it never files,
+pays or changes a figure by itself (see `ai-docs/mission.md`).
+
+- **Financial dashboard**: an entity-specific dashboard with quarter and year-to-date views of income,
+  expenses, profit, estimated IVA and IRPF, and unpaid client invoices. Each figure links to the ledger
+  entries behind it. Tax figures are labelled as draft estimates; cash received is shown only once
+  invoice payments are recorded (see client payment reminders below).
+- **Tax calendar and filing reminders**: shows the Modelo 130, 303, 349 and 390 obligations that apply to
+  the selected entity, with the relevant period, filing deadline and any earlier direct-debit deadline.
+  Dates are sourced from the AEAT taxpayer calendar
+  (https://sede.agenciatributaria.gob.es/Sede/calendario-contribuyente.html) and reviewed for each tax year.
+  - Each obligation is tracked as upcoming → draft ready → filed, with an optional AEAT receipt number and
+    filing date. If payment is due, payment is tracked separately: payment pending → paid.
+  - The user is reminded before a deadline, and overdue items stay visible until marked complete.
+  - A calculated Modelo or an exported book never counts as filed automatically.
+- **Client payment reminders**: issued invoices get a due date and a payment status. Upcoming and overdue
+  payments show in the dashboard and in notifications, and the user can record a payment date and amount.
+  The first version reminds the app user; reminders to clients can follow later.
+- **Possible deduction hints**: reviewable hints when an expense may need attention, for example a missing
+  receipt, an unusual deductible percentage, or a purchase that may need asset treatment. Each hint explains
+  its reason, links to the relevant entry and can be dismissed. Hints never change a deduction
+  automatically. This matches the project's informational, citation-backed approach.
+
 ## Deferred / explicitly out of scope for now
 
 - Libro registro import follow-ups (the import itself exists, see `openspec/changes/add-libro-registro-import/`):
