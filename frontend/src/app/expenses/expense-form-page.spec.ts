@@ -1,0 +1,505 @@
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { HarnessLoader, manualChangeDetection } from '@angular/cdk/testing';
+import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
+import { Location } from '@angular/common';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { MatAutocompleteHarness } from '@angular/material/autocomplete/testing';
+import { MatButtonHarness } from '@angular/material/button/testing';
+import { MATERIAL_ANIMATIONS } from '@angular/material/core';
+import { MatFormFieldHarness } from '@angular/material/form-field/testing';
+import { MatInputHarness } from '@angular/material/input/testing';
+import { Router, provideRouter } from '@angular/router';
+import { RouterTestingHarness } from '@angular/router/testing';
+import { Contact } from '../contacts/contacts-data';
+import { EntityContext, LegalEntity } from '../core/entity-context';
+import { LOCALE_KEY } from '../core/storage-keys';
+import { TokenStore } from '../core/token-store';
+import { unsavedChangesGuard } from '../core/unsaved-changes';
+import { ExpenseFormPage } from './expense-form-page';
+import { ExpenseList } from './expense-list';
+import { Expense } from './expenses-data';
+
+const entity = (id: string): LegalEntity => ({
+  id,
+  name: id,
+  nif: 'X',
+  owner_id: 'u',
+  iva_regime: 'general',
+  irpf_regime: 'estimacion_directa_simplificada',
+});
+
+const stored: Expense = {
+  id: 'x1',
+  entity_id: 'a',
+  category: '621',
+  provider_name: 'Landlord SL',
+  provider_tax_id: null,
+  description: null,
+  expense_date: '2026-03-31',
+  base_amount: '1234.50',
+  iva_rate: '21.00',
+  deductible_percentage: '100.00',
+  operation_type: 'taxable',
+  invoice_type: 'F1',
+  iva_amount: '259.25',
+  deductible_base_amount: '1234.50',
+  total_amount: '1493.75',
+  asset_id: null,
+};
+
+const telefonica: Contact = { id: 'c1', entity_id: 'a', name: 'Telefónica', tax_id: 'A82018474', country: 'ES', income_count: 0, expense_count: 0 };
+
+async function settle(): Promise<void> {
+  await new Promise((resolve) => setTimeout(resolve));
+  TestBed.tick();
+}
+
+describe('ExpenseFormPage', () => {
+  let backend: HttpTestingController;
+  let harness: RouterTestingHarness;
+  let fixture: ComponentFixture<unknown>;
+  let loader: HarnessLoader;
+
+  const router = () => TestBed.inject(Router);
+  const text = () => (fixture.nativeElement as HTMLElement).textContent ?? '';
+
+  beforeEach(() => {
+    localStorage.clear();
+    localStorage.setItem(LOCALE_KEY, 'en');
+    TestBed.configureTestingModule({
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        provideRouter([
+          { path: 'gastos', component: ExpenseList },
+          { path: 'gastos/nuevo', component: ExpenseFormPage, canDeactivate: [unsavedChangesGuard] },
+          { path: 'gastos/:id', component: ExpenseFormPage, canDeactivate: [unsavedChangesGuard] },
+        ]),
+        // jsdom never fires animation events, so dialogs would otherwise not report "closed"
+        { provide: MATERIAL_ANIMATIONS, useValue: { animationsDisabled: true } },
+      ],
+    });
+    backend = TestBed.inject(HttpTestingController);
+  });
+
+  afterEach(() => {
+    // leaving for the list makes it ask for its rows; none of these specs is about them
+    backend.match((request) => request.method === 'GET' && /\/expenses$/.test(request.url)).forEach((request) => request.flush([]));
+    backend.verify();
+  });
+
+  /** Loads the entities (a and b, a selected) and opens `url`. Answers nothing else. */
+  async function visit(url: string): Promise<void> {
+    TestBed.inject(TokenStore).set('tok');
+    TestBed.inject(EntityContext);
+    TestBed.tick();
+    backend.expectOne('/api/v1/entities').flush([entity('a'), entity('b')]);
+    await settle();
+    harness = await RouterTestingHarness.create();
+    fixture = harness.fixture;
+    loader = TestbedHarnessEnvironment.loader(fixture);
+    await harness.navigateByUrl(url);
+    await settle();
+  }
+
+  /** The create page asks for the entity's contacts (the picker). */
+  async function answerCreate(contacts: Contact[] = []): Promise<void> {
+    backend.expectOne('/api/v1/entities/a/contacts').flush(contacts);
+    await settle();
+    await fixture.whenStable();
+  }
+
+  /** The edit page asks for the gasto itself. */
+  async function answerItem(expense: Expense = stored): Promise<void> {
+    backend.expectOne('/api/v1/entities/a/expenses/x1').flush(expense);
+    await settle();
+    await fixture.whenStable();
+  }
+
+  /** Leaving for the list creates it, and it asks for its rows; a harness call would wait for that answer. */
+  async function answerList(rows: Expense[] = [], entityId = 'a'): Promise<void> {
+    backend.expectOne(`/api/v1/entities/${entityId}/expenses`).flush(rows);
+    await settle();
+    await fixture.whenStable();
+  }
+
+  const field = async (label: RegExp) =>
+    (await (await loader.getHarness(MatFormFieldHarness.with({ floatingLabelText: label }))).getControl()) as MatInputHarness;
+  const button = (name: string) => loader.getHarness(MatButtonHarness.with({ text: name }));
+  // The dialogs are read and pressed through the DOM, not a harness: a guard keeps the navigation pending until
+  // the user answers, and a harness call waits for pending navigations, so it would never return.
+  const dialogText = async () => document.querySelector('mat-dialog-container')?.textContent ?? '';
+  const hasDialog = async () => document.querySelector('mat-dialog-container') !== null;
+  async function pressDialog(name: string): Promise<void> {
+    const target = [...document.querySelectorAll('mat-dialog-container button')].find((candidate) => candidate.textContent?.trim() === name);
+    expect(target, `a "${name}" button in the dialog`).toBeDefined();
+    (target as HTMLButtonElement).click();
+    await settle();
+  }
+  /**
+   * Presses a button. Most of them start a request or a navigation that ends in one, and a harness click waits
+   * for pending requests, which are only answered afterwards, so change detection is left to `settle`.
+   */
+  async function press(target: Promise<MatButtonHarness>): Promise<void> {
+    const harnessButton = await target;
+    await manualChangeDetection(async () => {
+      await harnessButton.click();
+    });
+    await settle();
+  }
+
+  describe('loading a gasto by its id', () => {
+    it('shows the stored values when the edit URL is opened directly or reloaded', async () => {
+      await visit('/gastos/x1');
+      await answerItem();
+
+      expect(text()).toContain('Edit expense');
+      expect(await (await field(/^Provider$/)).getValue()).toBe('Landlord SL');
+      expect(await (await field(/^Date/)).getValue()).toBe('2026-03-31');
+      expect(await (await field(/^Base amount/)).getValue()).toBe('1234.50');
+      // an edit page asks for no contacts
+      backend.expectNone(() => true);
+    });
+
+    it('shows the note of a gasto that has an asset', async () => {
+      await visit('/gastos/x1');
+      await answerItem({ ...stored, asset_id: 'a1' });
+
+      expect(text()).toContain('through its amortization');
+    });
+
+    it('shows a loading state and no form, so nothing can be saved over a row that has not arrived', async () => {
+      await visit('/gastos/x1');
+
+      expect(fixture.nativeElement.querySelector('mat-spinner')).not.toBeNull();
+      expect(fixture.nativeElement.querySelector('form')).toBeNull();
+      expect(text()).toContain('Edit expense');
+      await answerItem();
+      expect(fixture.nativeElement.querySelector('mat-spinner')).toBeNull();
+      expect(fixture.nativeElement.querySelector('form')).not.toBeNull();
+    });
+
+    it.each([404, 422])('shows not-found with a link to the list and no form when the backend answers %s', async (status) => {
+      await visit('/gastos/nope');
+      backend.expectOne('/api/v1/entities/a/expenses/nope').flush({ detail: 'x' }, { status, statusText: 'Failed' });
+      await settle();
+      await fixture.whenStable();
+
+      expect(text()).toContain('This record was not found');
+      expect(fixture.nativeElement.querySelector('form')).toBeNull();
+      expect(fixture.nativeElement.querySelector('[role=alert]')).not.toBeNull();
+      const links = [...(fixture.nativeElement as HTMLElement).querySelectorAll('a')].map((a) => a.getAttribute('href'));
+      expect(links).toContain('/gastos');
+    });
+
+    it('shows an error with a retry on any other failure, and the form once the retry succeeds', async () => {
+      await visit('/gastos/x1');
+      backend.expectOne('/api/v1/entities/a/expenses/x1').flush({}, { status: 500, statusText: 'Server Error' });
+      await settle();
+      await fixture.whenStable();
+
+      expect(text()).toContain('This record could not be loaded');
+      expect(fixture.nativeElement.querySelector('form')).toBeNull();
+
+      await press(button('Retry'));
+      await answerItem();
+      expect(text()).not.toContain('could not be loaded');
+      expect(await (await field(/^Provider$/)).getValue()).toBe('Landlord SL');
+    });
+  });
+
+  describe('the create page', () => {
+    it('shows the create form and requests no gasto', async () => {
+      await visit('/gastos/nuevo');
+      await answerCreate();
+
+      expect(text()).toContain('New expense');
+      expect(fixture.nativeElement.querySelector('mat-spinner')).toBeNull();
+      expect(await (await field(/^Provider$/)).getValue()).toBe('');
+    });
+
+    it('is served for "nuevo" and not mistaken for an id', async () => {
+      await visit('/gastos/nuevo');
+      await answerCreate();
+      backend.expectNone('/api/v1/entities/a/expenses/nuevo');
+    });
+  });
+
+  describe('saving and cancelling', () => {
+    it('returns to the list after saving, keeping the list query, without asking', async () => {
+      await visit('/gastos/x1?q=land&sort=provider_name&dir=desc');
+      await answerItem();
+      await (await field(/^Base amount/)).setValue('2000');
+
+      await press(button('Save'));
+      backend.expectOne({ method: 'PATCH', url: '/api/v1/entities/a/expenses/x1' }).flush({ ...stored, base_amount: '2000.00' });
+      await settle();
+
+      // the list is made afresh and asks the backend for its rows
+      await answerList([{ ...stored, base_amount: '2000.00' }]);
+      expect(await hasDialog()).toBe(false);
+      expect(router().url).toBe('/gastos?q=land&sort=provider_name&dir=desc');
+    });
+
+    it('creates and returns to the list', async () => {
+      await visit('/gastos/nuevo');
+      await answerCreate();
+      const category = await loader.getHarness(MatFormFieldHarness.with({ floatingLabelText: /^Category/ }));
+      const select = (await category.getControl()) as unknown as { open(): Promise<void>; clickOptions(filter: { text: RegExp }): Promise<void> };
+      await select.open();
+      await select.clickOptions({ text: /^625\./ });
+      await (await field(/^Provider$/)).setValue('Mutua');
+      await (await field(/^Date/)).setValue('2026-02-01');
+      await (await field(/^Base amount/)).setValue('100');
+
+      await press(button('Save'));
+      const post = backend.expectOne({ method: 'POST', url: '/api/v1/entities/a/expenses' });
+      expect(post.request.body.provider_name).toBe('Mutua');
+      post.flush({ ...stored, id: 'new' }, { status: 201, statusText: 'Created' });
+      await settle();
+
+      await answerList([{ ...stored, id: 'new' }]);
+      expect(await hasDialog()).toBe(false);
+      expect(router().url).toBe('/gastos');
+    });
+
+    it('cancels without asking and sends nothing when nothing was changed', async () => {
+      await visit('/gastos/x1?q=land');
+      await answerItem();
+
+      await press(button('Cancel'));
+
+      await answerList();
+      expect(await hasDialog()).toBe(false);
+      expect(router().url).toBe('/gastos?q=land');
+    });
+
+    it('stays on the page with the input intact when the save is refused', async () => {
+      await visit('/gastos/x1');
+      await answerItem();
+      await (await field(/^Provider$/)).setValue('Changed SL');
+
+      await press(button('Save'));
+      backend.expectOne({ method: 'PATCH', url: '/api/v1/entities/a/expenses/x1' }).flush({ detail: 'Refused for a reason' }, { status: 409, statusText: 'Conflict' });
+      await settle();
+      await fixture.whenStable();
+
+      expect(router().url).toBe('/gastos/x1');
+      expect(fixture.nativeElement.querySelector('[role=alert]')?.textContent).toContain('Refused for a reason');
+      expect(await (await field(/^Provider$/)).getValue()).toBe('Changed SL');
+    });
+
+    it('has a way back to the list that keeps its query', async () => {
+      await visit('/gastos/x1?q=land');
+      await answerItem();
+      const back = [...(fixture.nativeElement as HTMLElement).querySelectorAll('a.back-link')];
+      expect(back).toHaveLength(1);
+      expect(back[0].getAttribute('href')).toBe('/gastos?q=land');
+    });
+  });
+
+  describe('leaving with unsaved changes', () => {
+    async function visitChanged(): Promise<void> {
+      await visit('/gastos/x1?q=land');
+      await answerItem();
+      await (await field(/^Provider$/)).setValue('Landlord Holdings');
+    }
+
+    it('asks first when Cancel is used after a change, and leaves, discarding the input, when confirmed', async () => {
+      await visitChanged();
+
+      await press(button('Cancel'));
+      expect(await dialogText()).toContain('Leave without saving?');
+      expect(router().url).toBe('/gastos/x1?q=land');
+
+      await pressDialog('Leave');
+
+      backend.expectNone((request) => request.method !== 'GET');
+      await answerList();
+      expect(router().url).toBe('/gastos?q=land');
+    });
+
+    it('stays, with the input intact, when the confirmation is declined', async () => {
+      await visitChanged();
+
+      await press(button('Cancel'));
+      await pressDialog('Cancel');
+
+      expect(router().url).toBe('/gastos/x1?q=land');
+      expect(await (await field(/^Provider$/)).getValue()).toBe('Landlord Holdings');
+    });
+
+    it('asks as well when another navigation is started, such as the way back link', async () => {
+      await visitChanged();
+
+      void router().navigateByUrl('/gastos');
+      await settle();
+
+      expect(await dialogText()).toContain('Leave without saving?');
+      await pressDialog('Cancel');
+      expect(router().url).toBe('/gastos/x1?q=land');
+    });
+
+    it('asks as well for the back button, and stays when declined', async () => {
+      // history: list, then the form
+      await visit('/gastos');
+      // the app starts this at bootstrap (initial navigation); the harness navigates by hand and never does
+      router().setUpLocationChangeListener();
+      await answerList([stored]);
+      await router().navigateByUrl('/gastos/x1');
+      await settle();
+      await answerItem();
+      await (await field(/^Provider$/)).setValue('Landlord Holdings');
+
+      TestBed.inject(Location).back();
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      TestBed.tick();
+
+      expect(await dialogText()).toContain('Leave without saving?');
+      await pressDialog('Cancel');
+      expect(router().url).toBe('/gastos/x1');
+      expect(await (await field(/^Provider$/)).getValue()).toBe('Landlord Holdings');
+    });
+
+    it('does not ask when nothing was changed, whichever way the page is left', async () => {
+      await visit('/gastos/x1');
+      await answerItem();
+
+      await router().navigateByUrl('/gastos');
+      await settle();
+
+      await answerList();
+      expect(await hasDialog()).toBe(false);
+      expect(router().url).toBe('/gastos');
+    });
+
+    it('does not ask on the create page when nothing was typed', async () => {
+      await visit('/gastos/nuevo');
+      await answerCreate();
+
+      await press(button('Cancel'));
+
+      await answerList();
+      expect(await hasDialog()).toBe(false);
+      expect(router().url).toBe('/gastos');
+    });
+
+    it('counts a picked contact as a change, though nothing was typed', async () => {
+      await visit('/gastos/nuevo');
+      await answerCreate([telefonica]);
+      await (await loader.getHarness(MatAutocompleteHarness)).selectOption({ text: /^Telefónica/ });
+
+      await press(button('Cancel'));
+
+      expect(await dialogText()).toContain('Leave without saving?');
+      expect(router().url).toBe('/gastos/nuevo');
+    });
+
+    it('lets a successful save through even though the form is changed', async () => {
+      await visitChanged();
+      await press(button('Save'));
+      backend.expectOne({ method: 'PATCH', url: '/api/v1/entities/a/expenses/x1' }).flush({ ...stored, provider_name: 'Landlord Holdings' });
+      await settle();
+
+      await answerList();
+      expect(await hasDialog()).toBe(false);
+      expect(router().url).toBe('/gastos?q=land');
+    });
+  });
+
+  describe('switching legal entity', () => {
+    it('goes to the list of the new entity from an edit page, without loading the row under the new entity', async () => {
+      await visit('/gastos/x1?q=land');
+      await answerItem();
+
+      TestBed.inject(EntityContext).select('b');
+      await settle();
+
+      // replaced, so the back button does not return to a form of the previous entity
+      backend.expectNone('/api/v1/entities/b/expenses/x1');
+      await answerList([], 'b');
+      expect(router().url).toBe('/gastos');
+      expect(await hasDialog()).toBe(false);
+    });
+
+    it('goes to the list of the new entity from the create page', async () => {
+      await visit('/gastos/nuevo');
+      await answerCreate();
+
+      TestBed.inject(EntityContext).select('b');
+      await settle();
+
+      await answerList([], 'b');
+      expect(router().url).toBe('/gastos');
+      expect(await hasDialog()).toBe(false);
+    });
+
+    it('goes without a confirmation, and drops what was typed, because it belongs to the previous entity', async () => {
+      await visit('/gastos/x1');
+      await answerItem();
+      await (await field(/^Provider$/)).setValue('Landlord Holdings');
+
+      TestBed.inject(EntityContext).select('b');
+      await settle();
+
+      backend.expectNone((request) => request.method !== 'GET');
+      await answerList([], 'b');
+      expect(await hasDialog()).toBe(false);
+      expect(router().url).toBe('/gastos');
+    });
+
+    it('does the same on the create page with input typed', async () => {
+      await visit('/gastos/nuevo');
+      await answerCreate();
+      await (await field(/^Provider$/)).setValue('Typed for a');
+
+      TestBed.inject(EntityContext).select('b');
+      await settle();
+
+      await answerList([], 'b');
+      expect(await hasDialog()).toBe(false);
+      expect(router().url).toBe('/gastos');
+    });
+  });
+
+  describe('in Spanish', () => {
+    beforeEach(() => localStorage.removeItem(LOCALE_KEY));
+
+    it('titles the create page, the edit page and the confirmation in Spanish', async () => {
+      await visit('/gastos/nuevo');
+      await answerCreate();
+      expect(text()).toContain('Nuevo gasto');
+      expect(text()).toContain('Volver a la lista');
+      expect(text()).toContain('Guardar');
+
+      await router().navigateByUrl('/gastos/x1?x=1');
+      await settle();
+      await answerItem();
+      expect(text()).toContain('Editar gasto');
+      expect(text()).not.toContain('Nuevo gasto');
+
+      await (await field(/^Proveedor$/)).setValue('Landlord Holdings');
+      await press(button('Cancelar'));
+      expect(await dialogText()).toContain('¿Salir sin guardar?');
+      await pressDialog('Salir');
+      await answerList();
+    });
+
+    it('says in Spanish that the gasto was not found or could not be loaded', async () => {
+      await visit('/gastos/nope');
+      backend.expectOne('/api/v1/entities/a/expenses/nope').flush({}, { status: 404, statusText: 'Not Found' });
+      await settle();
+      await fixture.whenStable();
+      expect(text()).toContain('No se ha encontrado este registro');
+
+      await router().navigateByUrl('/gastos/x1');
+      await settle();
+      backend.expectOne('/api/v1/entities/a/expenses/x1').flush({}, { status: 500, statusText: 'Server Error' });
+      await settle();
+      await fixture.whenStable();
+      expect(text()).toContain('No se ha podido cargar este registro');
+      expect(text()).toContain('Reintentar');
+    });
+  });
+});

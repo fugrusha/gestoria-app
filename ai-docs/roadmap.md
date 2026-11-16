@@ -12,7 +12,10 @@ initial Alembic migration verified by an upgrade/downgrade/upgrade cycle
 and `alembic check` against Postgres 16. The Angular frontend (`frontend/`)
 has a first slice: sign-in/registration, legal-entity switcher and
 creation, the gastos, ingresos, bienes (assets) and contactos ledgers (list, add, edit,
-delete), the Modelo 130 view with a year/quarter selector, the Modelo 303
+delete; ingresos and gastos are added and edited on their own pages, `/ingresos/nuevo`, `/ingresos/:id` and the
+same for gastos, which load the row by id, return to the list with its filter and sort, ask before leaving
+with unsaved changes and go back to the list when the legal entity is switched, while contactos and bienes
+keep dialogs: see `openspec/changes/move-ledger-forms-to-pages/`), the Modelo 130 view with a year/quarter selector, the Modelo 303
 view (same selector; devengado in fixed 4/10/21 % rows, soportado as one
 base and cuota) and the Modelo 390 annual view with each quarter's result.
 The Modelo 349 (EU operations summary) covers the services the entity provides to
@@ -33,7 +36,7 @@ its name, NIF, CNAE and IAE, plus the address, email, phone and IBAN that invoic
 it asks for its name to be typed and lists how many incomes, gastos, bienes and contactos go with it
 (see `openspec/changes/add-entity-settings/`).
 An ingreso is also the invoice: the next number (`YYNNNN`) is suggested and unique per entity, the client
-address and notes (with a suggested legal mention) are recorded, and the edit dialog opens a PDF in
+address and notes (with a suggested legal mention) are recorded, and the edit page opens a PDF in
 English and can stamp the invoice as issued. VeriFactu and any locking stay deferred (see Deferred
 below; see `openspec/changes/add-invoice-pdf/`).
 A gasto records the provider's invoice number, country and invoice type (F1/F2), and the legal entity its
@@ -75,14 +78,7 @@ against modern `bcrypt` releases.
 
 ### Next up (Phase 1 follow-ups)
 
-- **Add and edit ingresos and gastos on a page, not in a modal dialog**: the create/edit dialogs have
-  outgrown their size (invoice details, country, contact picker, amortization choice, legal mention,
-  PDF and issue actions), so adding or editing an ingreso or gasto would open its own routed page
-  (`/ingresos/nuevo`, `/ingresos/:id`, and the same for gastos) with room for the whole form, and
-  return to the list on save or cancel. The dialogs are deliberately not abstracted today (see
-  `CLAUDE.md`), so this is a rewrite of those two forms; contacts and bienes can stay dialogs. Open
-  points: how the list screens' `add` / `edit` events become navigation, keeping the current filter
-  and sort when coming back, and unsaved-changes protection when leaving the page.
+Nothing is queued here at the moment.
 
 ## Phase 2 — AEAT export upgrade + AI assistant
 

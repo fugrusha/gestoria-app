@@ -1,10 +1,22 @@
-mat-dialog-content {
-  // room for the hints under the default-valued fields
-  padding-bottom: 8px;
+:host {
+  display: block;
+}
+
+// The fields, the invoice actions, the error and the buttons are one column of blocks; the page scrolls.
+form {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.form-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
 }
 
 .invoice-actions {
-  margin-top: 16px;
   padding-top: 16px;
   border-top: 1px solid var(--gs-outline-variant);
 }

@@ -25,6 +25,10 @@ describe('App shell', () => {
           { path: 'login', component: Page },
           { path: 'gastos', component: Page, canActivate: [authGuard] },
           { path: 'ingresos', component: Page, canActivate: [authGuard] },
+          { path: 'ingresos/nuevo', component: Page, canActivate: [authGuard] },
+          { path: 'ingresos/:id', component: Page, canActivate: [authGuard] },
+          { path: 'gastos/nuevo', component: Page, canActivate: [authGuard] },
+          { path: 'gastos/:id', component: Page, canActivate: [authGuard] },
           { path: 'bienes', component: Page, canActivate: [authGuard] },
           { path: 'modelo-130', component: Page, canActivate: [authGuard] },
           { path: 'modelo-349', component: Page, canActivate: [authGuard] },
@@ -117,6 +121,21 @@ describe('App shell', () => {
 
     const current = (fixture.nativeElement as HTMLElement).querySelector('nav a[aria-current=page]');
     expect(label(current)).toBe('Modelo 349');
+  });
+
+  it.each([
+    ['/ingresos/nuevo', 'Income'],
+    ['/ingresos/i1', 'Income'],
+    ['/gastos/nuevo', 'Expenses'],
+    ['/gastos/x1', 'Expenses'],
+  ])('keeps the ledger link marked on its form page %s', async (url, expected) => {
+    const fixture = await signedInApp();
+    const harness = await RouterTestingHarness.create();
+    await harness.navigateByUrl(url);
+    await fixture.whenStable();
+
+    const current = (fixture.nativeElement as HTMLElement).querySelectorAll('nav a[aria-current=page]');
+    expect([...current].map(label)).toEqual([expected]);
   });
 
   /** Each nav heading with the hrefs of the list that follows it. */

@@ -1,13 +1,12 @@
 import { Component, inject } from '@angular/core';
-import { MatDialog } from '@angular/material/dialog';
 import { Sort } from '@angular/material/sort';
+import { Router } from '@angular/router';
 import { accountLabel } from '../core/accounts';
 import { formatDate } from '../core/dates';
 import { EntityContext } from '../core/entity-context';
 import { I18n } from '../core/i18n';
 import { LedgerColumn, LedgerTable } from '../core/ledger-table';
 import { TranslatePipe } from '../core/translate.pipe';
-import { IncomeDialog } from './income-dialog';
 import { Income, IncomesData } from './incomes-data';
 
 @Component({
@@ -19,7 +18,7 @@ export class IncomeList {
   private readonly entities = inject(EntityContext);
   private readonly i18n = inject(I18n);
   private readonly data = inject(IncomesData);
-  private readonly dialog = inject(MatDialog);
+  private readonly router = inject(Router);
 
   /** Reloads when the selected entity changes; a response for a previous entity is discarded. */
   protected readonly list = this.data.list(() => this.entities.selected()?.id);
@@ -60,15 +59,8 @@ export class IncomeList {
     return entityId === undefined ? Promise.resolve() : this.data.remove(entityId, income.id);
   };
 
-  /** Opens the dialog to create an income, or to edit `income`; the list reloads if it was saved. */
+  /** Opens the create page, or the edit page of `income`; the list's filter and sort stay in the address for the way back. */
   protected edit(income?: Income): void {
-    const entityId = this.entities.selected()?.id;
-    if (entityId === undefined) {
-      return;
-    }
-    this.dialog
-      .open<IncomeDialog, unknown, Income>(IncomeDialog, { data: { entityId, income }, width: '640px', maxWidth: '95vw' })
-      .afterClosed()
-      .subscribe((saved) => saved && this.list.reload());
+    void this.router.navigate(income ? ['/ingresos', income.id] : ['/ingresos', 'nuevo'], { queryParamsHandling: 'preserve' });
   }
 }

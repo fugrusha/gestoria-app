@@ -25,6 +25,20 @@ export abstract class CrudData<Read, Input, Changes> {
     });
   }
 
+  /**
+   * One row by id, for an edit page opened by URL. Idle while either getter is undefined (the
+   * create page has no id), reloaded when the entity or the id changes. A row of another entity
+   * answers 404 and a malformed id 422; both surface as the resource's error, and the page decides
+   * what to show. Call from an injection context.
+   */
+  item(entityId: () => string | undefined, id: () => string | undefined) {
+    return httpResource<Read>(() => {
+      const entity = entityId();
+      const row = id();
+      return entity === undefined || row === undefined ? undefined : `${this.url(entity)}/${row}`;
+    });
+  }
+
   create(entityId: string, input: Input): Promise<Read> {
     return firstValueFrom(this.http.post<Read>(this.url(entityId), input));
   }

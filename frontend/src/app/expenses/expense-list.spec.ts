@@ -1,17 +1,17 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, TestRequest, provideHttpClientTesting } from '@angular/common/http/testing';
-import { HarnessLoader, manualChangeDetection } from '@angular/cdk/testing';
+import { HarnessLoader } from '@angular/cdk/testing';
 import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
+import { Component } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MatButtonHarness } from '@angular/material/button/testing';
 import { MATERIAL_ANIMATIONS } from '@angular/material/core';
 import { MatDialogHarness } from '@angular/material/dialog/testing';
-import { MatFormFieldHarness } from '@angular/material/form-field/testing';
 import { MatInputHarness } from '@angular/material/input/testing';
-import { MatSelectHarness } from '@angular/material/select/testing';
 import { MatSnackBarHarness } from '@angular/material/snack-bar/testing';
 import { MatSortHeaderHarness } from '@angular/material/sort/testing';
 import { MatTableHarness } from '@angular/material/table/testing';
+import { Router, provideRouter } from '@angular/router';
 import { EntityContext, LegalEntity } from '../core/entity-context';
 import { TokenStore } from '../core/token-store';
 import { ExpenseList } from './expense-list';
@@ -44,6 +44,10 @@ const expense = (id: string, over: Partial<Expense> = {}): Expense => ({
   asset_id: null,
   ...over,
 });
+
+/** Stands in for the form page, which is not what these specs are about. */
+@Component({ template: '' })
+class FormPageStub {}
 
 async function settle(): Promise<void> {
   await new Promise((resolve) => setTimeout(resolve));
@@ -79,17 +83,10 @@ describe('ExpenseList', () => {
     await fixture.whenStable();
   }
 
-  /**
-   * Clicks an add button. The create dialog's contact picker then asks for the entity's contacts;
-   * answering here lets the harness settle (it would wait on the pending request forever).
-   */
+  const router = () => TestBed.inject(Router);
+
   async function clickAdd(text: string | RegExp): Promise<void> {
-    const add = await loader.getHarness(MatButtonHarness.with({ text }));
-    await manualChangeDetection(async () => {
-      await add.click();
-    });
-    await settle();
-    backend.expectOne('/api/v1/entities/a/contacts').flush([]);
+    await (await loader.getHarness(MatButtonHarness.with({ text }))).click();
     await settle();
   }
 
@@ -100,6 +97,10 @@ describe('ExpenseList', () => {
       providers: [
         provideHttpClient(),
         provideHttpClientTesting(),
+        provideRouter([
+          { path: 'gastos/nuevo', component: FormPageStub },
+          { path: 'gastos/:id', component: FormPageStub },
+        ]),
         // jsdom never fires animation events, so dialogs would otherwise not report "closed"
         { provide: MATERIAL_ANIMATIONS, useValue: { animationsDisabled: true } },
       ],
@@ -253,54 +254,63 @@ describe('ExpenseList', () => {
     expect(root.textContent).not.toContain('Entity A supplier');
     await flushRows(backend.expectOne('/api/v1/entities/b/expenses'), []);
   });
-  describe('adding and deleting', () => {
-    /** Harness access to dialogs and snack bars, which render in the overlay outside the component. */
-    const overlay = () => TestbedHarnessEnvironment.documentRootLoader(fixture);
-
-    it('opens an empty dialog from "Add gasto" and does not reload if it is cancelled', async () => {
+  describe('opening the form pages', () => {
+    it('goes to the create page from the add button instead of opening a dialog', async () => {
       await flushRows(await open(), [expense('1')]);
 
       await clickAdd(/Add expense$/);
-      const dialog = await overlay().getHarness(MatDialogHarness);
-      expect(await dialog.getText()).toContain('New expense');
 
-      await (await overlay().getHarness(MatButtonHarness.with({ text: 'Cancel' }))).click();
-      await settle();
-      backend.expectNone(() => true);
+      expect(router().url).toBe('/gastos/nuevo');
+      expect(document.querySelector('mat-dialog-container')).toBeNull();
     });
 
-    it('offers to add the first gasto from the empty state', async () => {
+    it('goes to the create page from the empty state', async () => {
       await flushRows(await open(), []);
 
       await clickAdd('Add your first expense');
-      expect(await (await overlay().getHarness(MatDialogHarness)).getText()).toContain('New expense');
-      await (await overlay().getHarness(MatButtonHarness.with({ text: 'Cancel' }))).click();
+
+      expect(router().url).toBe('/gastos/nuevo');
     });
 
-    it('reloads the list with the backend\'s computed amounts after a gasto is saved', async () => {
-      await flushRows(await open(), []);
-      await clickAdd('Add your first expense');
+    it('goes to the edit page of the row, by its id', async () => {
+      await flushRows(await open(), [expense('1', { provider_name: 'Landlord SL' })]);
 
-      const field = async (label: RegExp) =>
-        (await (await overlay().getHarness(MatFormFieldHarness.with({ floatingLabelText: label }))).getControl()) as MatInputHarness;
-      const category = (await (await overlay().getHarness(MatFormFieldHarness.with({ floatingLabelText: /^Category/ }))).getControl()) as MatSelectHarness;
-      await category.open();
-      await category.clickOptions({ text: /^625\./ });
-      await (await field(/^Provider$/)).setValue('Mutua');
-      await (await field(/^Date/)).setValue('2026-02-01');
-      await (await field(/^Base amount/)).setValue('100');
-      await (await overlay().getHarness(MatButtonHarness.with({ text: 'Save' }))).click();
+      await (await loader.getHarness(MatButtonHarness.with({ selector: '[aria-label="Edit expense from Landlord SL"]' }))).click();
       await settle();
 
-      const post = backend.expectOne({ method: 'POST', url: '/api/v1/entities/a/expenses' });
-      post.flush(expense('new', { provider_name: 'Mutua', category: '625' }), { status: 201, statusText: 'Created' });
+      expect(router().url).toBe('/gastos/1');
+      expect(document.querySelector('mat-dialog-container')).toBeNull();
+    });
+
+    it('carries the filter and the sort to the form page, so the way back finds the list as it was left', async () => {
+      await flushRows(await open(), [
+        expense('1', { provider_name: 'Landlord SL', base_amount: '5.00' }),
+        expense('2', { provider_name: 'Mutua', category: '625', base_amount: '9.00' }),
+      ]);
+      await (await loader.getHarness(MatInputHarness)).setValue('mutua');
+      await (await loader.getHarness(MatSortHeaderHarness.with({ label: 'Tax base (€)' }))).click();
+      await settle();
+      expect(router().url).toBe('/?q=mutua&sort=base_amount&dir=asc');
+
+      await (await loader.getHarness(MatButtonHarness.with({ selector: '[aria-label="Edit expense from Mutua"]' }))).click();
       await settle();
 
-      // the list is re-fetched rather than patched locally, so the amounts shown are the backend's
-      await flushRows(backend.expectOne('/api/v1/entities/a/expenses'), [expense('new', { provider_name: 'Mutua', category: '625', iva_amount: '21.00' })]);
+      expect(router().url).toBe('/gastos/2?q=mutua&sort=base_amount&dir=asc');
+    });
+
+    it('shows a list opened with a filter and a sort in the address as the address says', async () => {
+      await router().navigateByUrl('/?q=a&sort=provider_name&dir=desc');
+      await flushRows(await open(), [expense('1', { provider_name: 'Alfa' }), expense('2', { provider_name: 'Beta' }), expense('3', { provider_name: 'Zeta' })]);
+
+      expect(await (await loader.getHarness(MatInputHarness)).getValue()).toBe('a');
       const table = await loader.getHarness(MatTableHarness);
-      expect((await table.getCellTextByColumnName())['provider_name'].text).toEqual(['Mutua']);
+      expect((await table.getCellTextByColumnName())['provider_name'].text).toEqual(['Zeta', 'Beta', 'Alfa']);
     });
+  });
+
+  describe('deleting', () => {
+    /** Harness access to dialogs and snack bars, which render in the overlay outside the component. */
+    const overlay = () => TestbedHarnessEnvironment.documentRootLoader(fixture);
 
     it('asks for confirmation before deleting and leaves the gasto alone if cancelled', async () => {
       await flushRows(await open(), [expense('1', { provider_name: 'Landlord SL' })]);

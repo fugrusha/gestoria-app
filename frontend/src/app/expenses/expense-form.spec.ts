@@ -6,12 +6,11 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MatAutocompleteHarness } from '@angular/material/autocomplete/testing';
 import { MatButtonHarness } from '@angular/material/button/testing';
 import { MatCheckboxHarness } from '@angular/material/checkbox/testing';
-import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { MatFormFieldHarness } from '@angular/material/form-field/testing';
 import { MatInputHarness } from '@angular/material/input/testing';
 import { MatSelectHarness } from '@angular/material/select/testing';
-import { vi } from 'vitest';
-import { ExpenseDialog, ExpenseDialogData } from './expense-dialog';
+import { type Mock, vi } from 'vitest';
+import { ExpenseForm } from './expense-form';
 import { Expense } from './expenses-data';
 import { Contact } from '../contacts/contacts-data';
 import { LOCALE_KEY } from '../core/storage-keys';
@@ -43,24 +42,36 @@ async function settle(): Promise<void> {
   TestBed.tick();
 }
 
-describe('ExpenseDialog', () => {
-  let backend: HttpTestingController;
-  let fixture: ComponentFixture<ExpenseDialog>;
-  let loader: HarnessLoader;
-  let close: ReturnType<typeof vi.fn>;
+/** What the page hands the form: the entity and, to edit, the stored gasto. */
+interface FormInputs {
+  entityId: string;
+  expense?: Expense;
+}
 
-  async function open(data: ExpenseDialogData, contacts: Contact[] = []): Promise<void> {
-    close = vi.fn();
+describe('ExpenseForm', () => {
+  let backend: HttpTestingController;
+  let fixture: ComponentFixture<ExpenseForm>;
+  let loader: HarnessLoader;
+  let saved$: Mock<(expense: Expense) => void>;
+  let cancelled: Mock<() => void>;
+
+  async function open(data: FormInputs, contacts: Contact[] = []): Promise<void> {
+    saved$ = vi.fn<(expense: Expense) => void>();
+    cancelled = vi.fn<() => void>();
     TestBed.configureTestingModule({
       providers: [
         provideHttpClient(),
         provideHttpClientTesting(),
-        { provide: MAT_DIALOG_DATA, useValue: data },
-        { provide: MatDialogRef, useValue: { close } },
       ],
     });
     backend = TestBed.inject(HttpTestingController);
-    fixture = TestBed.createComponent(ExpenseDialog);
+    fixture = TestBed.createComponent(ExpenseForm);
+    fixture.componentRef.setInput('entityId', data.entityId);
+    if (data.expense) {
+      fixture.componentRef.setInput('expense', data.expense);
+    }
+    fixture.componentInstance.saved.subscribe(saved$);
+    fixture.componentInstance.cancelled.subscribe(cancelled);
     loader = TestbedHarnessEnvironment.loader(fixture);
     // not whenStable() yet: it waits for pending HTTP, and the contact picker's request is flushed here
     await settle();
@@ -107,7 +118,8 @@ describe('ExpenseDialog', () => {
         expect(await (await formField(label)).getTextErrors()).toEqual([message]);
       }
       backend.expectNone(() => true);
-      expect(close).not.toHaveBeenCalled();
+      expect(saved$).not.toHaveBeenCalled();
+      expect(cancelled).not.toHaveBeenCalled();
     });
 
     it('creates with only the required fields so the backend supplies its defaults', async () => {
@@ -124,7 +136,7 @@ describe('ExpenseDialog', () => {
       });
       req.flush(saved, { status: 201, statusText: 'Created' });
       await settle();
-      expect(close).toHaveBeenCalledWith(saved);
+      expect(saved$).toHaveBeenCalledWith(saved);
     });
 
     it('sends every field the user set, with money as strings', async () => {
@@ -194,7 +206,8 @@ describe('ExpenseDialog', () => {
       await fixture.whenStable();
 
       expect((fixture.nativeElement as HTMLElement).querySelector('[role=alert]')?.textContent).toContain('base_amount: Input should be a valid decimal');
-      expect(close).not.toHaveBeenCalled();
+      expect(saved$).not.toHaveBeenCalled();
+      expect(cancelled).not.toHaveBeenCalled();
       expect(await (await input(/^Provider$/)).getValue()).toBe('Landlord SL');
       expect(await (await input(/^Base amount/)).getValue()).toBe('1234.50');
       expect(await (await select(/^Category/)).getValueText()).toBe('621. Rentals and royalties (rental costs)');
@@ -246,7 +259,8 @@ describe('ExpenseDialog', () => {
       await (await button('Cancel')).click();
 
       backend.expectNone(() => true);
-      expect(close).toHaveBeenCalledWith(undefined);
+      expect(cancelled).toHaveBeenCalledTimes(1);
+      expect(saved$).not.toHaveBeenCalled();
     });
 
     describe('invoice number, provider country and invoice type', () => {
@@ -357,7 +371,8 @@ describe('ExpenseDialog', () => {
         await fixture.whenStable();
 
         expect((fixture.nativeElement as HTMLElement).querySelector('[role=alert]')?.textContent).toContain('must start with the VAT prefix');
-        expect(close).not.toHaveBeenCalled();
+        expect(saved$).not.toHaveBeenCalled();
+      expect(cancelled).not.toHaveBeenCalled();
         expect(await (await select(/^Provider country/)).getValueText()).toBe('Germany');
         expect(await (await input(/^Provider tax id/)).getValue()).toBe('FR12345678901');
         expect(await (await input(/^Invoice number/)).getValue()).toBe('A-1');
@@ -399,7 +414,7 @@ describe('ExpenseDialog', () => {
       const cleared = { ...stored, invoice_number: null, provider_country: null };
       req.flush(cleared);
       await settle();
-      expect(close).toHaveBeenCalledWith(cleared);
+      expect(saved$).toHaveBeenCalledWith(cleared);
     });
 
     it('offers no contact picker', async () => {
@@ -418,7 +433,6 @@ describe('ExpenseDialog', () => {
       expect(await (await input(/^IVA rate/)).getValue()).toBe('21.00');
       expect(await (await input(/^Deductible/)).getValue()).toBe('100.00');
       expect(await (await select(/^Operation type/)).getValueText()).toBe('Taxable');
-      expect((fixture.nativeElement as HTMLElement).textContent).toContain('Edit expense');
     });
 
     it('patches the gasto under its entity with the changed amount', async () => {
@@ -432,7 +446,7 @@ describe('ExpenseDialog', () => {
       const updated = { ...saved, base_amount: '99.90' };
       req.flush(updated);
       await settle();
-      expect(close).toHaveBeenCalledWith(updated);
+      expect(saved$).toHaveBeenCalledWith(updated);
     });
 
     it('does not offer a "default" operation type and requires the rates when editing', async () => {
@@ -451,7 +465,8 @@ describe('ExpenseDialog', () => {
       await (await button('Cancel')).click();
 
       backend.expectNone(() => true);
-      expect(close).toHaveBeenCalledWith(undefined);
+      expect(cancelled).toHaveBeenCalledTimes(1);
+      expect(saved$).not.toHaveBeenCalled();
     });
   });
 
@@ -773,7 +788,7 @@ describe('ExpenseDialog', () => {
       expect(typeof req.request.body.asset.annual_amortization_amount).toBe('string');
       req.flush({ ...saved, asset_id: 'a1' }, { status: 201, statusText: 'Created' });
       await settle();
-      expect(close).toHaveBeenCalledWith({ ...saved, asset_id: 'a1' });
+      expect(saved$).toHaveBeenCalledWith({ ...saved, asset_id: 'a1' });
     });
 
     it('sends the chosen method and start of depreciation', async () => {
@@ -803,7 +818,8 @@ describe('ExpenseDialog', () => {
 
       expect(await (await formField(/^Annual amortization/)).getTextErrors()).toEqual(['Annual amortization is required']);
       backend.expectNone(() => true);
-      expect(close).not.toHaveBeenCalled();
+      expect(saved$).not.toHaveBeenCalled();
+      expect(cancelled).not.toHaveBeenCalled();
     });
 
     it('rejects an annual amortization above the base amount', async () => {
@@ -843,7 +859,8 @@ describe('ExpenseDialog', () => {
       await fixture.whenStable();
 
       expect((fixture.nativeElement as HTMLElement).querySelector('[role=alert]')?.textContent).toContain('cannot exceed');
-      expect(close).not.toHaveBeenCalled();
+      expect(saved$).not.toHaveBeenCalled();
+      expect(cancelled).not.toHaveBeenCalled();
       expect(await (await toggle())?.isChecked()).toBe(true);
       expect(await (await input(/^Annual amortization/)).getValue()).toBe('300');
       expect(await (await input(/^Base amount/)).getValue()).toBe('1500.00');
@@ -931,6 +948,42 @@ describe('ExpenseDialog', () => {
       expect('asset' in req.request.body).toBe(false);
       req.flush(saved, { status: 201, statusText: 'Created' });
       await settle();
+    });
+  });
+
+  describe('what counts as a change for leaving', () => {
+    const telefonica: Contact = { id: 'c1', entity_id: 'e1', name: 'Telefónica', tax_id: 'A82018474', country: 'ES', income_count: 0, expense_count: 0 };
+    const hasChanges = () => fixture.componentInstance.hasChanges();
+
+    it('is false on a create form nobody touched', async () => {
+      await open({ entityId: 'e1' }, [telefonica]);
+      expect(hasChanges()).toBe(false);
+    });
+
+    it('is false on an edit form until a field is changed, though the start of depreciation follows its date', async () => {
+      await open({ entityId: 'e1', expense: saved });
+      expect(hasChanges()).toBe(false);
+    });
+
+    it('is true once the user types in a field', async () => {
+      await open({ entityId: 'e1', expense: saved });
+      await (await input(/^Base amount/)).setValue('5');
+      expect(hasChanges()).toBe(true);
+    });
+
+    it('is true after picking a contact, though nothing was typed', async () => {
+      await open({ entityId: 'e1' }, [telefonica]);
+      await (await loader.getHarness(MatAutocompleteHarness)).selectOption({ text: /^Telefónica/ });
+      expect(hasChanges()).toBe(true);
+    });
+
+    it('stays true when the contact is cleared again, because the filled values stay', async () => {
+      await open({ entityId: 'e1' }, [telefonica]);
+      const picker = await loader.getHarness(MatAutocompleteHarness);
+      await picker.selectOption({ text: /^Telefónica/ });
+      await picker.clear();
+      expect(await (await input(/^Provider$/)).getValue()).toBe('Telefónica');
+      expect(hasChanges()).toBe(true);
     });
   });
 

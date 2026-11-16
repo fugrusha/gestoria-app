@@ -206,7 +206,7 @@ follows the same rule as an income's `client_country`: an EU country other than 
 with its VAT prefix, judged on the merged values on PATCH (`vat_matches_country`, now written out in three
 places: incomes, contacts, gastos). They exist for the Libro Registro export, which derives everything else a
 row needs (the NIF type, the reception number) and never backfills in a migration: gastos from before have no
-number or country and are `F1`. No report reads them. The create dialog always sends `invoice_type` and sends the number and country only when filled; picking
+number or country and are `F1`. No report reads them. The create form always sends `invoice_type` and sends the number and country only when filled; picking
 a contact fills the country. See `openspec/changes/add-aeat-ledger-fields/`.
 
 **Contacts** (`Contact`, `app/api/v1/endpoints/contacts.py`): the clients and
@@ -216,7 +216,7 @@ rule as incomes, via `vat_matches_country`), an optional address (free text, cop
 `client_address`, not a default) and optional defaults: IVA rate,
 operation type, IRPF rate, description, expense category (`default_category`), income category
 (`default_income_category`), deductible percentage. A null default means "no preference", so the backend's own
-defaults still apply. Picking a contact in a *create* dialog **copies** its
+defaults still apply. Picking a contact in a *create* form **copies** its
 values into the form; the income or expense keeps its own `client_*` /
 `provider_*` columns and only gains a nullable `contact_id` pointer
 (validated to belong to the same entity, else 422). Never join to the
@@ -231,7 +231,7 @@ engine does not enforce FKs), and the screen warns with the counts first.
 trimmed, required and unique per entity (constraint `uq_incomes_entity_id_invoice_number` plus a pre-check,
 409 on create and update; the migration stops and lists duplicates instead of renumbering). The API never
 assigns a number: `GET /entities/{id}/incomes/next-number?issue_date=` only suggests `YY` plus the highest
-`YYNNNN` of that year plus one (computed, not stored, declared before `/{income_id}`), and the create dialog
+`YYNNNN` of that year plus one (computed, not stored, declared before `/{income_id}`), and the create form
 prefills it until the user types in the field. An income also carries `client_address` and `notes` (free
 text, trimmed, line breaks kept, blank stored as null; neither enters any Modelo figure) and `issued_at`,
 set only by `POST .../{id}/issue` (current UTC time, the first value kept on a repeat, accepted on no
@@ -244,11 +244,11 @@ whatever the app language; amounts and dates keep the template's Spanish formats
 optional values are left out, and with no IBAN there is no payment section. An exempt, non-subject or
 reverse-charge income prints "VAT not applicable" with no rate or amount whatever rate it stores, a taxable
 one prints its rate (also 0 %), the withholding line appears only above 0, and `notes` sit under the totals.
-In the edit dialog only, a PDF button (fetched as a blob through the interceptor, opened by `OPEN_BLOB` in
+On the edit page only, a PDF button (fetched as a blob through the interceptor, opened by `OPEN_BLOB` in
 `core/open-blob.ts`) and "Mark as issued" (plain confirmation, then an "Issued on" badge and a notice) are
 disabled while the form differs from the saved income. The notes get a suggested English legal mention
 (`incomes/legal-mention.ts`: non-subject to an EU business, non-subject to a non-EU one, exempt; sources in
-`ai-docs/invoice-legal-research.md`, several points there are unverified) in the create dialog and when the
+`ai-docs/invoice-legal-research.md`, several points there are unverified) on the create page and when the
 operation type, country or tax id changes, replacing notes only while they are empty or still the previous
 suggestion. VeriFactu and any locking are still deferred while the roadmap's date is 1 Jul 2027; an issued
 invoice can be edited and re-downloaded. See `openspec/changes/add-invoice-pdf/`.
@@ -352,13 +352,36 @@ columns, and confirm-then-delete — driven by a column config (`text` or
 `money` columns; money sorts numerically on the backend's string and is shown
 formatted). `core/crud-data.ts` (`CrudData`) is the `/entities/{id}/<path>` CRUD
 service a ledger extends with its path and types. A new ledger is a data
-service, a column config and wording, and its own create/edit dialog — the
-dialogs are deliberately not abstracted. The page opens the dialog and
-reloads its list when it saves; `LedgerTable` only emits `add` / `edit`. `deleteErrors` maps an HTTP status to a
+service, a column config and wording, and its own create/edit form: a dialog (contactos, bienes), which the list
+page opens and reloads from when it saves, or a routed page (gastos, ingresos, next paragraph); the forms are
+deliberately not abstracted. `LedgerTable` only emits `add` / `edit`. Its opt-in `urlState` input keeps the
+filter and sort in the address (`q`, `sort`, `dir`; written with `replaceUrl` so typing fills no history, the
+default sort writes nothing, an unknown column or direction reads as the default, `dir=none` is a cleared sort),
+so a list reached again from a form shows as it was left. Ingresos and gastos turn it on; it injects the router
+optionally, so the other lists and their specs need none. `deleteErrors` maps an HTTP status to a
 translation key shown when a delete fails with it (gastos use it for the 409 of a gasto that has an
-asset). The create gasto dialog has an "amortized" choice that sends the nested `asset`; it is
+asset). The create gasto form has an "amortized" choice that sends the nested `asset`; it is
 offered only while the gasto is taxable, 100 % deductible and outside the amortization accounts (680-682), mirroring
 the backend, and a linked asset's cost is read-only in the asset dialog.
+
+**Ledger form pages** (ingresos and gastos; `core/ledger-form-page.ts`, `core/ledger-form-frame.ts`,
+`core/unsaved-changes.ts`): `/ingresos/nuevo`, `/ingresos/:id`, `/gastos/nuevo` and `/gastos/:id` (`nuevo` first) sit
+under the gated children, each with the `unsavedChangesGuard` as `canDeactivate`. A ledger has two components:
+`IncomeFormPage` / `ExpenseFormPage` is the route target and `IncomeForm` / `ExpenseForm` the form. The page loads the
+row with `CrudData.item` (an `httpResource`, idle without an id; 404 and 422 mean not found, anything else is an error
+with a retry), shows the states in `LedgerFormFrame` (back link, heading, the form projected) and renders the form only
+once the row is there: `ready` needs a value, because a retry after a failed load puts the resource in `reloading`
+with none. The form takes `entityId` and `income` / `expense` as inputs, so its model is a `linkedSignal` over them,
+and emits `saved` / `cancelled`. The page logic that is the same for both lives in the base class `LedgerFormPage`,
+not copied. A save returns to the list with `queryParamsHandling: 'preserve'`; Cancel and the back link are ordinary
+navigations, so the guard asks "Leave without saving?" (`ConfirmDialog`, Cancel focused) when `hasChanges()` is true:
+the Signal Form's `dirty()` or a picked contact. What the form filled in itself (the number suggestion, the category,
+a legal mention, the start of depreciation) is not a change, and `dirty()` stays true once typed in even if the value
+is retyped. A `leaving` flag set by a save or an entity switch lets the guard through. The page is pinned to the
+entity it was opened under: switching the selected entity does not reload the row under the new one, it returns to
+the list (`replaceUrl`, no confirmation, the typed input is dropped on purpose). Closing the tab is not intercepted
+and there are no drafts. The form specs (`*-form.spec.ts`) drive the form with `setInput`; the page specs
+(`*-form-page.spec.ts`) run a real router with the guard and the real list, whose `GET` must be answered.
 
 **Entity settings** (`entities/entity-settings`, route `ajustes` under `EntityGate`, reached from the Settings
 item of the entity switcher menu, not the main nav): a Signal Form over the selected entity, refilled
@@ -377,14 +400,14 @@ dialog must answer `GET /entities/{id}/summary`.
 `ContactList` over `LedgerTable` (the delete message is built from the row's
 `income_count` / `expense_count`, so `LedgerTable` needed no change) and a
 `ContactDialog` for the identity and the optional defaults. `ContactPicker` is
-an autocomplete shown in the income and expense *create* dialogs only: it
-reports the choice and each dialog decides which fields to fill (identity is
+an autocomplete shown in the income and expense *create* forms only: it
+reports the choice and each form decides which fields to fill (identity is
 replaced; a default is written only where the contact has one). It keeps the
 chosen id apart from the form model and sends it as `contact_id`; emptying the
-box drops the link and keeps the filled values. Edit dialogs show no picker and
-never resend `contact_id`. A spec that opens a create dialog must answer the
-picker's `GET .../contacts` and, for an income, `GET .../incomes/next-number` (see `open` in the dialog specs
-and `clickAdd` in the list specs), or `whenStable()` waits on it forever; the income specs pin the date so
+box drops the link and keeps the filled values. Edit pages show no picker and
+never resend `contact_id`. A spec that opens a create form must answer the
+picker's `GET .../contacts` and, for an income, `GET .../incomes/next-number` (see `open` in the form specs
+and `answerCreate` in the page specs), or `whenStable()` waits on it forever; the income specs pin the date so
 "the current year" does not depend on when they run.
 
 **Report views**: `reports/` has one view per model over `ReportsData`
@@ -416,7 +439,7 @@ backend's total and operator count of each key (`totales`, two footer rows, neve
 number and the base (`formatAeat`, so `1500,00`). Incomes and gastos the backend could not
 place appear in one "to review" notice with a sentence per reason
 (`m349.reason.<reason>` for an income, `m349.reasonExpense.<reason>` for a gasto, chosen by `source`), and an operator with `revisar: true` keeps its row with
-a warning. The income dialog has an optional client-country select (EU members
+a warning. The income form has an optional client-country select (EU members
 first, then the rest, names from `Intl.DisplayNames` via `core/countries.ts`) and
 hints the VAT prefix of an EU country other than Spain; `EU_VAT_PREFIX` in
 `core/countries.ts` mirrors `app/core/eu.py`, and both are tested against the same
@@ -467,7 +490,7 @@ the UI hides nothing it relies on.
 (`1,234.50`, `31/03/2026`). A Spanish test removes that key (or calls
 `TestBed.inject(I18n).use('es')`) and asserts the Spanish copy and formats
 (expenses, assets, contacts, sign-in, the four Modelo views, the period selector and the
-income dialog's country field have one; add one when you add a screen). `core/i18n-keys.spec.ts` reads the sources and
+income form's country field have one; add one when you add a screen). `core/i18n-keys.spec.ts` reads the sources and
 fails on a key used but absent from the catalogue (a typo would otherwise
 render as the raw key), on a catalogue key nothing uses, and on a plural
 without both forms (so never end a key in `.one` or `.other` unless it is a plural,
@@ -483,4 +506,7 @@ that awaits it (or a Material harness call, which stabilises implicitly)
 while a request is outstanding hangs. Flush first, or settle with a
 `setTimeout` plus `TestBed.tick()`, or wrap the harness call in
 `manualChangeDetection`. Material animations are disabled in dialog tests
-via `MATERIAL_ANIMATIONS`.
+via `MATERIAL_ANIMATIONS`. A guard's confirmation keeps the navigation pending, and a harness call (`getAllHarnesses`
+included) waits for pending navigations and requests, so a spec of the unsaved-changes guard reads and presses that
+dialog through the DOM (`mat-dialog-container`) and checks for a dialog the same way. A router harness that
+navigates by hand never calls `setUpLocationChangeListener()`, so a back-button spec calls it first.

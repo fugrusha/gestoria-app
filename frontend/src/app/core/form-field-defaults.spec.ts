@@ -1,10 +1,10 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
-import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { provideRouter } from '@angular/router';
 import { Login } from '../auth/login';
-import { ExpenseDialog } from '../expenses/expense-dialog';
+import { ExpenseForm } from '../expenses/expense-form';
+import { IncomeForm } from '../incomes/income-form';
 import { LOCALE_KEY } from './storage-keys';
 
 // jsdom has no layout, so this cannot show that fields no longer overlap (the browser check in
@@ -22,19 +22,29 @@ describe('DYNAMIC_SUBSCRIPT', () => {
     };
   }
 
-  it('applies to every field of a create dialog, the contact picker included', async () => {
-    TestBed.configureTestingModule({
-      providers: [
-        provideHttpClient(),
-        provideHttpClientTesting(),
-        { provide: MAT_DIALOG_DATA, useValue: { entityId: 'e1' } },
-        { provide: MatDialogRef, useValue: { close: () => undefined } },
-      ],
-    });
-    const fixture = TestBed.createComponent(ExpenseDialog);
+  it('applies to every field of the create gasto form, the contact picker included', async () => {
+    TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting()] });
+    const fixture = TestBed.createComponent(ExpenseForm);
+    fixture.componentRef.setInput('entityId', 'e1');
     await new Promise((resolve) => setTimeout(resolve));
     TestBed.tick();
     TestBed.inject(HttpTestingController).expectOne('/api/v1/entities/e1/contacts').flush([]);
+    await fixture.whenStable();
+
+    const { total, fixed } = fixedSubscripts(fixture.nativeElement);
+    expect(total).toBeGreaterThan(5);
+    expect(fixed).toBe(0);
+  });
+
+  it('applies to every field of the create ingreso form, the contact picker included', async () => {
+    TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting()] });
+    const fixture = TestBed.createComponent(IncomeForm);
+    fixture.componentRef.setInput('entityId', 'e1');
+    await new Promise((resolve) => setTimeout(resolve));
+    TestBed.tick();
+    const backend = TestBed.inject(HttpTestingController);
+    backend.expectOne('/api/v1/entities/e1/contacts').flush([]);
+    backend.expectOne((request) => request.url === '/api/v1/entities/e1/incomes/next-number').flush({ invoice_number: '260001' });
     await fixture.whenStable();
 
     const { total, fixed } = fixedSubscripts(fixture.nativeElement);

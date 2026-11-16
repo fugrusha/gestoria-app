@@ -1,7 +1,7 @@
-import { Component, computed, effect, inject, signal, untracked } from '@angular/core';
+import { Component, computed, effect, inject, input, linkedSignal, output, signal, untracked } from '@angular/core';
 import { form, FormField, required, submit } from '@angular/forms/signals';
 import { MatButtonModule } from '@angular/material/button';
-import { MAT_DIALOG_DATA, MatDialog, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
+import { MatDialog } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
@@ -25,12 +25,6 @@ import { TranslatePipe } from '../core/translate.pipe';
 import { Income, IncomeChanges, IncomeInput, IncomesData } from './incomes-data';
 import { legalMention } from './legal-mention';
 
-export interface IncomeDialogData {
-  entityId: string;
-  /** Present when editing; absent when creating. */
-  income?: Income;
-}
-
 type OperationType = NonNullable<IncomeInput['operation_type']>;
 type IncomeCategory = NonNullable<IncomeInput['category']>;
 
@@ -38,17 +32,17 @@ type IncomeCategory = NonNullable<IncomeInput['category']>;
 const DEFAULT_CATEGORY: IncomeCategory = '705';
 
 /**
- * Closes with the saved income, or with nothing when cancelled. Cancelling after the income was marked
- * as issued closes with the issued income, so the list reloads and shows what the backend now holds.
+ * The create / edit form of an income, shown by `IncomeFormPage`. Give it the entity and, to edit, the
+ * stored income; it reports `saved` (with what the backend returned) or `cancelled` and leaves navigation
+ * to the page. The model is built from those inputs, so the page renders it only once the income is loaded.
  */
 @Component({
-  selector: 'app-income-dialog',
+  selector: 'app-income-form',
   imports: [
     AccountLabelPipe,
     ContactPicker,
     FormField,
     MatButtonModule,
-    MatDialogModule,
     MatFormFieldModule,
     MatIconModule,
     MatInputModule,
@@ -57,18 +51,23 @@ const DEFAULT_CATEGORY: IncomeCategory = '705';
     TranslatePipe,
   ],
   providers: [DYNAMIC_SUBSCRIPT],
-  templateUrl: './income-dialog.html',
-  styleUrl: './income-dialog.scss',
+  templateUrl: './income-form.html',
+  styleUrl: './income-form.scss',
 })
-export class IncomeDialog {
-  private readonly data = inject<IncomeDialogData>(MAT_DIALOG_DATA);
-  private readonly dialogRef = inject<MatDialogRef<IncomeDialog, Income>>(MatDialogRef);
+export class IncomeForm {
+  readonly entityId = input.required<string>();
+  /** Present when editing; absent when creating. */
+  readonly income = input<Income>();
+
+  readonly saved = output<Income>();
+  readonly cancelled = output<void>();
+
   private readonly incomes = inject(IncomesData);
   private readonly i18n = inject(I18n);
   private readonly dialog = inject(MatDialog);
   private readonly openBlob = inject(OPEN_BLOB);
 
-  protected readonly editing = this.data.income !== undefined;
+  protected readonly editing = computed(() => this.income() !== undefined);
   /** The 9 ingreso accounts under their headings, as the backend lists them. */
   protected readonly categoryGroups = groupAccounts(incomeCategoryValues);
   protected readonly operationTypes = operationTypeValues;
@@ -80,8 +79,8 @@ export class IncomeDialog {
   protected readonly otherCountries = computed(() => this.countries().filter((country) => !country.eu));
 
   // The model holds what the user typed; money and percentages stay text until they are sent.
-  private readonly saved = this.initial();
-  private readonly model = signal(this.saved);
+  private readonly baseline = computed(() => this.initial());
+  private readonly model = linkedSignal(() => this.baseline());
   protected readonly incomeForm = form(this.model, (path) => {
     required(path.invoiceNumber, { message: 'incomes.error.invoiceNumber' });
     required(path.issueDate, { message: 'field.error.date' });
@@ -89,11 +88,11 @@ export class IncomeDialog {
     required(path.baseAmount, { message: 'field.error.baseAmount' });
     validateMoney(path.baseAmount);
     // Left empty when creating, the backend's defaults apply; when editing they are always sent.
-    required(path.ivaRate, { message: 'field.error.ivaRate', when: () => this.editing });
+    required(path.ivaRate, { message: 'field.error.ivaRate', when: () => this.editing() });
     validatePercentage(path.ivaRate);
-    required(path.irpfWithholdingRate, { message: 'incomes.error.irpf', when: () => this.editing });
+    required(path.irpfWithholdingRate, { message: 'incomes.error.irpf', when: () => this.editing() });
     validatePercentage(path.irpfWithholdingRate);
-    required(path.operationType, { message: 'field.error.operationType', when: () => this.editing });
+    required(path.operationType, { message: 'field.error.operationType', when: () => this.editing() });
   });
 
   /** The VAT prefix to hint at while an EU country other than Spain is chosen. */
@@ -102,8 +101,18 @@ export class IncomeDialog {
   /** Whether the form differs from the saved income; the PDF and the issued stamp both work on what is saved. */
   protected readonly unsaved = computed(() => {
     const now = this.model();
-    return (Object.keys(this.saved) as (keyof typeof this.saved)[]).some((field) => now[field] !== this.saved[field]);
+    const saved = this.baseline();
+    return (Object.keys(saved) as (keyof typeof saved)[]).some((field) => now[field] !== saved[field]);
   });
+
+  /** A contact was picked on this page. Picking fills the fields from code, which `dirty()` does not see. */
+  private readonly contactPicked = signal(false);
+
+  /**
+   * Whether leaving would lose something the user did: a field they changed, or a contact they picked.
+   * Values the form filled in itself (the number suggestion, the category, a legal mention) do not count.
+   */
+  readonly hasChanges = computed(() => this.incomeForm().dirty() || this.contactPicked());
 
   protected readonly error = signal('');
   protected readonly submitting = signal(false);
@@ -111,12 +120,11 @@ export class IncomeDialog {
   protected readonly issuing = signal(false);
 
   /** When the income was marked as issued (an ISO timestamp), or null. Set once, never cleared. */
-  protected readonly issuedAt = signal<string | null>(this.data.income?.issued_at ?? null);
+  protected readonly issuedAt = linkedSignal<string | null>(() => this.income()?.issued_at ?? null);
   protected readonly issuedDate = computed(() => formatDate(this.issuedAt() ?? ''));
-  private issuedIncome: Income | undefined;
 
   /** The mention last suggested for the notes; a new one replaces the notes only while they still equal it. */
-  private lastMention = legalMention(this.saved.operationType, this.saved.clientCountry, this.saved.clientTaxId);
+  private lastMention: string | undefined;
   private suggestionRequest = 0;
 
   /** The year the invoice number is suggested for: the issue date's, or the current one until a date is chosen. */
@@ -125,12 +133,13 @@ export class IncomeDialog {
   );
 
   constructor() {
-    if (!this.editing) {
-      effect(() => {
-        const year = this.numberYear();
+    effect(() => {
+      const year = this.numberYear();
+      // an income being edited keeps its stored number
+      if (!this.editing()) {
         untracked(() => void this.suggestNumber(year));
-      });
-    }
+      }
+    });
     effect(() => {
       const { operationType, clientCountry, clientTaxId } = this.model();
       const next = legalMention(operationType, clientCountry, clientTaxId);
@@ -139,11 +148,11 @@ export class IncomeDialog {
   }
 
   /** The contact picked when creating; the income keeps its own copy of the values and only points back. */
-  protected readonly entityId = this.data.entityId;
   private readonly contactId = signal<string | undefined>(undefined);
 
   protected pick(contact: Contact): void {
     this.contactId.set(contact.id);
+    this.contactPicked.set(true);
     // The contact's identity replaces what was there; a default fills a field only where the contact has one.
     this.model.update((form) => ({
       ...form,
@@ -170,12 +179,13 @@ export class IncomeDialog {
       this.error.set('');
       this.submitting.set(true);
       try {
-        const saved = this.data.income
-          ? await this.incomes.update(this.data.entityId, this.data.income.id, this.changes())
-          : await this.incomes.create(this.data.entityId, this.input());
-        this.dialogRef.close(saved);
+        const income = this.income();
+        const saved = income
+          ? await this.incomes.update(this.entityId(), income.id, this.changes())
+          : await this.incomes.create(this.entityId(), this.input());
+        this.saved.emit(saved);
       } catch (failure) {
-        // stay open with the user's input intact
+        // stay on the page with the user's input intact
         this.error.set(httpErrorMessage(failure, this.i18n.t, { 409: 'incomes.error.duplicateNumber' }));
       } finally {
         this.submitting.set(false);
@@ -184,19 +194,19 @@ export class IncomeDialog {
   }
 
   protected cancel(): void {
-    this.dialogRef.close(this.issuedIncome);
+    this.cancelled.emit();
   }
 
   /** The PDF is made by the backend from the saved income; fetched here so the bearer token goes along. */
   protected async openPdf(): Promise<void> {
-    const income = this.data.income;
+    const income = this.income();
     if (!income) {
       return;
     }
     this.error.set('');
     this.pdfBusy.set(true);
     try {
-      const pdf = await this.incomes.pdf(this.data.entityId, income.id);
+      const pdf = await this.incomes.pdf(this.entityId(), income.id);
       if (!this.openBlob(pdf)) {
         this.error.set(this.i18n.t('incomes.pdf.blocked'));
       }
@@ -209,7 +219,7 @@ export class IncomeDialog {
 
   /** Asks first, because the stamp cannot be undone. */
   protected markIssued(): void {
-    const income = this.data.income;
+    const income = this.income();
     if (!income) {
       return;
     }
@@ -233,8 +243,8 @@ export class IncomeDialog {
     this.error.set('');
     this.issuing.set(true);
     try {
-      this.issuedIncome = await this.incomes.issue(this.data.entityId, income.id);
-      this.issuedAt.set(this.issuedIncome.issued_at ?? null);
+      const issued = await this.incomes.issue(this.entityId(), income.id);
+      this.issuedAt.set(issued.issued_at ?? null);
     } catch (failure) {
       this.error.set(httpErrorMessage(failure, this.i18n.t));
     } finally {
@@ -249,7 +259,7 @@ export class IncomeDialog {
     }
     const request = ++this.suggestionRequest;
     try {
-      const number = await this.incomes.nextNumber(this.data.entityId, `${year}-01-01`);
+      const number = await this.incomes.nextNumber(this.entityId(), `${year}-01-01`);
       if (request === this.suggestionRequest && !this.incomeForm.invoiceNumber().dirty()) {
         this.model.update((form) => ({ ...form, invoiceNumber: number }));
       }
@@ -260,6 +270,8 @@ export class IncomeDialog {
 
   /** A new suggestion replaces the notes only while they are empty or still the previous suggestion. */
   private suggestMention(next: string): void {
+    // the first run starts from the mention the stored values would have had, so an income opened for editing keeps its notes
+    this.lastMention ??= legalMention(this.baseline().operationType, this.baseline().clientCountry, this.baseline().clientTaxId);
     if (next === this.lastMention) {
       return;
     }
@@ -271,7 +283,7 @@ export class IncomeDialog {
   }
 
   private initial() {
-    const income = this.data.income;
+    const income = this.income();
     return {
       invoiceNumber: income?.invoice_number ?? '',
       issueDate: income?.issue_date ?? '',

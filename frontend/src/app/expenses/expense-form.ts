@@ -1,8 +1,7 @@
-import { Component, computed, effect, inject, signal, untracked } from '@angular/core';
+import { Component, computed, effect, inject, input, linkedSignal, output, signal, untracked } from '@angular/core';
 import { form, FormField, required, submit, validate } from '@angular/forms/signals';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCheckboxModule } from '@angular/material/checkbox';
-import { MAT_DIALOG_DATA, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
@@ -20,34 +19,37 @@ import { TranslatePipe } from '../core/translate.pipe';
 import { AMORTIZATION_DESCRIPTIONS, AMORTIZATION_LABELS, INVOICE_TYPE_LABELS, OPERATION_LABELS } from '../core/labels';
 import { Expense, ExpenseChanges, ExpenseInput, ExpensesData } from './expenses-data';
 
-export interface ExpenseDialogData {
-  entityId: string;
-  /** Present when editing; absent when creating. */
-  expense?: Expense;
-}
-
 type ExpenseCategory = ExpenseInput['category'];
 type OperationType = NonNullable<ExpenseInput['operation_type']>;
 type InvoiceType = NonNullable<ExpenseInput['invoice_type']>;
 type AmortizationMethod = NonNullable<NonNullable<ExpenseInput['asset']>['amortization_method']>;
 
-/** Closes with the saved gasto, or with nothing when cancelled. */
+/**
+ * The create / edit form of a gasto, shown by `ExpenseFormPage`. Give it the entity and, to edit, the stored
+ * gasto; it reports `saved` (with what the backend returned) or `cancelled` and leaves navigation to the page.
+ * The model is built from those inputs, so the page renders it only once the gasto is loaded.
+ */
 @Component({
-  selector: 'app-expense-dialog',
-  imports: [AccountLabelPipe, ContactPicker, FormField, MatButtonModule, MatCheckboxModule, MatDialogModule, MatFormFieldModule, MatInputModule, MatSelectModule, TranslatePipe],
+  selector: 'app-expense-form',
+  imports: [AccountLabelPipe, ContactPicker, FormField, MatButtonModule, MatCheckboxModule, MatFormFieldModule, MatInputModule, MatSelectModule, TranslatePipe],
   providers: [DYNAMIC_SUBSCRIPT],
-  templateUrl: './expense-dialog.html',
-  styleUrl: './expense-dialog.scss',
+  templateUrl: './expense-form.html',
+  styleUrl: './expense-form.scss',
 })
-export class ExpenseDialog {
-  private readonly data = inject<ExpenseDialogData>(MAT_DIALOG_DATA);
-  private readonly dialogRef = inject<MatDialogRef<ExpenseDialog, Expense>>(MatDialogRef);
+export class ExpenseForm {
+  readonly entityId = input.required<string>();
+  /** Present when editing; absent when creating. */
+  readonly expense = input<Expense>();
+
+  readonly saved = output<Expense>();
+  readonly cancelled = output<void>();
+
   private readonly expenses = inject(ExpensesData);
   private readonly i18n = inject(I18n);
 
-  protected readonly editing = this.data.expense !== undefined;
+  protected readonly editing = computed(() => this.expense() !== undefined);
   /** The gasto being edited is an asset's invoice: its price is deducted through the amortization. */
-  protected readonly hasAsset = this.data.expense?.asset_id != null;
+  protected readonly hasAsset = computed(() => this.expense()?.asset_id != null);
   /** The 32 gasto accounts under their headings, as the backend lists them. */
   protected readonly categoryGroups = groupAccounts(expenseCategoryValues);
   protected readonly operationTypes = operationTypeValues;
@@ -64,7 +66,7 @@ export class ExpenseDialog {
   protected readonly otherCountries = computed(() => this.countries().filter((country) => !country.eu));
 
   // The model holds what the user typed; money and percentages stay text until they are sent.
-  private readonly model = signal(this.initial());
+  private readonly model = linkedSignal(() => this.initial());
 
   /**
    * Whether the purchase can be an asset's invoice: taxable, 100 % deductible, outside the amortization accounts
@@ -79,7 +81,7 @@ export class ExpenseDialog {
   });
   /** The VAT prefix to hint at while an EU country other than Spain is chosen. */
   protected readonly taxIdPrefix = computed(() => vatPrefix(this.model().providerCountry || undefined));
-  protected readonly canAmortize = computed(() => !this.editing && this.categoryAllowsAsset() && this.otherwiseQualifies());
+  protected readonly canAmortize = computed(() => !this.editing() && this.categoryAllowsAsset() && this.otherwiseQualifies());
   /** The asset details go with the gasto only while the choice is on and the gasto still qualifies. */
   protected readonly amortizing = computed(() => this.canAmortize() && this.model().amortize);
   protected readonly expenseForm = form(this.model, (path) => {
@@ -89,11 +91,11 @@ export class ExpenseDialog {
     required(path.baseAmount, { message: 'field.error.baseAmount' });
     validateMoney(path.baseAmount);
     // Left empty when creating, the backend's defaults apply; when editing they are always sent.
-    required(path.ivaRate, { message: 'field.error.ivaRate', when: () => this.editing });
+    required(path.ivaRate, { message: 'field.error.ivaRate', when: () => this.editing() });
     validatePercentage(path.ivaRate);
-    required(path.deductiblePercentage, { message: 'expenses.error.deductible', when: () => this.editing });
+    required(path.deductiblePercentage, { message: 'expenses.error.deductible', when: () => this.editing() });
     validatePercentage(path.deductiblePercentage);
-    required(path.operationType, { message: 'field.error.operationType', when: () => this.editing });
+    required(path.operationType, { message: 'field.error.operationType', when: () => this.editing() });
     validate(path.annualAmortization, ({ value, valueOf }) => {
       if (!this.amortizing()) {
         return undefined;
@@ -115,10 +117,19 @@ export class ExpenseDialog {
   protected readonly error = signal('');
   protected readonly submitting = signal(false);
 
+  /** A contact was picked on this page. Picking fills the fields from code, which `dirty()` does not see. */
+  private readonly contactPicked = signal(false);
+
+  /**
+   * Whether leaving would lose something the user did: a field they changed, or a contact they picked.
+   * Values the form filled in itself (the start of depreciation following the date) do not count.
+   */
+  readonly hasChanges = computed(() => this.expenseForm().dirty() || this.contactPicked());
+
   constructor() {
     // The choice is cleared, not just hidden, once the gasto stops qualifying.
     effect(() => {
-      if (!this.canAmortize() && !this.editing) {
+      if (!this.canAmortize() && !this.editing()) {
         untracked(() => this.model.update((value) => (value.amortize ? { ...value, amortize: false } : value)));
       }
     });
@@ -138,11 +149,11 @@ export class ExpenseDialog {
   }
 
   /** The contact picked when creating; the gasto keeps its own copy of the values and only points back. */
-  protected readonly entityId = this.data.entityId;
   private readonly contactId = signal<string | undefined>(undefined);
 
   protected pick(contact: Contact): void {
     this.contactId.set(contact.id);
+    this.contactPicked.set(true);
     // The contact's identity replaces what was there; a default fills a field only where the contact has one.
     this.model.update((form) => ({
       ...form,
@@ -168,12 +179,13 @@ export class ExpenseDialog {
       this.error.set('');
       this.submitting.set(true);
       try {
-        const saved = this.data.expense
-          ? await this.expenses.update(this.data.entityId, this.data.expense.id, this.changes())
-          : await this.expenses.create(this.data.entityId, this.input());
-        this.dialogRef.close(saved);
+        const expense = this.expense();
+        const saved = expense
+          ? await this.expenses.update(this.entityId(), expense.id, this.changes())
+          : await this.expenses.create(this.entityId(), this.input());
+        this.saved.emit(saved);
       } catch (failure) {
-        // stay open with the user's input intact
+        // stay on the page with the user's input intact
         this.error.set(httpErrorMessage(failure, this.i18n.t));
       } finally {
         this.submitting.set(false);
@@ -181,8 +193,12 @@ export class ExpenseDialog {
     });
   }
 
+  protected cancel(): void {
+    this.cancelled.emit();
+  }
+
   private initial() {
-    const expense = this.data.expense;
+    const expense = this.expense();
     return {
       category: expense?.category ?? '',
       providerName: expense?.provider_name ?? '',

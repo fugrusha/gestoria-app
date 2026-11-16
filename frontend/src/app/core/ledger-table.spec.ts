@@ -11,6 +11,7 @@ import { MatInputHarness } from '@angular/material/input/testing';
 import { MatSnackBarHarness } from '@angular/material/snack-bar/testing';
 import { MatSortHeaderHarness } from '@angular/material/sort/testing';
 import { MatTableHarness } from '@angular/material/table/testing';
+import { Router, provideRouter } from '@angular/router';
 import { LedgerColumn, LedgerTable } from './ledger-table';
 import { LOCALE_KEY } from './storage-keys';
 
@@ -34,6 +35,7 @@ const thing = (id: string, over: Partial<Thing> = {}): Thing => ({ id, name: `Th
       [columns]="columns"
       [searchText]="searchText"
       [defaultSort]="defaultSort"
+      [urlState]="urlState"
       [remove]="remove"
       title="Things"
       singular="thing"
@@ -48,6 +50,8 @@ const thing = (id: string, over: Partial<Thing> = {}): Thing => ({ id, name: `Th
   `,
 })
 class Host {
+  // fixed before the table is created, because the table reads the address as it opens
+  readonly urlState = urlStateOn;
   added = 0;
   edited: Thing[] = [];
   removed: string[] = [];
@@ -71,6 +75,9 @@ class Host {
     this.removed.push(row.id);
   };
 }
+
+/** Whether the next Host keeps its filter and sort in the URL. */
+let urlStateOn = false;
 
 async function settle(): Promise<void> {
   await new Promise((resolve) => setTimeout(resolve));
@@ -105,10 +112,12 @@ describe('LedgerTable', () => {
   const names = async () => (await (await loader.getHarness(MatTableHarness)).getCellTextByColumnName())['name'].text;
 
   beforeEach(() => {
+    urlStateOn = false;
     TestBed.configureTestingModule({
       providers: [
         provideHttpClient(),
         provideHttpClientTesting(),
+        provideRouter([]),
         // jsdom never fires animation events, so dialogs would otherwise not report "closed"
         { provide: MATERIAL_ANIMATIONS, useValue: { animationsDisabled: true } },
       ],
@@ -210,6 +219,145 @@ describe('LedgerTable', () => {
       expect(await amounts()).toEqual(['9.00', '25.50', '100.00']);
       await header.click();
       expect(await amounts()).toEqual(['100.00', '25.50', '9.00']);
+    });
+  });
+
+  describe('filter and sort in the URL', () => {
+    const rows = () => [
+      thing('1', { name: 'A', amount: '100.00' }),
+      thing('2', { name: 'B', amount: '25.50', note: 'urgent' }),
+      thing('3', { name: 'C', amount: '9.00' }),
+    ];
+    const router = () => TestBed.inject(Router);
+    /** Opens the address first, as a shared link or the back button would. */
+    const visit = async (url: string) => {
+      await router().navigateByUrl(url);
+    };
+    const filterBox = async () => loader.getHarness(MatInputHarness);
+
+    it('writes the filter to the address and removes it when the filter is emptied', async () => {
+      urlStateOn = true;
+      await flushRows(await open(), rows());
+
+      await (await filterBox()).setValue('urgent');
+      await settle();
+      expect(router().url).toBe('/?q=urgent');
+      expect(await names()).toEqual(['B']);
+
+      await (await filterBox()).setValue('');
+      await settle();
+      expect(router().url).toBe('/');
+    });
+
+    it('writes the sort to the address and omits the default sort', async () => {
+      urlStateOn = true;
+      await flushRows(await open(), rows());
+      expect(router().url).toBe('/');
+
+      const amount = await loader.getHarness(MatSortHeaderHarness.with({ label: 'Amount' }));
+      await amount.click();
+      await settle();
+      expect(router().url).toBe('/?sort=amount&dir=asc');
+      await amount.click();
+      await settle();
+      expect(router().url).toBe('/?sort=amount&dir=desc');
+
+      // back on the default column and direction: nothing to write
+      const name = await loader.getHarness(MatSortHeaderHarness.with({ label: 'Name' }));
+      await name.click();
+      await settle();
+      expect(router().url).toBe('/');
+    });
+
+    it('keeps the filter next to a sort and merges with other parameters', async () => {
+      urlStateOn = true;
+      await visit('/?keep=1');
+      await flushRows(await open(), rows());
+
+      await (await filterBox()).setValue('B');
+      await (await loader.getHarness(MatSortHeaderHarness.with({ label: 'Amount' }))).click();
+      await settle();
+      expect(router().url).toBe('/?keep=1&q=B&sort=amount&dir=asc');
+    });
+
+    it('restores the filter and the sort from the address', async () => {
+      urlStateOn = true;
+      await visit('/?q=urgent&sort=amount&dir=desc');
+      await flushRows(await open(), rows());
+
+      expect(await (await filterBox()).getValue()).toBe('urgent');
+      expect(await names()).toEqual(['B']);
+      expect(await (await loader.getHarness(MatSortHeaderHarness.with({ label: 'Amount' }))).getSortDirection()).toBe('desc');
+      // restoring does not rewrite the address
+      expect(router().url).toBe('/?q=urgent&sort=amount&dir=desc');
+    });
+
+    it('restores the sort order of the rows, not just the header', async () => {
+      urlStateOn = true;
+      await visit('/?sort=amount&dir=desc');
+      await flushRows(await open(), rows());
+      expect(await names()).toEqual(['A', 'B', 'C']);
+
+      await visit('/?sort=amount&dir=asc');
+      await settle();
+      expect(await names()).toEqual(['C', 'B', 'A']);
+    });
+
+    it('follows the address when it changes from outside, as the back button does', async () => {
+      urlStateOn = true;
+      await flushRows(await open(), rows());
+      await (await filterBox()).setValue('urgent');
+      await settle();
+
+      await visit('/');
+      await settle();
+      expect(await (await filterBox()).getValue()).toBe('');
+      expect(await names()).toEqual(['A', 'B', 'C']);
+    });
+
+    it('shows no filter and the default sort when the address has no query', async () => {
+      urlStateOn = true;
+      await flushRows(await open(), rows());
+      expect(await (await filterBox()).getValue()).toBe('');
+      expect(await names()).toEqual(['A', 'B', 'C']);
+      expect(await (await loader.getHarness(MatSortHeaderHarness.with({ label: 'Name' }))).getSortDirection()).toBe('asc');
+    });
+
+    it('uses the default sort for a column that does not exist or a direction that does not exist', async () => {
+      urlStateOn = true;
+      await visit('/?sort=nonsense&dir=desc');
+      await flushRows(await open(), rows());
+      expect(await names()).toEqual(['A', 'B', 'C']);
+
+      await visit('/?sort=amount&dir=sideways');
+      await settle();
+      expect(await names()).toEqual(['A', 'B', 'C']);
+      expect(await (await loader.getHarness(MatSortHeaderHarness.with({ label: 'Name' }))).getSortDirection()).toBe('asc');
+    });
+
+    it('remembers a cleared sort', async () => {
+      urlStateOn = true;
+      await flushRows(await open(), rows());
+      const name = await loader.getHarness(MatSortHeaderHarness.with({ label: 'Name' }));
+      await name.click(); // desc
+      await name.click(); // cleared
+      await settle();
+      expect(router().url).toBe('/?sort=name&dir=none');
+      expect(await name.getSortDirection()).toBe('');
+    });
+
+    it('does nothing with the address when it is not switched on', async () => {
+      await visit('/?q=urgent&sort=amount&dir=desc');
+      await flushRows(await open(), rows());
+      // the query is ignored ...
+      expect(await (await filterBox()).getValue()).toBe('');
+      expect(await names()).toEqual(['A', 'B', 'C']);
+
+      // ... and typing or sorting does not touch it
+      await (await filterBox()).setValue('B');
+      await (await loader.getHarness(MatSortHeaderHarness.with({ label: 'Name' }))).click();
+      await settle();
+      expect(router().url).toBe('/?q=urgent&sort=amount&dir=desc');
     });
   });
 

@@ -3,10 +3,12 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
-import { routes } from './app.routes';
+import { leaveFormGuard, routes } from './app.routes';
 import { authGuard } from './core/auth-guard';
+import { ExpenseFormPage } from './expenses/expense-form-page';
 import { AssetList } from './assets/asset-list';
 import { ContactList } from './contacts/contact-list';
+import { IncomeFormPage } from './incomes/income-form-page';
 import { IncomeList } from './incomes/income-list';
 import { LibroRegistroImportView } from './libro-registro/libro-registro-import-view';
 import { LibroRegistroView } from './libro-registro/libro-registro-view';
@@ -28,6 +30,25 @@ describe('app routes', () => {
 
     const ingresos = gate.children!.find((route) => route.path === 'ingresos')!;
     expect(await ingresos.loadComponent!()).toBe(IncomeList);
+  });
+
+  it.each([
+    ['ingresos', IncomeFormPage],
+    ['gastos', ExpenseFormPage],
+  ])('serves the create and edit pages of %s behind the same gate, guarded against losing input', async (ledger, page) => {
+    const gate = routes.find((route) => route.children)!;
+    expect(gate.canActivate).toContain(authGuard);
+    expect(gate.loadComponent).toBeDefined();
+
+    const paths = gate.children!.map((route) => route.path);
+    const create = gate.children!.find((route) => route.path === `${ledger}/nuevo`)!;
+    const edit = gate.children!.find((route) => route.path === `${ledger}/:id`)!;
+    expect(await create.loadComponent!()).toBe(page);
+    expect(await edit.loadComponent!()).toBe(page);
+    expect(create.canDeactivate).toContain(leaveFormGuard);
+    expect(edit.canDeactivate).toContain(leaveFormGuard);
+    // "nuevo" must come first, or it would be read as an id
+    expect(paths.indexOf(`${ledger}/nuevo`)).toBeLessThan(paths.indexOf(`${ledger}/:id`));
   });
 
   it('serves the contacts screen at /contactos behind the same gate', async () => {
@@ -78,7 +99,7 @@ describe('app routes', () => {
     expect(await importer.loadComponent!()).toBe(LibroRegistroImportView);
   });
 
-  it.each(['/contactos', '/libro-registro', '/importar', '/modelo-303', '/modelo-349', '/modelo-390'])('sends a visitor without a session who opens %s to sign-in', async (url) => {
+  it.each(['/contactos', '/libro-registro', '/importar', '/modelo-303', '/modelo-349', '/modelo-390', '/ingresos/nuevo', '/ingresos/abc', '/gastos/nuevo', '/gastos/abc'])('sends a visitor without a session who opens %s to sign-in', async (url) => {
     const harness = await RouterTestingHarness.create();
     await harness.navigateByUrl(url);
     expect(TestBed.inject(Router).url).toBe('/login');

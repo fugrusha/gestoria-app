@@ -1,5 +1,6 @@
 import { HttpErrorResponse, HttpResourceRef } from '@angular/common/http';
-import { Component, computed, inject, input, output, signal } from '@angular/core';
+import { Component, computed, effect, inject, input, output, signal, untracked } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
 import { MatDialog } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
@@ -10,6 +11,7 @@ import { MatSnackBar } from '@angular/material/snack-bar';
 import { MatSortModule, Sort } from '@angular/material/sort';
 import { MatTableModule } from '@angular/material/table';
 import { MatTooltipModule } from '@angular/material/tooltip';
+import { ActivatedRoute, ParamMap, Params, Router } from '@angular/router';
 import { ConfirmDialog } from './confirm-dialog';
 import { formatDate } from './dates';
 import { EntityContext } from './entity-context';
@@ -33,6 +35,9 @@ export interface LedgerColumn<T> {
 }
 
 type View = 'loading' | 'error' | 'not-found' | 'empty' | 'table';
+
+/** How a cleared sort (the third click on a header) is written in the URL. */
+const NO_DIRECTION = 'none';
 
 /**
  * The list screen every ledger shares: page header with an add button, the loading /
@@ -63,6 +68,12 @@ export class LedgerTable<T extends { id: string }> {
   private readonly i18n = inject(I18n);
   private readonly dialog = inject(MatDialog);
   private readonly snackBar = inject(MatSnackBar);
+  // Only a list that keeps its state in the address needs the router; the others are used (and tested) without one.
+  private readonly router = inject(Router, { optional: true });
+  private readonly route = inject(ActivatedRoute, { optional: true });
+  private readonly query = this.route
+    ? toSignal(this.route.queryParamMap, { initialValue: this.route.snapshot.queryParamMap })
+    : undefined;
 
   /** The rows' resource; this component reads its state and reloads it, but never creates it. */
   readonly list = input.required<HttpResourceRef<T[] | undefined>>();
@@ -87,12 +98,55 @@ export class LedgerTable<T extends { id: string }> {
   /** Translation keys that replace the backend's own message when deleting fails with these HTTP statuses. */
   readonly deleteErrors = input<Record<number, string>>({});
 
+  /**
+   * Keep the filter and the sort in the page's query (`q`, `sort`, `dir`), so a screen reached from
+   * a row (and left again with Back, Cancel or a save) shows the list as it was left, and a link
+   * carries the view. Off by default: a ledger whose forms are dialogs has nothing to come back to.
+   */
+  readonly urlState = input(false);
+
   readonly add = output<void>();
   readonly edit = output<T>();
 
   protected readonly filter = signal('');
   private readonly chosenSort = signal<Sort | undefined>(undefined);
   protected readonly sort = computed(() => this.chosenSort() ?? this.defaultSort());
+
+  constructor() {
+    // The URL is read when the list opens and whenever it changes from outside (the back button, a link);
+    // typing and sorting write it back with `replaceUrl`, so they never fill the history. Each side only acts
+    // when the other differs, which is what stops the two effects from chasing each other.
+    effect(() => {
+      const params = this.urlState() ? this.query?.() : undefined;
+      if (!params) {
+        return;
+      }
+      const q = params.get('q') ?? '';
+      const sort = this.sortFromQuery(params);
+      untracked(() => {
+        if (this.filter() !== q) {
+          this.filter.set(q);
+        }
+        if (!this.sameSort(this.chosenSort(), sort)) {
+          this.chosenSort.set(sort);
+        }
+      });
+    });
+    effect(() => {
+      if (!this.urlState() || !this.router || !this.route || !this.query) {
+        return;
+      }
+      const { router, route, query } = { router: this.router, route: this.route, query: this.query };
+      const wanted = this.queryFromState(this.filter(), this.sort());
+      untracked(() => {
+        const current = query();
+        if (['q', 'sort', 'dir'].every((key) => (wanted[key] ?? null) === current.get(key))) {
+          return;
+        }
+        void router.navigate([], { relativeTo: route, queryParams: wanted, queryParamsHandling: 'merge', replaceUrl: true });
+      });
+    });
+  }
 
   protected readonly displayedColumns = computed(() => [...this.columns().map((column) => column.key), 'actions']);
 
@@ -128,6 +182,35 @@ export class LedgerTable<T extends { id: string }> {
 
   protected onSort(sort: Sort): void {
     this.chosenSort.set(sort);
+  }
+
+  /** The sort the query asks for; undefined (the default sort) for no sort, an unknown column or an unknown direction. */
+  private sortFromQuery(params: ParamMap): Sort | undefined {
+    const active = params.get('sort');
+    if (active === null || !this.columns().some((column) => column.key === active)) {
+      return undefined;
+    }
+    const dir = params.get('dir') ?? 'asc';
+    if (dir !== 'asc' && dir !== 'desc' && dir !== NO_DIRECTION) {
+      return undefined;
+    }
+    const direction = dir === NO_DIRECTION ? '' : dir;
+    const sort: Sort = { active, direction };
+    return this.sameSort(sort, this.defaultSort()) ? undefined : sort;
+  }
+
+  /** The query for a state: a null value removes the parameter, and the default sort writes nothing. */
+  private queryFromState(filter: string, sort: Sort): Params {
+    const isDefault = this.sameSort(sort, this.defaultSort());
+    return {
+      q: filter === '' ? null : filter,
+      sort: isDefault ? null : sort.active,
+      dir: isDefault ? null : sort.direction === '' ? NO_DIRECTION : sort.direction,
+    };
+  }
+
+  private sameSort(a: Sort | undefined, b: Sort | undefined): boolean {
+    return a === b || (a !== undefined && b !== undefined && a.active === b.active && a.direction === b.direction);
   }
 
   private sorted(rows: T[], { active, direction }: Sort): T[] {

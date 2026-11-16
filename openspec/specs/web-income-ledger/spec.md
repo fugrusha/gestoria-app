@@ -170,7 +170,7 @@ The system SHALL let the user choose an optional client country when creating or
 - **THEN** it lists the EU member states first and other countries after them, each by name in the current language, and offers no free-text value
 
 ### Requirement: A client can be picked from the entity's contacts when creating an income
-The system SHALL offer, in the create income dialog, a choice among the selected entity's contacts, filterable by typing, and SHALL leave the client fields free for manual entry when none is picked.
+The system SHALL offer, on the create income page, a choice among the selected entity's contacts, filterable by typing, and SHALL leave the client fields free for manual entry when none is picked.
 
 #### Scenario: Pick a contact
 - **WHEN** the user opens the contact choice while creating an income and types part of a contact's name
@@ -230,7 +230,7 @@ The system SHALL NOT overwrite the stored values of an existing income by pickin
 The system SHALL prefill the invoice number of a new income with the backend's suggestion for the issue date's year, or for the current year while no issue date is chosen, SHALL re-suggest when the issue date's year changes while the user has not typed in the number field, and SHALL leave the field editable.
 
 #### Scenario: Prefilled on open
-- **WHEN** the user opens the create income dialog for an entity whose highest 2026 number is 260004 and the current year is 2026
+- **WHEN** the user opens the create income page for an entity whose highest 2026 number is 260004 and the current year is 2026
 - **THEN** the invoice number field shows 260005
 
 #### Scenario: Issue date in another year
@@ -247,11 +247,11 @@ The system SHALL prefill the invoice number of a new income with the backend's s
 
 #### Scenario: Suggestion unavailable
 - **WHEN** the suggestion cannot be fetched
-- **THEN** the field stays empty and editable and the dialog still works
+- **THEN** the field stays empty and editable and the page still works
 
 #### Scenario: Duplicate number refused
 - **WHEN** the backend responds 409 because the number is already used by another income
-- **THEN** the dialog stays open with the user's input intact and says the number is already in use
+- **THEN** the page stays with the user's input intact and says the number is already in use
 
 #### Scenario: Editing shows the stored number
 - **WHEN** the user opens an existing income for editing
@@ -292,7 +292,7 @@ The system SHALL copy the picked contact's address into the client address field
 - **THEN** the income stores the edited address and the contact's own address is unchanged
 
 ### Requirement: A legal mention is suggested for notes by operation type
-The system SHALL fill the notes of an income with an English sentence suggested for its operation type and client country, in the create dialog and in the edit dialog when the operation type, client country or client tax id is changed, only while the notes are empty or still equal the previous suggestion, and SHALL leave the notes editable.
+The system SHALL fill the notes of an income with an English sentence suggested for its operation type and client country, on the create page and on the edit page when the operation type, client country or client tax id is changed, only while the notes are empty or still equal the previous suggestion, and SHALL leave the notes editable.
 
 #### Scenario: Non-subject service to an EU business
 - **WHEN** the user chooses operation type non-subject, client country Germany and tax id DE123456789 while the notes are empty
@@ -326,8 +326,8 @@ The system SHALL fill the notes of an income with an English sentence suggested 
 - **WHEN** the user opens an existing income that has notes
 - **THEN** the notes show the stored text and nothing replaces it until the user changes the operation type, country or tax id
 
-### Requirement: The PDF can be opened from the edit dialog
-The system SHALL offer a PDF button in the edit income dialog that requests the saved income's PDF with the user's session and shows it in a new browser tab, SHALL disable it while the form has unsaved changes, and SHALL NOT offer it when creating.
+### Requirement: The PDF can be opened from the edit page
+The system SHALL offer a PDF button on the edit income page that requests the saved income's PDF with the user's session and shows it in a new browser tab, SHALL disable it while the form has unsaved changes, and SHALL NOT offer it when creating.
 
 #### Scenario: Open the PDF
 - **WHEN** the user opens an existing income and chooses the PDF button
@@ -342,19 +342,19 @@ The system SHALL offer a PDF button in the edit income dialog that requests the 
 - **THEN** the PDF button is enabled and the PDF reflects the saved values
 
 #### Scenario: Not offered when creating
-- **WHEN** the user opens the create income dialog
+- **WHEN** the user opens the create income page
 - **THEN** there is no PDF button
 
 #### Scenario: PDF cannot be produced
 - **WHEN** the backend rejects or fails the PDF request
-- **THEN** the dialog stays open and shows the failure, and nothing is opened
+- **THEN** the page stays and shows the failure, and nothing is opened
 
-### Requirement: An income can be marked as issued from the edit dialog
-The system SHALL offer a "Mark as issued" button in the edit income dialog for an income that is not issued, SHALL warn that the action cannot be reverted and ask for confirmation before sending the request, and SHALL show an "Issued on" badge instead once the income is issued.
+### Requirement: An income can be marked as issued from the edit page
+The system SHALL offer a "Mark as issued" button on the edit income page for an income that is not issued, SHALL warn that the action cannot be reverted and ask for confirmation before sending the request, and SHALL show an "Issued on" badge instead once the income is issued.
 
 #### Scenario: Button and tooltip
 - **WHEN** the user opens an income that is not issued for editing
-- **THEN** the dialog shows a "Mark as issued" button whose tooltip says it cannot be reverted
+- **THEN** the page shows a "Mark as issued" button whose tooltip says it cannot be reverted
 
 #### Scenario: Confirmation required
 - **WHEN** the user chooses the button
@@ -366,7 +366,7 @@ The system SHALL offer a "Mark as issued" button in the edit income dialog for a
 
 #### Scenario: Confirmed
 - **WHEN** the user confirms
-- **THEN** the issue request is sent, the button is replaced by a badge "Issued on" with the date as DD/MM/YYYY, and the dialog stays open
+- **THEN** the issue request is sent, the button is replaced by a badge "Issued on" with the date as DD/MM/YYYY, and the page stays
 
 #### Scenario: Unsaved changes
 - **WHEN** the user has changed any field of the form without saving
@@ -374,29 +374,29 @@ The system SHALL offer a "Mark as issued" button in the edit income dialog for a
 
 #### Scenario: Already issued
 - **WHEN** the user opens an income that is already issued
-- **THEN** the dialog shows the "Issued on" badge with its date, no "Mark as issued" button, and a notice that editing does not change copies already sent
+- **THEN** the page shows the "Issued on" badge with its date, no "Mark as issued" button, and a notice that editing does not change copies already sent
 
 #### Scenario: Issued income can still be saved
 - **WHEN** the user changes a field of an issued income and saves
 - **THEN** the income is updated and the badge is unchanged
 
 #### Scenario: Not offered when creating
-- **WHEN** the user opens the create income dialog
+- **WHEN** the user opens the create income page
 - **THEN** there is no "Mark as issued" button and no badge
 
 #### Scenario: Issuing fails
 - **WHEN** the backend rejects or fails the issue request
-- **THEN** the dialog stays open, shows the failure and the income stays not issued
+- **THEN** the page stays, shows the failure and the income stays not issued
 
 ### Requirement: The new income fields are available in Spanish and English
 The system SHALL show the labels, hints, errors, tooltip, confirmation, badge, notice and buttons of the invoice-number, address, notes, PDF and issued features in the language chosen for the browser, while the suggested legal mention stays in English because the invoice is in English.
 
 #### Scenario: Spanish issued copy
-- **WHEN** the language is Spanish and the edit dialog of an income is open
+- **WHEN** the language is Spanish and the edit page of an income is open
 - **THEN** the "Mark as issued" button, its tooltip, the confirmation, and for an issued income the badge and the notice are in Spanish
 
 #### Scenario: Spanish copy
-- **WHEN** the language is Spanish and the create income dialog is open
+- **WHEN** the language is Spanish and the create income page is open
 - **THEN** the labels of the address and notes fields and the duplicate-number message are in Spanish
 
 #### Scenario: Mention stays English
@@ -411,7 +411,7 @@ The system SHALL offer exactly the income categories the backend accepts, groupe
 - **THEN** it lists the backend's 9 income categories and nothing else, each as code and name, under the headings 70, 74, 75 and 76
 
 #### Scenario: Preselected on create
-- **WHEN** the user opens the create dialog
+- **WHEN** the user opens the create income page
 - **THEN** the category input shows 705
 
 #### Scenario: Edit shows the stored category

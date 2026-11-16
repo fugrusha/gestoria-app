@@ -115,6 +115,48 @@ describe('ExpensesData', () => {
     });
   });
 
+  describe('item', () => {
+    it('stays idle without an id or without an entity', () => {
+      const id = signal<string | undefined>(undefined);
+      const entityId = signal<string | undefined>('e1');
+      const item = TestBed.runInInjectionContext(() => data.item(() => entityId(), () => id()));
+      TestBed.tick();
+      backend.expectNone(() => true);
+      expect(item.status()).toBe('idle');
+
+      id.set('x1');
+      entityId.set(undefined);
+      TestBed.tick();
+      backend.expectNone(() => true);
+      expect(item.status()).toBe('idle');
+    });
+
+    it('requests the row under its entity and reloads for another entity', async () => {
+      const entityId = signal<string | undefined>('e1');
+      const item = TestBed.runInInjectionContext(() => data.item(() => entityId(), () => 'x1'));
+      TestBed.tick();
+
+      backend.expectOne('/api/v1/entities/e1/expenses/x1').flush(expense);
+      await new Promise((resolve) => setTimeout(resolve));
+      expect(item.value()).toEqual(expense);
+
+      entityId.set('e2');
+      TestBed.tick();
+      backend.expectOne('/api/v1/entities/e2/expenses/x1').flush({ ...expense, entity_id: 'e2' });
+      await new Promise((resolve) => setTimeout(resolve));
+      expect(item.value()?.entity_id).toBe('e2');
+    });
+
+    it.each([404, 422])('surfaces a %s as an error', async (status) => {
+      const item = TestBed.runInInjectionContext(() => data.item(() => 'e1', () => 'nope'));
+      TestBed.tick();
+      backend.expectOne('/api/v1/entities/e1/expenses/nope').flush({ detail: 'x' }, { status, statusText: 'Failed' });
+      await new Promise((resolve) => setTimeout(resolve));
+      expect(item.status()).toBe('error');
+      expect(item.error()).toMatchObject({ status });
+    });
+  });
+
   describe('list', () => {
     it('requests the selected entity and reloads for another', async () => {
       const entityId = signal<string | undefined>('e1');

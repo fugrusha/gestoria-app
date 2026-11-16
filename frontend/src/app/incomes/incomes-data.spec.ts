@@ -94,6 +94,46 @@ describe('IncomesData', () => {
     expect(list.value()).toEqual([income]);
   });
 
+  it('stays idle on an item without an id or without an entity', () => {
+    const id = signal<string | undefined>(undefined);
+    const entityId = signal<string | undefined>('e1');
+    const item = TestBed.runInInjectionContext(() => data.item(() => entityId(), () => id()));
+    TestBed.tick();
+    backend.expectNone(() => true);
+    expect(item.status()).toBe('idle');
+
+    id.set('i1');
+    entityId.set(undefined);
+    TestBed.tick();
+    backend.expectNone(() => true);
+    expect(item.status()).toBe('idle');
+  });
+
+  it('requests an item under its entity and reloads for another entity', async () => {
+    const entityId = signal<string | undefined>('e1');
+    const item = TestBed.runInInjectionContext(() => data.item(() => entityId(), () => 'i1'));
+    TestBed.tick();
+
+    backend.expectOne('/api/v1/entities/e1/incomes/i1').flush(income);
+    await new Promise((resolve) => setTimeout(resolve));
+    expect(item.value()).toEqual(income);
+
+    entityId.set('e2');
+    TestBed.tick();
+    backend.expectOne('/api/v1/entities/e2/incomes/i1').flush({ ...income, entity_id: 'e2' });
+    await new Promise((resolve) => setTimeout(resolve));
+    expect(item.value()?.entity_id).toBe('e2');
+  });
+
+  it.each([404, 422])('surfaces a %s on an item as an error', async (status) => {
+    const item = TestBed.runInInjectionContext(() => data.item(() => 'e1', () => 'nope'));
+    TestBed.tick();
+    backend.expectOne('/api/v1/entities/e1/incomes/nope').flush({ detail: 'x' }, { status, statusText: 'Failed' });
+    await new Promise((resolve) => setTimeout(resolve));
+    expect(item.status()).toBe('error');
+    expect(item.error()).toMatchObject({ status });
+  });
+
   it('asks for the suggested invoice number of an issue date and returns just the number', async () => {
     const next = data.nextNumber('e1', '2026-01-01');
 

@@ -105,7 +105,7 @@ The system SHALL only request and modify gastos through the selected entity's ro
 - **THEN** the screen shows a not-found state and does not display another entity's data
 
 ### Requirement: A provider can be picked from the entity's contacts when creating a gasto
-The system SHALL offer, in the create gasto dialog, a choice among the selected entity's contacts, filterable by typing, and SHALL leave the provider fields free for manual entry when none is picked.
+The system SHALL offer, on the create gasto page, a choice among the selected entity's contacts, filterable by typing, and SHALL leave the provider fields free for manual entry when none is picked.
 
 #### Scenario: Pick a contact
 - **WHEN** the user opens the contact choice while creating a gasto and types part of a contact's name
@@ -158,7 +158,7 @@ The system SHALL NOT overwrite the stored values of an existing gasto by picking
 - **THEN** the gasto stays linked to that contact
 
 ### Requirement: A gasto can be created together with its amortization
-The system SHALL offer, in the create gasto dialog, a choice that the purchase is amortized, SHALL then ask for the annual amortization amount, the amortization method and the start of depreciation, and SHALL save the gasto and its asset in one request.
+The system SHALL offer, on the create gasto page, a choice that the purchase is amortized, SHALL then ask for the annual amortization amount, the amortization method and the start of depreciation, and SHALL save the gasto and its asset in one request.
 
 #### Scenario: Toggle off
 - **WHEN** the user creates a gasto without choosing that it is amortized
@@ -166,7 +166,7 @@ The system SHALL offer, in the create gasto dialog, a choice that the purchase i
 
 #### Scenario: Toggle on
 - **WHEN** the user chooses that the purchase is amortized
-- **THEN** the dialog shows the annual amortization, the method, preselected as monthly, and the start of depreciation, which shows the gasto's date until changed
+- **THEN** the page shows the annual amortization, the method, preselected as monthly, and the start of depreciation, which shows the gasto's date until changed
 
 #### Scenario: Saved together
 - **WHEN** the user saves a gasto with base 1500.00 that is amortized at 300.00 a year
@@ -182,7 +182,7 @@ The system SHALL offer, in the create gasto dialog, a choice that the purchase i
 
 #### Scenario: Backend rejects the data
 - **WHEN** the backend responds 422 to the combined request
-- **THEN** the dialog stays open with the user's input intact and the rejection is shown
+- **THEN** the page stays with the user's input intact and the rejection is shown
 
 ### Requirement: The amortization choice is offered only for purchases that qualify
 The system SHALL offer the amortized choice only while the gasto is taxable, 100 % deductible and outside the amortization accounts 680, 681 and 682, and SHALL explain what to do with a purchase whose IVA is not fully deductible.
@@ -208,7 +208,7 @@ The system SHALL offer the amortized choice only while the gasto is taxable, 100
 - **THEN** the choice is cleared and the request carries no asset details
 
 ### Requirement: A gasto that has an asset says so
-The system SHALL mark in the gastos list a gasto that has an asset, SHALL tell the user in its edit dialog that its price is deducted through the asset's amortization, and SHALL NOT offer the amortized choice when editing.
+The system SHALL mark in the gastos list a gasto that has an asset, SHALL tell the user on its edit page that its price is deducted through the asset's amortization, and SHALL NOT offer the amortized choice when editing.
 
 #### Scenario: Marked in the list
 - **WHEN** a user opens gastos and a gasto has an asset id
@@ -216,7 +216,7 @@ The system SHALL mark in the gastos list a gasto that has an asset, SHALL tell t
 
 #### Scenario: Edit dialog note
 - **WHEN** the user opens a gasto that has an asset for editing
-- **THEN** the dialog states that its price counts in Modelo 130 through the amortization in bienes and its IVA in Modelo 303
+- **THEN** the page states that its price counts in Modelo 130 through the amortization in bienes and its IVA in Modelo 303
 
 #### Scenario: No choice when editing
 - **WHEN** the user opens any existing gasto for editing
@@ -242,7 +242,7 @@ The system SHALL let the user enter, when creating or editing a gasto, the provi
 - **THEN** the request carries no invoice number or country, and the invoice type is the backend's default F1
 
 #### Scenario: Invoice type is preselected
-- **WHEN** the create gasto dialog opens
+- **WHEN** the create gasto page opens
 - **THEN** the invoice type shows full invoice (F1)
 
 #### Scenario: Edit pre-fills current values
@@ -263,7 +263,7 @@ The system SHALL let the user enter, when creating or editing a gasto, the provi
 
 #### Scenario: Mismatching VAT number rejected
 - **WHEN** the backend responds 422 because the provider tax id does not start with the chosen country's prefix
-- **THEN** the dialog stays open with the user's input intact and the rejection is shown
+- **THEN** the page stays with the user's input intact and the rejection is shown
 
 ### Requirement: Picking a contact fills the provider country
 The system SHALL fill the provider country from the picked contact's country when a contact is picked while creating a gasto, together with the provider name and tax id, and SHALL leave it editable.
@@ -288,7 +288,7 @@ The system SHALL fill the provider country from the picked contact's country whe
 The system SHALL show the labels, choices and hints of the invoice number, provider country and invoice type fields in the user's chosen language.
 
 #### Scenario: Spanish copy
-- **WHEN** the language is Spanish and the gasto dialog is open
+- **WHEN** the language is Spanish and the gasto page is open
 - **THEN** the labels and the two invoice type choices read in Spanish
 
 #### Scenario: English copy

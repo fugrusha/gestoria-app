@@ -1,15 +1,16 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, TestRequest, provideHttpClientTesting } from '@angular/common/http/testing';
-import { HarnessLoader, manualChangeDetection } from '@angular/cdk/testing';
+import { HarnessLoader } from '@angular/cdk/testing';
 import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
+import { Component } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MatButtonHarness } from '@angular/material/button/testing';
 import { MATERIAL_ANIMATIONS } from '@angular/material/core';
 import { MatDialogHarness } from '@angular/material/dialog/testing';
-import { MatFormFieldHarness } from '@angular/material/form-field/testing';
 import { MatInputHarness } from '@angular/material/input/testing';
+import { MatSortHeaderHarness } from '@angular/material/sort/testing';
 import { MatTableHarness } from '@angular/material/table/testing';
-import { vi } from 'vitest';
+import { Router, provideRouter } from '@angular/router';
 import { EntityContext, LegalEntity } from '../core/entity-context';
 import { TokenStore } from '../core/token-store';
 import { IncomeList } from './income-list';
@@ -41,6 +42,10 @@ const income = (id: string, over: Partial<Income> = {}): Income => ({
   total_amount: '1060.00',
   ...over,
 });
+
+/** Stands in for the form page, which is not what these specs are about. */
+@Component({ template: '' })
+class FormPageStub {}
 
 async function settle(): Promise<void> {
   await new Promise((resolve) => setTimeout(resolve));
@@ -80,18 +85,10 @@ describe('IncomeList', () => {
   const overlay = () => TestbedHarnessEnvironment.documentRootLoader(fixture);
   const column = async (name: string) => (await (await loader.getHarness(MatTableHarness)).getCellTextByColumnName())[name].text;
 
-  /**
-   * Clicks an add button. The create dialog's contact picker then asks for the entity's contacts;
-   * answering here lets the harness settle (it would wait on the pending request forever).
-   */
+  const router = () => TestBed.inject(Router);
+
   async function clickAdd(text: string | RegExp): Promise<void> {
-    const add = await loader.getHarness(MatButtonHarness.with({ text }));
-    await manualChangeDetection(async () => {
-      await add.click();
-    });
-    await settle();
-    backend.expectOne('/api/v1/entities/a/contacts').flush([]);
-    backend.expectOne((request) => request.url === '/api/v1/entities/a/incomes/next-number').flush({ invoice_number: '260001' });
+    await (await loader.getHarness(MatButtonHarness.with({ text }))).click();
     await settle();
   }
 
@@ -102,6 +99,10 @@ describe('IncomeList', () => {
       providers: [
         provideHttpClient(),
         provideHttpClientTesting(),
+        provideRouter([
+          { path: 'ingresos/nuevo', component: FormPageStub },
+          { path: 'ingresos/:id', component: FormPageStub },
+        ]),
         // jsdom never fires animation events, so dialogs would otherwise not report "closed"
         { provide: MATERIAL_ANIMATIONS, useValue: { animationsDisabled: true } },
       ],
@@ -136,8 +137,7 @@ describe('IncomeList', () => {
       expect(root.querySelector('table')).toBeNull();
 
       await clickAdd('Add your first income record');
-      expect(await (await overlay().getHarness(MatDialogHarness)).getText()).toContain('New income record');
-      await (await overlay().getHarness(MatButtonHarness.with({ text: 'Cancel' }))).click();
+      expect(router().url).toBe('/ingresos/nuevo');
     });
 
     it('shows an error, not an empty list, when loading fails', async () => {
@@ -207,64 +207,52 @@ describe('IncomeList', () => {
     });
   });
 
-  describe('creating, editing and deleting', () => {
-    const field = async (label: RegExp) =>
-      (await (await overlay().getHarness(MatFormFieldHarness.with({ floatingLabelText: label }))).getControl()) as MatInputHarness;
-
-    it('reloads the list with the backend\'s computed amounts after an income is created', async () => {
-      await flushRows(await open(), []);
-      await clickAdd('Add your first income record');
-
-      await (await field(/^Invoice number/)).setValue('2026-002');
-      await (await field(/^Date/)).setValue('2026-04-01');
-      await (await field(/^Client$/)).setValue('Beta SA');
-      await (await field(/^Base amount/)).setValue('500');
-      await (await overlay().getHarness(MatButtonHarness.with({ text: 'Save' }))).click();
-      await settle();
-
-      const post = backend.expectOne({ method: 'POST', url: '/api/v1/entities/a/incomes' });
-      expect(post.request.body).toEqual({ invoice_number: '2026-002', issue_date: '2026-04-01', client_name: 'Beta SA', base_amount: '500', category: '705' });
-      post.flush(income('new', { client_name: 'Beta SA' }), { status: 201, statusText: 'Created' });
-      await settle();
-
-      // the list is re-fetched rather than patched locally, so the amounts shown are the backend's
-      await flushRows(backend.expectOne('/api/v1/entities/a/incomes'), [income('new', { client_name: 'Beta SA', base_amount: '500.00', iva_amount: '105.00' })]);
-      expect(await column('client_name')).toEqual(['Beta SA']);
-      expect(await column('iva_amount')).toEqual(['105.00']);
-    });
-
-    it('opens the dialog pre-filled to edit and reloads the list once it is saved', async () => {
-      await flushRows(await open(), [income('1', { client_name: 'Acme SL' })]);
-
-      await (await loader.getHarness(MatButtonHarness.with({ selector: '[aria-label="Edit income record 2026-001"]' }))).click();
-      expect(await (await overlay().getHarness(MatDialogHarness)).getText()).toContain('Edit income record');
-      expect(await (await field(/^Client$/)).getValue()).toBe('Acme SL');
-
-      await (await field(/^Base amount/)).setValue('2000');
-      await (await overlay().getHarness(MatButtonHarness.with({ text: 'Save' }))).click();
-      await settle();
-
-      const patch = backend.expectOne({ method: 'PATCH', url: '/api/v1/entities/a/incomes/1' });
-      expect(patch.request.body.base_amount).toBe('2000');
-      patch.flush(income('1', { base_amount: '2000' }));
-      await settle();
-
-      await flushRows(backend.expectOne('/api/v1/entities/a/incomes'), [income('1', { base_amount: '2000.00', iva_amount: '420.00' })]);
-      expect(await column('base_amount')).toEqual(['2,000.00']);
-      expect(await column('iva_amount')).toEqual(['420.00']);
-    });
-
-    it('does not reload if the dialog is cancelled', async () => {
+  describe('opening the form pages', () => {
+    it('goes to the create page from the add button instead of opening a dialog', async () => {
       await flushRows(await open(), [income('1')]);
 
       await clickAdd(/Add income record$/);
-      expect(await (await overlay().getHarness(MatDialogHarness)).getText()).toContain('New income record');
-      await (await overlay().getHarness(MatButtonHarness.with({ text: 'Cancel' }))).click();
-      await settle();
 
-      backend.expectNone(() => true);
+      expect(router().url).toBe('/ingresos/nuevo');
+      expect(document.querySelector('mat-dialog-container')).toBeNull();
     });
 
+    it('goes to the edit page of the row, by its id', async () => {
+      await flushRows(await open(), [income('1', { client_name: 'Acme SL' })]);
+
+      await (await loader.getHarness(MatButtonHarness.with({ selector: '[aria-label="Edit income record 2026-001"]' }))).click();
+      await settle();
+
+      expect(router().url).toBe('/ingresos/1');
+      expect(document.querySelector('mat-dialog-container')).toBeNull();
+    });
+
+    it('carries the filter and the sort to the form page, so the way back finds the list as it was left', async () => {
+      await flushRows(await open(), [
+        income('1', { client_name: 'Acme SL', base_amount: '5.00' }),
+        income('2', { client_name: 'Beta SA', invoice_number: 'B-2', base_amount: '9.00' }),
+      ]);
+      await (await loader.getHarness(MatInputHarness)).setValue('beta');
+      await (await loader.getHarness(MatSortHeaderHarness.with({ label: /^Tax base/ }))).click();
+      await settle();
+      expect(router().url).toBe('/?q=beta&sort=base_amount&dir=asc');
+
+      await (await loader.getHarness(MatButtonHarness.with({ selector: '[aria-label="Edit income record B-2"]' }))).click();
+      await settle();
+
+      expect(router().url).toBe('/ingresos/2?q=beta&sort=base_amount&dir=asc');
+    });
+
+    it('shows a list opened with a filter and a sort in the address as the address says', async () => {
+      await router().navigateByUrl('/?q=beta&sort=client_name&dir=desc');
+      await flushRows(await open(), [income('1', { client_name: 'Acme SL' }), income('2', { client_name: 'Beta SA' }), income('3', { client_name: 'Beta Two' })]);
+
+      expect(await (await loader.getHarness(MatInputHarness)).getValue()).toBe('beta');
+      expect(await column('client_name')).toEqual(['Beta Two', 'Beta SA']);
+    });
+  });
+
+  describe('deleting', () => {
     it('asks for confirmation before deleting and leaves the income alone if cancelled', async () => {
       await flushRows(await open(), [income('1', { client_name: 'Acme SL' })]);
 

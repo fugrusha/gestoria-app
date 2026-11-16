@@ -1,0 +1,176 @@
+<form (submit)="onSubmit($event)" novalidate>
+  <div class="field-grid">
+    @if (!editing()) {
+      <app-contact-picker [entityId]="entityId()" (picked)="pick($event)" (cleared)="unpick()" />
+    }
+
+    <mat-form-field appearance="outline">
+      <mat-label>{{ 'incomes.field.invoiceNumber' | t }}</mat-label>
+      <input matInput [formField]="incomeForm.invoiceNumber" />
+      @if (incomeForm.invoiceNumber().touched() && incomeForm.invoiceNumber().errors().length) {
+        <mat-error>{{ incomeForm.invoiceNumber().errors()[0].message | t }}</mat-error>
+      }
+    </mat-form-field>
+
+    <mat-form-field appearance="outline">
+      <mat-label>{{ 'field.date' | t }}</mat-label>
+      <input matInput type="date" [formField]="incomeForm.issueDate" />
+      @if (incomeForm.issueDate().touched() && incomeForm.issueDate().errors().length) {
+        <mat-error>{{ incomeForm.issueDate().errors()[0].message | t }}</mat-error>
+      }
+    </mat-form-field>
+
+    <mat-form-field appearance="outline">
+      <mat-label>{{ 'incomes.field.client' | t }}</mat-label>
+      <input matInput [formField]="incomeForm.clientName" />
+      @if (incomeForm.clientName().touched() && incomeForm.clientName().errors().length) {
+        <mat-error>{{ incomeForm.clientName().errors()[0].message | t }}</mat-error>
+      }
+    </mat-form-field>
+
+    <mat-form-field appearance="outline">
+      <mat-label>{{ 'incomes.field.clientCountry' | t }}</mat-label>
+      <mat-select [formField]="incomeForm.clientCountry">
+        <mat-option value="">{{ 'incomes.field.clientCountry.none' | t }}</mat-option>
+        <mat-optgroup [label]="'countryGroup.eu' | t">
+          @for (country of euCountries(); track country.code) {
+            <mat-option [value]="country.code">{{ country.name }}</mat-option>
+          }
+        </mat-optgroup>
+        <mat-optgroup [label]="'countryGroup.rest' | t">
+          @for (country of otherCountries(); track country.code) {
+            <mat-option [value]="country.code">{{ country.name }}</mat-option>
+          }
+        </mat-optgroup>
+      </mat-select>
+    </mat-form-field>
+
+    <mat-form-field appearance="outline">
+      <mat-label>{{ 'incomes.field.clientTaxId' | t }}</mat-label>
+      @if (taxIdPrefix(); as prefix) {
+        <mat-hint>{{ 'incomes.field.clientTaxId.prefix' | t: { prefix } }}</mat-hint>
+      }
+      <input matInput [formField]="incomeForm.clientTaxId" />
+    </mat-form-field>
+
+    <mat-form-field appearance="outline" class="wide">
+      <mat-label>{{ 'incomes.field.clientAddress' | t }}</mat-label>
+      <textarea matInput rows="3" [formField]="incomeForm.clientAddress"></textarea>
+    </mat-form-field>
+
+    <mat-form-field appearance="outline" class="wide">
+      <mat-label>{{ 'field.descriptionOptional' | t }}</mat-label>
+      <input matInput [formField]="incomeForm.description" />
+    </mat-form-field>
+
+    <mat-form-field appearance="outline" class="wide">
+      <mat-label>{{ 'incomes.field.category' | t }}</mat-label>
+      <mat-select [formField]="incomeForm.category">
+        @for (group of categoryGroups; track group.group) {
+          <mat-optgroup [label]="group.group | accountLabel">
+            @for (category of group.accounts; track category) {
+              <mat-option [value]="category">{{ category | accountLabel }}</mat-option>
+            }
+          </mat-optgroup>
+        }
+      </mat-select>
+    </mat-form-field>
+
+    <mat-form-field appearance="outline">
+      <mat-label>{{ 'field.baseAmount' | t }}</mat-label>
+      <input matInput inputmode="decimal" [formField]="incomeForm.baseAmount" />
+      @if (incomeForm.baseAmount().touched() && incomeForm.baseAmount().errors().length) {
+        <mat-error>{{ incomeForm.baseAmount().errors()[0].message | t }}</mat-error>
+      }
+    </mat-form-field>
+
+    <mat-form-field appearance="outline">
+      <mat-label>{{ 'field.operationType' | t }}</mat-label>
+      <mat-select [formField]="incomeForm.operationType">
+        @if (!editing()) {
+          <mat-option value="">{{ 'field.operationType.default' | t }}</mat-option>
+        }
+        @for (type of operationTypes; track type) {
+          <mat-option [value]="type">{{ operationLabels[type] | t }}</mat-option>
+        }
+      </mat-select>
+      @if (incomeForm.operationType().touched() && incomeForm.operationType().errors().length) {
+        <mat-error>{{ incomeForm.operationType().errors()[0].message | t }}</mat-error>
+      }
+    </mat-form-field>
+
+    <mat-form-field appearance="outline">
+      <mat-label>{{ 'field.ivaRate' | t }}</mat-label>
+      @if (!editing()) {
+        <mat-hint>{{ 'field.ivaRate.default' | t }}</mat-hint>
+      }
+      <input matInput inputmode="decimal" [formField]="incomeForm.ivaRate" />
+      @if (incomeForm.ivaRate().touched() && incomeForm.ivaRate().errors().length) {
+        <mat-error>{{ incomeForm.ivaRate().errors()[0].message | t }}</mat-error>
+      }
+    </mat-form-field>
+
+    <mat-form-field appearance="outline">
+      <mat-label>{{ 'incomes.field.irpf' | t }}</mat-label>
+      @if (!editing()) {
+        <mat-hint>{{ 'incomes.field.irpf.default' | t }}</mat-hint>
+      }
+      <input matInput inputmode="decimal" [formField]="incomeForm.irpfWithholdingRate" />
+      @if (incomeForm.irpfWithholdingRate().touched() && incomeForm.irpfWithholdingRate().errors().length) {
+        <mat-error>{{ incomeForm.irpfWithholdingRate().errors()[0].message | t }}</mat-error>
+      }
+    </mat-form-field>
+
+    <mat-form-field appearance="outline" class="wide">
+      <mat-label>{{ 'incomes.field.notes' | t }}</mat-label>
+      <mat-hint>{{ 'incomes.field.notes.hint' | t }}</mat-hint>
+      <textarea matInput rows="4" [formField]="incomeForm.notes"></textarea>
+    </mat-form-field>
+  </div>
+
+  @if (editing()) {
+    <section class="invoice-actions">
+      <div class="invoice-buttons">
+        <button mat-stroked-button type="button" class="pdf-action" [disabled]="unsaved() || pdfBusy()" (click)="openPdf()">
+          <mat-icon aria-hidden="true">picture_as_pdf</mat-icon>{{ 'incomes.pdf.button' | t }}
+        </button>
+
+        @if (issuedAt()) {
+          <span class="issued-badge">
+            <mat-icon aria-hidden="true">check_circle</mat-icon>{{ 'incomes.issue.badge' | t: { date: issuedDate() } }}
+          </span>
+        } @else {
+          <!-- the tooltip sits on the wrapper: a disabled button receives no pointer events -->
+          <span class="issue-action" [matTooltip]="'incomes.issue.tooltip' | t">
+            <button
+              mat-stroked-button
+              type="button"
+              aria-describedby="issue-help"
+              [disabled]="unsaved() || issuing()"
+              (click)="markIssued()"
+            >
+              {{ 'incomes.issue.button' | t }}
+            </button>
+          </span>
+          <span id="issue-help" class="visually-hidden">{{ 'incomes.issue.tooltip' | t }}</span>
+        }
+      </div>
+
+      @if (unsaved()) {
+        <p class="unsaved-hint">{{ 'incomes.unsavedHint' | t }}</p>
+      }
+      @if (issuedAt()) {
+        <p class="notice info issued-notice">{{ 'incomes.issue.notice' | t }}</p>
+      }
+    </section>
+  }
+
+  @if (error()) {
+    <p class="form-error" role="alert">{{ error() }}</p>
+  }
+
+  <div class="form-actions">
+    <button mat-button type="button" (click)="cancel()">{{ 'common.cancel' | t }}</button>
+    <button mat-flat-button type="submit" [disabled]="submitting()">{{ 'common.save' | t }}</button>
+  </div>
+</form>

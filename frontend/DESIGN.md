@@ -76,6 +76,13 @@ Global utilities in `styles.scss`: `.num`, `.mono`, `.visually-hidden`, `.page-h
   empty states are never shown as an empty list. Below 600px each row becomes a labelled card.
 - **Create / edit dialog**: two-column `.field-grid` (one column on phones); fields left empty for a
   backend default say so in a hint; the submission error stays in the dialog with the input intact.
+- **Create / edit form page** (ingresos and gastos, whose forms outgrew a dialog): a single column up to about
+  880px (`LedgerFormFrame`) holding the same two-column `.field-grid`, one column below 600px; a back link to the
+  list above the `h1`, then the form, then the invoice actions and the submission error, then Save and Cancel at the
+  end of the form, right-aligned and not sticky (a sticky bar would be a new way to cover a field, so the page
+  scrolls). The error stays on the page with the input intact. Loading, not-found and error replace the form and are
+  never shown as an empty form. Leaving with unsaved changes asks through the confirmation (Cancel focused, confirm
+  "Leave"); a change of legal entity returns to the list without asking.
 - **Confirmation**: Cancel is focused; a destructive confirm uses `.danger`.
 - **Period selector**: tax year as a select, quarter as four toggles (1T to 4T / Q1 to Q4).
 - **Tax report**: scope and "draft" notice first; the Modelo 303 result comes first, once, in a card
@@ -112,8 +119,9 @@ the first time Claude Code asks), so an agent can drive the running app.
   user: register one on the dev database.
 - Check at 1280px and 390px wide, in both colour schemes (emulate `prefers-color-scheme`) and both
   languages (`gestoria.locale` in `localStorage`).
-- For a dialog, check every field focused, with its hint visible and with its validation error
-  showing: no field, label, hint, error or action button covers another, and at 390px the dialog
-  scrolls with its actions still reachable.
+- For a dialog or a form page, check every field focused, with its hint visible and with its validation error
+  showing: no field, label, hint, error or action button covers another, and at 390px the dialog or the page
+  scrolls with its actions still reachable. On a page also open the selects and the contact picker, and
+  check the edit page of a row (`/ingresos/<id>`, `/gastos/<id>`) as well as `/nuevo`.
 - This complements `make test` and does not replace it: behaviour stays covered by Vitest.
 - Screenshots and snapshots land in `.playwright-mcp/` at the repo root; do not commit them.
