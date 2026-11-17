@@ -90,6 +90,47 @@ against modern `bcrypt` releases.
     purchase with its own start of depreciation).
   - How the source reaches the create page (a route state or a query parameter holding the id, loaded with
     `CrudData.item`), and that the unsaved-changes guard treats a copy as having changes only once the user edits it.
+- **Bank accounts (IBAN) per legal entity**: a list of the entity's bank accounts, each with a currency
+  (EUR, USD, PLN or GBP), an IBAN and optionally a label or bank name, with full CRUD (a list screen with a
+  dialog, like contactos and bienes; deleting asks first). Accounts are scoped to the legal entity under
+  `/entities/{id}/...` like the ledgers, so isolation goes through `get_owned_entity`.
+  - When creating or editing an ingreso (the invoice), the user picks one of the entity's accounts from a
+    dropdown, so an invoice in USD, PLN or GBP can show the matching account. The income keeps its own copy of
+    the chosen IBAN (and currency) as a stored value, not only a pointer, so renaming or deleting an account
+    never changes a past invoice (the same copy-not-join rule as contacts). The invoice PDF prints the chosen
+    IBAN in its payment section; with none chosen it falls back to the entity's single IBAN, then to no payment
+    section.
+  - Open questions to settle in the change's design: whether the entity-settings IBAN field is replaced by the
+    list (a migration would turn it into the first EUR account), whether the account's currency should also
+    set the invoice's currency (amounts in the ledgers are EUR only today, and the Modelos are computed in EUR,
+    so a foreign-currency invoice needs its own decision on exchange rate and which amount feeds the reports),
+    and whether one account can be marked as the default for new invoices.
+- **Tax calculator** (a what-if estimate of take-home pay, like https://avtonomo.com/uk): the user types an
+  expected income and gets the yearly and monthly taxes and the net amount, before any ledger entry exists.
+  Unlike the Modelo views, which compute from the saved ledgers, this one runs on typed inputs.
+  - Inputs, as that page offers them: monthly income before taxes and IVA (in EUR, USD, PLN or GBP), the kind
+    of client (Spanish company, private individuals in Spain, EU company, non-EU company, which decides whether
+    IVA is charged or reverse-charged), an alternative "I know the net amount I want" mode, the share of
+    expenses (almost none or about 10 %), the autonomous community, and whether the user is already registered
+    as autónomo (not yet, registered since 2023, or earlier) so the first-year flat rate (tarifa plana) can
+    apply. A simple mode (one person, no children) and a detailed one (family situation) are possible.
+  - Outputs: net monthly income, IRPF and the cuota de autónomos per month and year, IVA (Modelo 303, zero
+    for reverse-charge clients), the quarterly Modelo 130 payments with the first deadline, an amount to set
+    aside per month, and a step-by-step breakdown of how each figure was reached. Possible extras: a
+    comparison without the flat rate, and the casillas 01-19 of the Modelo 130 per quarter.
+  - Fits the project's rules: every figure is a labelled draft estimate, not tax advice, with the date its
+    rules were last checked and a source (BOE, AEAT or Seguridad Social) for each. Calculations should be done
+    by the backend from decimal strings, like the reports, with no float arithmetic on money.
+  - Reuses what exists (the cumulative Modelo 130 logic in `app/services/reports.py`) but adds what the app
+    does not model today and needs its own research first, in the style of `ai-docs/modelo-349-research.md`:
+    the cuota de autónomos scale and the tarifa plana, the state and regional IRPF scales with personal
+    minimums for each community (the Basque Country and Navarra have their own systems, so they would be left
+    out or flagged), and the first-year reduction. These scales change every year, so they should be data
+    that is easy to edit, not code. The Modelo 100 entry under Deferred shares the same scale research.
+  - Open questions for the change's design: whether it is a screen inside the signed-in app, a public page
+    that needs no account (the app is invite-only today), or both; whether it can prefill from an entity's
+    year-to-date ledgers for an estimate of the rest of the year; and whether the calculator reads the bank
+    account currencies above or keeps its own currency list.
 
 ## Phase 2 — AEAT export upgrade + AI assistant
 
