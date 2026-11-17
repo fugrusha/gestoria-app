@@ -1,10 +1,17 @@
 <app-ledger-form-frame
-  [title]="(editing() ? 'incomes.form.edit' : 'incomes.form.new') | t"
+  [title]="(editing() ? 'incomes.form.edit' : copySource() ? 'incomes.form.copy' : 'incomes.form.new') | t"
   [view]="view()"
   [listPath]="listPath"
   (retry)="retry()"
 >
   @if (view() === 'ready') {
-    <app-income-form [entityId]="entityIdForForm()" [income]="row()" (saved)="onSaved()" (cancelled)="onCancelled()" />
+    <app-income-form
+      [entityId]="entityIdForForm()"
+      [income]="row()"
+      [copyOf]="seed()"
+      (saved)="onSaved()"
+      (cancelled)="onCancelled()"
+      (copyRequested)="copyThis()"
+    />
   }
 </app-ledger-form-frame>

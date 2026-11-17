@@ -91,6 +91,17 @@
           >
             <mat-icon>edit</mat-icon>
           </button>
+          @if (copyable()) {
+            <button
+              mat-icon-button
+              type="button"
+              (click)="copy.emit(row)"
+              [attr.aria-label]="'ledger.copy' | t: { row: label }"
+              [matTooltip]="'ledger.copy' | t: { row: label }"
+            >
+              <mat-icon>content_copy</mat-icon>
+            </button>
+          }
           <button
             mat-icon-button
             type="button"

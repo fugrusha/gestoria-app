@@ -63,4 +63,9 @@ export class IncomeList {
   protected edit(income?: Income): void {
     void this.router.navigate(income ? ['/ingresos', income.id] : ['/ingresos', 'nuevo'], { queryParamsHandling: 'preserve' });
   }
+
+  /** Opens the create page prefilled from `income`; the list's filter and sort ride along, `copy` is added to them. */
+  protected copy(income: Income): void {
+    void this.router.navigate(['/ingresos', 'nuevo'], { queryParams: { copy: income.id }, queryParamsHandling: 'merge' });
+  }
 }

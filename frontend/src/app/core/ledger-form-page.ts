@@ -16,6 +16,11 @@ export type LedgerFormView = 'loading' | 'not-found' | 'error' | 'ready';
  * leaving when the selected legal entity changes. A ledger's page supplies the row's resource, the list's
  * path and whether its form holds changes.
  *
+ * The create route also takes `?copy=<id>`: the row to prefill the form from. It is loaded like the row of an
+ * edit page (`sourceId` is what a ledger passes to `item`), but the page stays a create page: `editing` and
+ * `row` are edit-only and `seed` is what a copy starts from. Every way out removes `copy` from the address, or
+ * the list's next "Add" would open a copy nobody asked for.
+ *
  * Every field here is read lazily by the subclass or by an effect, so a subclass may declare its own
  * fields after calling `super()`.
  */
@@ -35,6 +40,15 @@ export abstract class LedgerFormPage<Read extends { id: string }> implements Uns
   protected readonly id = toSignal(this.route.paramMap.pipe(map((params) => params.get('id') ?? undefined)), {
     initialValue: this.route.snapshot.paramMap.get('id') ?? undefined,
   });
+  /** The `copy` query parameter of the create page: the id of the row to prefill from. Empty reads as absent. */
+  private readonly copyParam = toSignal(
+    this.route.queryParamMap.pipe(map((params) => params.get('copy') || undefined)),
+    { initialValue: this.route.snapshot.queryParamMap.get('copy') || undefined },
+  );
+  /** The row to copy; there is none on an edit page, where `copy` is ignored. */
+  protected readonly copySource = computed(() => (this.id() === undefined ? this.copyParam() : undefined));
+  /** The id of the row to load: the one being edited, or the one being copied. A ledger passes it to `item`. */
+  protected readonly sourceId = computed(() => this.id() ?? this.copySource());
   private readonly selectedId = computed(() => this.entities.selected()?.id);
   /**
    * The entity the page was opened under, and the one its row is loaded from and saved to. A switch of the
@@ -49,11 +63,16 @@ export abstract class LedgerFormPage<Read extends { id: string }> implements Uns
   /** The stored row, once loaded. */
   protected readonly row = computed(() => (this.editing() && this.item.hasValue() ? this.item.value() : undefined));
 
+  /** The stored row a copy starts from, once loaded. */
+  protected readonly seed = computed(() =>
+    this.copySource() !== undefined && this.item.hasValue() ? this.item.value() : undefined,
+  );
+
   protected readonly view = computed<LedgerFormView>(() => {
     if (this.entityId() === undefined) {
       return 'loading';
     }
-    if (!this.editing()) {
+    if (this.sourceId() === undefined) {
       return 'ready';
     }
     switch (this.item.status()) {
@@ -94,12 +113,28 @@ export abstract class LedgerFormPage<Read extends { id: string }> implements Uns
   /** After a save: back to the list, which fetches its rows afresh, with the filter and sort it had. */
   protected onSaved(): void {
     this.leaving = true;
-    void this.router.navigate([this.listPath], { queryParamsHandling: 'preserve' });
+    this.toList();
   }
 
   /** Cancel is a navigation like any other, so the guard asks first when there is something to lose. */
   protected onCancelled(): void {
-    void this.router.navigate([this.listPath], { queryParamsHandling: 'preserve' });
+    this.toList();
+  }
+
+  /** To the list keeping its filter and sort, but not `copy` (a `null` removes it, the rest is merged). */
+  private toList(): void {
+    void this.router.navigate([this.listPath], { queryParams: { copy: null }, queryParamsHandling: 'merge' });
+  }
+
+  /**
+   * The edit page's Copy: the create page prefilled from the stored row (the page fetched it by id, so what is
+   * typed is not copied). It leaves the edit route, so the guard asks first when there is typed input to lose.
+   */
+  protected copyThis(): void {
+    const id = this.id();
+    if (id !== undefined) {
+      void this.router.navigate([this.listPath, 'nuevo'], { queryParams: { copy: id }, queryParamsHandling: 'merge' });
+    }
   }
 
   protected retry(): void {

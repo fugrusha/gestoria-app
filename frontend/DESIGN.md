@@ -72,7 +72,8 @@ Global utilities in `styles.scss`: `.num`, `.mono`, `.visually-hidden`, `.page-h
 
 - **Ledger list** (`LedgerTable`): page heading with the primary "Añadir …" button, search field
   with a live count, sortable columns (headers never wrap; amount headers align with their figures),
-  icon buttons for edit and delete with the row named in their label. Loading, error, not-found and
+  icon buttons for edit, copy (ingresos and gastos only: `copyable`, `content_copy`, between edit and delete) and
+  delete with the row named in their label. Loading, error, not-found and
   empty states are never shown as an empty list. Below 600px each row becomes a labelled card.
 - **Create / edit dialog**: two-column `.field-grid` (one column on phones); fields left empty for a
   backend default say so in a hint; the submission error stays in the dialog with the input intact.
@@ -80,7 +81,10 @@ Global utilities in `styles.scss`: `.num`, `.mono`, `.visually-hidden`, `.page-h
   880px (`LedgerFormFrame`) holding the same two-column `.field-grid`, one column below 600px; a back link to the
   list above the `h1`, then the form, then the invoice actions and the submission error, then Save and Cancel at the
   end of the form, right-aligned and not sticky (a sticky bar would be a new way to cover a field, so the page
-  scrolls). The error stays on the page with the input intact. Loading, not-found and error replace the form and are
+  scrolls). A copy (`/nuevo?copy=<id>`) is the same page with the title "Copiar ingreso" / "Copiar gasto". The edit page
+  has a Copy button, a secondary `mat-stroked-button` with the `content_copy` icon: beside the PDF button in an
+  ingreso's invoice actions, and alone in a section of its own above the error in a gasto; it is never disabled, since it
+  copies what is stored and leaving with typed changes asks first. The error stays on the page with the input intact. Loading, not-found and error replace the form and are
   never shown as an empty form. Leaving with unsaved changes asks through the confirmation (Cancel focused, confirm
   "Leave"); a change of legal entity returns to the list without asking.
 - **Confirmation**: Cancel is focused; a destructive confirm uses `.danger`.

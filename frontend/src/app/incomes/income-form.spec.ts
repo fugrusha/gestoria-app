@@ -58,6 +58,8 @@ async function settle(): Promise<void> {
 interface FormInputs {
   entityId: string;
   income?: Income;
+  /** The income a new one is copied from; the form is still a create form. */
+  copyOf?: Income;
 }
 
 describe('IncomeForm', () => {
@@ -94,6 +96,9 @@ describe('IncomeForm', () => {
     fixture.componentRef.setInput('entityId', data.entityId);
     if (data.income) {
       fixture.componentRef.setInput('income', data.income);
+    }
+    if (data.copyOf) {
+      fixture.componentRef.setInput('copyOf', data.copyOf);
     }
     fixture.componentInstance.saved.subscribe(saved$);
     fixture.componentInstance.cancelled.subscribe(cancelled);
@@ -1329,6 +1334,175 @@ describe('IncomeForm', () => {
       );
       expect(text()).not.toContain('Issued on');
       expect(await (await button('Mark as issued')).isDisabled()).toBe(false);
+    });
+  });
+
+  describe('copying', () => {
+    // issued last year, with every optional field set and a link to a contact
+    const source: Income = {
+      ...saved,
+      id: 'i9',
+      invoice_number: '250031',
+      issue_date: '2025-12-30',
+      client_name: 'Acme GmbH',
+      client_tax_id: 'DE123456789',
+      client_country: 'DE',
+      client_address: 'Hauptstrasse 1\n10115 Berlin',
+      description: 'Consulting',
+      base_amount: '1200.00',
+      iva_rate: '0.00',
+      irpf_withholding_rate: '0.00',
+      operation_type: 'non_subject',
+      category: '7098',
+      notes: 'Edited by hand',
+      issued_at: '2026-01-02T09:00:00Z',
+      contact_id: 'c1',
+    };
+    const beta: Contact = { id: 'c2', entity_id: 'e1', name: 'Beta SL', tax_id: 'B12345678', country: 'ES', income_count: 0, expense_count: 0 };
+    const hasChanges = () => fixture.componentInstance.hasChanges();
+    const created = (body: object) => ({ ...saved, ...body, id: 'new' });
+
+    it('shows the source values with a new number and today\'s date, and is a create form', async () => {
+      await open({ entityId: 'e1', copyOf: source }, [], '260012');
+
+      expect(await (await input(/^Client$/)).getValue()).toBe('Acme GmbH');
+      expect(await (await input(/^Client tax id/)).getValue()).toBe('DE123456789');
+      expect(await (await input(/^Client address/)).getValue()).toBe('Hauptstrasse 1\n10115 Berlin');
+      expect(await (await input(/^Description/)).getValue()).toBe('Consulting');
+      expect(await (await input(/^Base amount/)).getValue()).toBe('1200.00');
+      expect(await (await input(/^IVA rate/)).getValue()).toBe('0.00');
+      expect(await (await input(/^IRPF withholding/)).getValue()).toBe('0.00');
+      expect(await (await select(/^Operation type/)).getValueText()).toBe('Non-subject');
+      expect(await (await select(/^Category/)).getValueText()).toBe('7098. Other provision of services');
+      expect(await (await input(/^Notes/)).getValue()).toBe('Edited by hand');
+      // not the source's number and date: the number is the suggestion for today's year, the date is today
+      expect(await (await input(/^Invoice number/)).getValue()).toBe('260012');
+      expect(firstSuggestionDate).toBe('2026-01-01');
+      expect(await (await input(/^Date/)).getValue()).toBe('2026-06-15');
+      // still a create form: the rate hints of a create form, no PDF or issue buttons
+      expect(await (await formField(/^IVA rate/)).getTextHints()).toEqual(['Leave empty for 21%.']);
+      expect(await loader.getAllHarnesses(MatButtonHarness.with({ text: /Open PDF$/ }))).toHaveLength(0);
+      expect(await loader.getAllHarnesses(MatButtonHarness.with({ text: /Copy$/ }))).toHaveLength(0);
+    });
+
+    it('creates a new income with a POST of the copied values, the contact link and no issued stamp', async () => {
+      await open({ entityId: 'e1', copyOf: source }, [], '260012');
+      await save();
+
+      const req = backend.expectOne({ method: 'POST', url: '/api/v1/entities/e1/incomes' });
+      expect(req.request.body).toEqual({
+        invoice_number: '260012',
+        issue_date: '2026-06-15',
+        client_name: 'Acme GmbH',
+        client_tax_id: 'DE123456789',
+        client_country: 'DE',
+        client_address: 'Hauptstrasse 1\n10115 Berlin',
+        description: 'Consulting',
+        base_amount: '1200.00',
+        iva_rate: '0.00',
+        irpf_withholding_rate: '0.00',
+        operation_type: 'non_subject',
+        category: '7098',
+        notes: 'Edited by hand',
+        contact_id: 'c1',
+      });
+      expect(req.request.body).not.toHaveProperty('issued_at');
+      const response = created(req.request.body);
+      req.flush(response, { status: 201, statusText: 'Created' });
+      await settle();
+      expect(saved$).toHaveBeenCalledWith(response);
+    });
+
+    it('keeps notes edited by hand, but a changed operation type brings the suggested mention back', async () => {
+      await open({ entityId: 'e1', copyOf: source }, [], '260012');
+      expect(await (await input(/^Notes/)).getValue()).toBe('Edited by hand');
+
+      await choose(/^Operation type/, 'Exempt');
+      // the notes are not the previous suggestion, so the new one does not replace them
+      expect(await (await input(/^Notes/)).getValue()).toBe('Edited by hand');
+    });
+
+    it('is not an unsaved change until the user types, and then it is', async () => {
+      await open({ entityId: 'e1', copyOf: source }, [], '260012');
+      expect(hasChanges()).toBe(false);
+
+      await (await input(/^Base amount/)).setValue('1300.00');
+      expect(hasChanges()).toBe(true);
+    });
+
+    it('sends no link when the source had none because its contact was deleted', async () => {
+      await open({ entityId: 'e1', copyOf: { ...source, contact_id: null } }, [], '260012');
+      await save();
+
+      const req = backend.expectOne({ method: 'POST', url: '/api/v1/entities/e1/incomes' });
+      expect(req.request.body).not.toHaveProperty('contact_id');
+      req.flush(created(req.request.body), { status: 201, statusText: 'Created' });
+      await settle();
+    });
+
+    it('replaces the copied client and the link when another contact is picked', async () => {
+      await open({ entityId: 'e1', copyOf: source }, [beta], '260012');
+      await (await loader.getHarness(MatAutocompleteHarness)).selectOption({ text: /^Beta SL/ });
+      expect(hasChanges()).toBe(true);
+      await save();
+
+      const req = backend.expectOne({ method: 'POST', url: '/api/v1/entities/e1/incomes' });
+      expect(req.request.body.contact_id).toBe('c2');
+      expect(req.request.body.client_name).toBe('Beta SL');
+      expect(req.request.body.client_tax_id).toBe('B12345678');
+      req.flush(created(req.request.body), { status: 201, statusText: 'Created' });
+      await settle();
+    });
+
+    it('does not submit when a required field is emptied', async () => {
+      await open({ entityId: 'e1', copyOf: source }, [], '260012');
+      await (await input(/^Client$/)).setValue('');
+      await save();
+
+      expect(await (await formField(/^Client$/)).getTextErrors()).toEqual(['Client is required']);
+      backend.expectNone(() => true);
+    });
+
+    it('stays open with the input intact and the duplicate-number message when the number is taken', async () => {
+      await open({ entityId: 'e1', copyOf: source }, [], '260012');
+      await (await input(/^Invoice number/)).setValue('2026-001');
+      await save();
+
+      backend
+        .expectOne({ method: 'POST', url: '/api/v1/entities/e1/incomes' })
+        .flush({ detail: 'Invoice number already in use' }, { status: 409, statusText: 'Conflict' });
+      await settle();
+      await fixture.whenStable();
+
+      expect((fixture.nativeElement as HTMLElement).querySelector('[role=alert]')?.textContent).toContain(
+        'Another income record already has this invoice number.',
+      );
+      expect(await (await input(/^Invoice number/)).getValue()).toBe('2026-001');
+      expect(await (await input(/^Client$/)).getValue()).toBe('Acme GmbH');
+      expect(saved$).not.toHaveBeenCalled();
+    });
+
+    describe('the Copy button of the edit page', () => {
+      it('asks the page for a copy, also while the form holds typed changes, and sends nothing', async () => {
+        await open({ entityId: 'e1', income: saved });
+        const requested = vi.fn();
+        fixture.componentInstance.copyRequested.subscribe(requested);
+        await (await input(/^Base amount/)).setValue('5');
+
+        const copy = await loader.getHarness(MatButtonHarness.with({ text: /Copy$/ }));
+        expect(await copy.isDisabled()).toBe(false);
+        await copy.click();
+
+        expect(requested).toHaveBeenCalledTimes(1);
+        backend.expectNone(() => true);
+      });
+
+      it('is worded in Spanish', async () => {
+        localStorage.removeItem(LOCALE_KEY);
+        await open({ entityId: 'e1', income: saved });
+
+        expect(await loader.getAllHarnesses(MatButtonHarness.with({ text: /Copiar$/ }))).toHaveLength(1);
+      });
     });
   });
 

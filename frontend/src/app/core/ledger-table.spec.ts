@@ -36,6 +36,7 @@ const thing = (id: string, over: Partial<Thing> = {}): Thing => ({ id, name: `Th
       [searchText]="searchText"
       [defaultSort]="defaultSort"
       [urlState]="urlState"
+      [copyable]="copyable"
       [remove]="remove"
       title="Things"
       singular="thing"
@@ -46,14 +47,17 @@ const thing = (id: string, over: Partial<Thing> = {}): Thing => ({ id, name: `Th
       [deleteErrors]="deleteErrors"
       (add)="added = added + 1"
       (edit)="edited.push($event)"
+      (copy)="copied.push($event)"
     />
   `,
 })
 class Host {
   // fixed before the table is created, because the table reads the address as it opens
   readonly urlState = urlStateOn;
+  readonly copyable = copyableOn;
   added = 0;
   edited: Thing[] = [];
+  copied: Thing[] = [];
   removed: string[] = [];
   removeError: unknown;
 
@@ -78,6 +82,8 @@ class Host {
 
 /** Whether the next Host keeps its filter and sort in the URL. */
 let urlStateOn = false;
+/** Whether the next Host offers the Copy button. */
+let copyableOn = false;
 
 async function settle(): Promise<void> {
   await new Promise((resolve) => setTimeout(resolve));
@@ -113,6 +119,7 @@ describe('LedgerTable', () => {
 
   beforeEach(() => {
     urlStateOn = false;
+    copyableOn = false;
     TestBed.configureTestingModule({
       providers: [
         provideHttpClient(),
@@ -368,6 +375,27 @@ describe('LedgerTable', () => {
       await (await loader.getHarness(MatButtonHarness.with({ selector: '[aria-label="Edit thing Alpha"]' }))).click();
       expect(host.edited.map((row) => row.id)).toEqual(['1']);
       await loader.getHarness(MatButtonHarness.with({ selector: '[aria-label="Delete thing Alpha"]' }));
+    });
+
+    it('offers no copy button unless the ledger opts in', async () => {
+      await flushRows(await open(), [thing('1', { name: 'Alpha' })]);
+
+      expect(root.querySelector('[aria-label="Copy thing Alpha"]')).toBeNull();
+      expect(root.querySelectorAll('td.actions button').length).toBe(2);
+    });
+
+    it('shows a copy button between edit and delete that emits the row and carries the row label', async () => {
+      copyableOn = true;
+      await flushRows(await open(), [thing('1', { name: 'Alpha' }), thing('2', { name: 'Beta' })]);
+
+      const labels = Array.from(root.querySelectorAll('tr.mat-mdc-row:first-of-type td.actions button')).map((b) =>
+        b.getAttribute('aria-label'),
+      );
+      expect(labels).toEqual(['Edit thing Alpha', 'Copy thing Alpha', 'Delete thing Alpha']);
+
+      await (await loader.getHarness(MatButtonHarness.with({ selector: '[aria-label="Copy thing Beta"]' }))).click();
+      expect(host.copied.map((row) => row.id)).toEqual(['2']);
+      expect(host.edited).toEqual([]);
     });
 
     it('does not delete when the confirmation is cancelled', async () => {

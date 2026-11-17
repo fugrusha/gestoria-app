@@ -1,10 +1,17 @@
 <app-ledger-form-frame
-  [title]="(editing() ? 'expenses.form.edit' : 'expenses.form.new') | t"
+  [title]="(editing() ? 'expenses.form.edit' : copySource() ? 'expenses.form.copy' : 'expenses.form.new') | t"
   [view]="view()"
   [listPath]="listPath"
   (retry)="retry()"
 >
   @if (view() === 'ready') {
-    <app-expense-form [entityId]="entityIdForForm()" [expense]="row()" (saved)="onSaved()" (cancelled)="onCancelled()" />
+    <app-expense-form
+      [entityId]="entityIdForForm()"
+      [expense]="row()"
+      [copyOf]="seed()"
+      (saved)="onSaved()"
+      (cancelled)="onCancelled()"
+      (copyRequested)="copyThis()"
+    />
   }
 </app-ledger-form-frame>

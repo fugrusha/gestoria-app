@@ -22,7 +22,7 @@ export class ExpenseFormPage extends LedgerFormPage<Expense> {
   protected readonly listPath = '/gastos';
   protected readonly item = this.data.item(
     () => this.entityId(),
-    () => this.id(),
+    () => this.sourceId(),
   );
 
   private readonly form = viewChild(ExpenseForm);

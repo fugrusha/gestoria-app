@@ -27,6 +27,11 @@ Contacts (clients and proveedores) are saved per legal entity with optional defa
 operation type, IRPF, description, category, deductible percentage): picking one when creating an
 ingreso or gasto copies its details into the form, so entering data is quicker (see
 `openspec/changes/add-contacts/`).
+A Copy action on each row of the ingresos and gastos lists, and on the edit page of each, opens the create page
+prefilled from that entry (`/ingresos/nuevo?copy=<id>`, `/gastos/nuevo?copy=<id>`; the source is loaded by its id, so a
+reload or a link works). A new ingreso gets the suggested number, today's date and no issued stamp, a new gasto today's
+date, no provider invoice number and no amortization; the rest, including the link to the contact, is carried over, and
+nothing is saved until the user saves (see `openspec/changes/copy-ledger-entry/`).
 Asset amortization feeds Modelo 130 (per-asset method: monthly, quarterly or full
 year in the acquisition year, capped at cost). A purchase that is an asset is
 entered once, as a gasto with its amortization: its IVA reaches the 303 and only
@@ -78,18 +83,6 @@ against modern `bcrypt` releases.
 
 ### Next up (Phase 1 follow-ups)
 
-- **Copy a gasto and copy an ingreso**: a "Copy" action on a row of the gastos and ingresos lists (and on the
-  edit page) that opens the create page (`/gastos/nuevo`, `/ingresos/nuevo`) prefilled from the chosen row, so
-  a recurring invoice (the same client every month, the same provider's subscription) is a matter of
-  changing what differs. Nothing is saved until the user saves the new entry, and the original is not touched.
-  To settle when this is specified:
-  - What a copy does not carry over: an ingreso gets a fresh suggested invoice number, today's date and no
-    `issued_at`; a gasto's date becomes today and its provider invoice number is blank (it differs every time).
-    Amounts, IVA, IRPF, category, operation type, party details, notes and `contact_id` are kept.
-  - Whether a gasto's "amortized" choice and nested asset are copied (probably not: the asset is a separate
-    purchase with its own start of depreciation).
-  - How the source reaches the create page (a route state or a query parameter holding the id, loaded with
-    `CrudData.item`), and that the unsaved-changes guard treats a copy as having changes only once the user edits it.
 - **Bank accounts (IBAN) per legal entity**: a list of the entity's bank accounts, each with a currency
   (EUR, USD, PLN or GBP), an IBAN and optionally a label or bank name, with full CRUD (a list screen with a
   dialog, like contactos and bienes; deleting asks first). Accounts are scoped to the legal entity under

@@ -176,6 +176,15 @@
     }
   </div>
 
+  @if (editing()) {
+    <section class="record-actions">
+      <!-- never disabled: it copies what is stored, and leaving with typed changes asks first (the page's guard) -->
+      <button mat-stroked-button type="button" class="copy-action" (click)="copy()">
+        <mat-icon aria-hidden="true">content_copy</mat-icon>{{ 'ledger.form.copy' | t }}
+      </button>
+    </section>
+  }
+
   @if (error()) {
     <p class="form-error" role="alert">{{ error() }}</p>
   }

@@ -135,6 +135,11 @@
           <mat-icon aria-hidden="true">picture_as_pdf</mat-icon>{{ 'incomes.pdf.button' | t }}
         </button>
 
+        <!-- never disabled: it copies what is stored, and leaving with typed changes asks first (the page's guard) -->
+        <button mat-stroked-button type="button" class="copy-action" (click)="copy()">
+          <mat-icon aria-hidden="true">content_copy</mat-icon>{{ 'ledger.form.copy' | t }}
+        </button>
+
         @if (issuedAt()) {
           <span class="issued-badge">
             <mat-icon aria-hidden="true">check_circle</mat-icon>{{ 'incomes.issue.badge' | t: { date: issuedDate() } }}

@@ -59,4 +59,9 @@ export class ExpenseList {
   protected edit(expense?: Expense): void {
     void this.router.navigate(expense ? ['/gastos', expense.id] : ['/gastos', 'nuevo'], { queryParamsHandling: 'preserve' });
   }
+
+  /** Opens the create page prefilled from `expense`; the list's filter and sort ride along, `copy` is added to them. */
+  protected copy(expense: Expense): void {
+    void this.router.navigate(['/gastos', 'nuevo'], { queryParams: { copy: expense.id }, queryParamsHandling: 'merge' });
+  }
 }

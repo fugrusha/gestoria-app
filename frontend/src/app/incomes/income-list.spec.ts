@@ -243,6 +243,37 @@ describe('IncomeList', () => {
       expect(router().url).toBe('/ingresos/2?q=beta&sort=base_amount&dir=asc');
     });
 
+    it('goes to the create page with the id of the row as copy, and Add still opens an empty one', async () => {
+      await flushRows(await open(), [income('7', { invoice_number: 'B-7' })]);
+
+      await (await loader.getHarness(MatButtonHarness.with({ selector: '[aria-label="Copy income record B-7"]' }))).click();
+      await settle();
+
+      expect(router().url).toBe('/ingresos/nuevo?copy=7');
+      expect(document.querySelector('mat-dialog-container')).toBeNull();
+
+      await router().navigateByUrl('/');
+      await clickAdd(/Add income record$/);
+      expect(router().url).toBe('/ingresos/nuevo');
+    });
+
+    it('carries the filter and the sort to the copy page beside the copy id', async () => {
+      await flushRows(await open(), [
+        income('1', { client_name: 'Acme SL', base_amount: '5.00' }),
+        income('2', { client_name: 'Beta SA', invoice_number: 'B-2', base_amount: '9.00' }),
+      ]);
+      await (await loader.getHarness(MatInputHarness)).setValue('beta');
+      await settle();
+
+      await (await loader.getHarness(MatButtonHarness.with({ selector: '[aria-label="Copy income record B-2"]' }))).click();
+      await settle();
+
+      const url = new URL(router().url, 'http://x');
+      expect(url.pathname).toBe('/ingresos/nuevo');
+      expect(url.searchParams.get('copy')).toBe('2');
+      expect(url.searchParams.get('q')).toBe('beta');
+    });
+
     it('shows a list opened with a filter and a sort in the address as the address says', async () => {
       await router().navigateByUrl('/?q=beta&sort=client_name&dir=desc');
       await flushRows(await open(), [income('1', { client_name: 'Acme SL' }), income('2', { client_name: 'Beta SA' }), income('3', { client_name: 'Beta Two' })]);

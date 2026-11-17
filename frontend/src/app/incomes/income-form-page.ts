@@ -8,7 +8,7 @@ import { Income, IncomesData } from './incomes-data';
 /**
  * `/ingresos/nuevo` and `/ingresos/:id`: the create and edit page of an income. It loads the income by its id
  * (so a deep link or a reload works), shows the form once it is there, and goes back to the list after a save or
- * a cancel. Rendered under `EntityGate`, so an entity is always selected.
+ * a cancel. `/ingresos/nuevo?copy=<id>` is the create page prefilled from that income. Rendered under `EntityGate`, so an entity is always selected.
  */
 @Component({
   selector: 'app-income-form-page',
@@ -21,7 +21,7 @@ export class IncomeFormPage extends LedgerFormPage<Income> {
   protected readonly listPath = '/ingresos';
   protected readonly item = this.data.item(
     () => this.entityId(),
-    () => this.id(),
+    () => this.sourceId(),
   );
 
   private readonly form = viewChild(IncomeForm);

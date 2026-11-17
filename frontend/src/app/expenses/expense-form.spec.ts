@@ -46,6 +46,8 @@ async function settle(): Promise<void> {
 interface FormInputs {
   entityId: string;
   expense?: Expense;
+  /** The gasto a new one is copied from; the form is still a create form. */
+  copyOf?: Expense;
 }
 
 describe('ExpenseForm', () => {
@@ -69,6 +71,9 @@ describe('ExpenseForm', () => {
     fixture.componentRef.setInput('entityId', data.entityId);
     if (data.expense) {
       fixture.componentRef.setInput('expense', data.expense);
+    }
+    if (data.copyOf) {
+      fixture.componentRef.setInput('copyOf', data.copyOf);
     }
     fixture.componentInstance.saved.subscribe(saved$);
     fixture.componentInstance.cancelled.subscribe(cancelled);
@@ -948,6 +953,206 @@ describe('ExpenseForm', () => {
       expect('asset' in req.request.body).toBe(false);
       req.flush(saved, { status: 201, statusText: 'Created' });
       await settle();
+    });
+  });
+
+  describe('copying', () => {
+    // a gasto from an earlier quarter with every optional field set, an asset and a link to a contact
+    const source: Expense = {
+      ...saved,
+      id: 'x9',
+      category: '629',
+      provider_name: 'Telefónica',
+      provider_tax_id: 'A82018474',
+      provider_country: 'ES',
+      invoice_number: 'FT-2026-114',
+      invoice_type: 'F1',
+      description: 'Mobile line',
+      expense_date: '2026-02-10',
+      base_amount: '60.00',
+      iva_rate: '21.00',
+      deductible_percentage: '100.00',
+      operation_type: 'taxable',
+      asset_id: 'a1',
+      contact_id: 'c1',
+    };
+    const toggle = () => loader.getHarnessOrNull(MatCheckboxHarness.with({ label: /amortized/i }));
+    const post = () => backend.expectOne({ method: 'POST', url: '/api/v1/entities/e1/expenses' });
+    const hasChanges = () => fixture.componentInstance.hasChanges();
+
+    // today is pinned so "today's date" does not depend on when the suite runs
+    beforeEach(() => {
+      vi.useFakeTimers({ toFake: ['Date'] });
+      vi.setSystemTime(new Date('2026-06-15T12:00:00Z'));
+    });
+    afterEach(() => vi.useRealTimers());
+
+    it('shows the source values with today\'s date and a blank invoice number, and is a create form', async () => {
+      await open({ entityId: 'e1', copyOf: source });
+
+      expect(await (await select(/^Category/)).getValueText()).toMatch(/^629\./);
+      expect(await (await input(/^Provider$/)).getValue()).toBe('Telefónica');
+      expect(await (await input(/^Provider tax id/)).getValue()).toBe('A82018474');
+      expect(await (await select(/^Provider country/)).getValueText()).toBe('Spain');
+      expect(await (await select(/^Invoice type/)).getValueText()).toBe('Full invoice (F1)');
+      expect(await (await input(/^Description/)).getValue()).toBe('Mobile line');
+      expect(await (await input(/^Base amount/)).getValue()).toBe('60.00');
+      expect(await (await input(/^IVA rate/)).getValue()).toBe('21.00');
+      expect(await (await input(/^Deductible/)).getValue()).toBe('100.00');
+      expect(await (await select(/^Operation type/)).getValueText()).toBe('Taxable');
+      expect(await (await input(/^Invoice number/)).getValue()).toBe('');
+      expect(await (await input(/^Date/)).getValue()).toBe('2026-06-15');
+      // a create form, not the edit page of a gasto with an asset: no note about one, no Copy button
+      expect((fixture.nativeElement as HTMLElement).textContent).not.toContain('through its amortization');
+      expect(await loader.getAllHarnesses(MatButtonHarness.with({ text: /Copy$/ }))).toHaveLength(0);
+    });
+
+    it('creates with a POST of the copied values and the contact link, without invoice number or asset', async () => {
+      await open({ entityId: 'e1', copyOf: source });
+      await save();
+
+      const req = post();
+      expect(req.request.body).toEqual({
+        category: '629',
+        provider_name: 'Telefónica',
+        provider_tax_id: 'A82018474',
+        provider_country: 'ES',
+        description: 'Mobile line',
+        expense_date: '2026-06-15',
+        base_amount: '60.00',
+        invoice_type: 'F1',
+        iva_rate: '21.00',
+        deductible_percentage: '100.00',
+        operation_type: 'taxable',
+        contact_id: 'c1',
+      });
+      req.flush({ ...saved, id: 'new' }, { status: 201, statusText: 'Created' });
+      await settle();
+      expect(saved$).toHaveBeenCalled();
+    });
+
+    it('starts without amortization though the source had an asset, and asks for it afresh when chosen', async () => {
+      await open({ entityId: 'e1', copyOf: source });
+      expect(await (await toggle())?.isChecked()).toBe(false);
+      expect(await formFieldOrNull(/^Annual amortization/)).toBeNull();
+
+      await (await toggle())?.check();
+      expect(await (await input(/^Annual amortization/)).getValue()).toBe('');
+      expect(await (await select(/^Amortization method/)).getValueText()).toBe('Monthly');
+      // the start follows the copy's date, not the source's
+      expect(await (await input(/^Start of depreciation/)).getValue()).toBe('2026-06-15');
+      await (await input(/^Date/)).setValue('2026-06-20');
+      expect(await (await input(/^Start of depreciation/)).getValue()).toBe('2026-06-20');
+    });
+
+    it('sends an asset only when the user chose one and gave the annual amount', async () => {
+      await open({ entityId: 'e1', copyOf: source });
+      await (await toggle())?.check();
+      await (await input(/^Annual amortization/)).setValue('20');
+      await save();
+
+      const req = post();
+      expect(req.request.body.asset).toEqual({
+        annual_amortization_amount: '20',
+        amortization_method: 'monthly',
+        acquisition_date: '2026-06-15',
+      });
+      req.flush({ ...saved, id: 'new' }, { status: 201, statusText: 'Created' });
+      await settle();
+    });
+
+    it('does not offer the amortized choice once the deductible percentage is below 100', async () => {
+      await open({ entityId: 'e1', copyOf: source });
+      expect(await toggle()).not.toBeNull();
+
+      await (await input(/^Deductible/)).setValue('50');
+
+      expect(await toggle()).toBeNull();
+    });
+
+    it('does not offer the amortized choice for a source in an amortization account', async () => {
+      await open({ entityId: 'e1', copyOf: { ...source, category: '681', asset_id: null } });
+
+      expect(await toggle()).toBeNull();
+      expect((fixture.nativeElement as HTMLElement).querySelector('.amortize-note')?.textContent).toContain('amortization account');
+    });
+
+    it('sends no link when the source had none because its contact was deleted', async () => {
+      await open({ entityId: 'e1', copyOf: { ...source, contact_id: null } });
+      await save();
+
+      const req = post();
+      expect(req.request.body).not.toHaveProperty('contact_id');
+      req.flush({ ...saved, id: 'new' }, { status: 201, statusText: 'Created' });
+      await settle();
+    });
+
+    it('is not an unsaved change until the user types, and then it is', async () => {
+      await open({ entityId: 'e1', copyOf: source });
+      expect(hasChanges()).toBe(false);
+
+      await (await input(/^Base amount/)).setValue('70.00');
+      expect(hasChanges()).toBe(true);
+    });
+
+    it('does not submit when a required field is emptied', async () => {
+      await open({ entityId: 'e1', copyOf: source });
+      await (await input(/^Provider$/)).setValue('');
+      await save();
+
+      expect(await (await formField(/^Provider$/)).getTextErrors()).toEqual(['Provider is required']);
+      backend.expectNone(() => true);
+    });
+
+    it('stays open with the input intact when the backend rejects a country that disagrees with the tax id', async () => {
+      await open({ entityId: 'e1', copyOf: source });
+      const country = await select(/^Provider country/);
+      await country.open();
+      await country.clickOptions({ text: 'Ireland' });
+      await save();
+
+      post().flush({ detail: 'provider_tax_id must start with IE' }, { status: 422, statusText: 'Unprocessable' });
+      await settle();
+      await fixture.whenStable();
+
+      expect((fixture.nativeElement as HTMLElement).querySelector('[role=alert]')?.textContent).toContain('must start with IE');
+      expect(saved$).not.toHaveBeenCalled();
+      expect(await (await input(/^Provider$/)).getValue()).toBe('Telefónica');
+      expect(await (await select(/^Provider country/)).getValueText()).toBe('Ireland');
+    });
+
+    describe('the Copy button of the edit page', () => {
+      it('asks the page for a copy, also for a gasto with an asset and with typed changes, and sends nothing', async () => {
+        await open({ entityId: 'e1', expense: source });
+        const requested = vi.fn();
+        fixture.componentInstance.copyRequested.subscribe(requested);
+        await (await input(/^Base amount/)).setValue('70.00');
+
+        const copy = await loader.getHarness(MatButtonHarness.with({ text: /Copy$/ }));
+        expect(await copy.isDisabled()).toBe(false);
+        await copy.click();
+
+        expect(requested).toHaveBeenCalledTimes(1);
+        backend.expectNone(() => true);
+      });
+    });
+
+    describe('in Spanish', () => {
+      beforeEach(() => localStorage.removeItem(LOCALE_KEY));
+
+      it('words the Copy button of the edit page in Spanish', async () => {
+        await open({ entityId: 'e1', expense: source });
+
+        expect(await loader.getAllHarnesses(MatButtonHarness.with({ text: /Copiar$/ }))).toHaveLength(1);
+      });
+
+      it('shows a copy with the Spanish labels and today\'s date', async () => {
+        await open({ entityId: 'e1', copyOf: source });
+
+        expect(await (await input(/^Proveedor$/)).getValue()).toBe('Telefónica');
+        expect(await (await input(/^Número de factura/)).getValue()).toBe('');
+        expect(await (await input(/^Fecha/)).getValue()).toBe('2026-06-15');
+      });
     });
   });
 

@@ -12,5 +12,7 @@
   [rowLabel]="rowLabel"
   [deleteMessage]="deleteMessage"
   (add)="edit()"
+  [copyable]="true"
   (edit)="edit($event)"
+  (copy)="copy($event)"
 />

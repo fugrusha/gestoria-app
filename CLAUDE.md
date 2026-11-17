@@ -358,7 +358,10 @@ deliberately not abstracted. `LedgerTable` only emits `add` / `edit`. Its opt-in
 filter and sort in the address (`q`, `sort`, `dir`; written with `replaceUrl` so typing fills no history, the
 default sort writes nothing, an unknown column or direction reads as the default, `dir=none` is a cleared sort),
 so a list reached again from a form shows as it was left. Ingresos and gastos turn it on; it injects the router
-optionally, so the other lists and their specs need none. `deleteErrors` maps an HTTP status to a
+optionally, so the other lists and their specs need none. Its opt-in `copyable` input (default false) adds a
+`content_copy` icon button between edit and delete, named with `ledger.copy` and the row label, and a `copy` output;
+ingresos and gastos set it and navigate to `/nuevo` with `queryParams: { copy: row.id }` merged into the list's query
+(contactos and bienes do not). `deleteErrors` maps an HTTP status to a
 translation key shown when a delete fails with it (gastos use it for the 409 of a gasto that has an
 asset). The create gasto form has an "amortized" choice that sends the nested `asset`; it is
 offered only while the gasto is taxable, 100 % deductible and outside the amortization accounts (680-682), mirroring
@@ -377,7 +380,25 @@ not copied. A save returns to the list with `queryParamsHandling: 'preserve'`; C
 navigations, so the guard asks "Leave without saving?" (`ConfirmDialog`, Cancel focused) when `hasChanges()` is true:
 the Signal Form's `dirty()` or a picked contact. What the form filled in itself (the number suggestion, the category,
 a legal mention, the start of depreciation) is not a change, and `dirty()` stays true once typed in even if the value
-is retyped. A `leaving` flag set by a save or an entity switch lets the guard through. The page is pinned to the
+is retyped.
+
+**Copying** an ingreso or gasto is the create route with `?copy=<id>`: `LedgerFormPage` reads `copy` into `copySource`
+(empty reads as absent, ignored when there is an `:id`), `sourceId = id ?? copySource` is what a ledger's page passes to
+`item(...)`, and `seed` is the loaded row when copying, so a copy shows the same loading, not-found (another entity's
+row, a malformed id) and retry states as an edit page. `editing` and `row` stay edit-only: the form takes the source as
+a second input, `copyOf`, and stays a create form (`editing()` false), so the number suggestion, the omitted optional
+fields, the "amortized" choice (off, nothing of the source's asset read) and the `POST` all apply unchanged; only
+`initial()` differs (an ingreso's number blank for the suggestion and its date today, a gasto's date today and its
+provider invoice number blank; `issued_at` is never in the form). Today is `todayIso()` in `core/dates.ts`, the local
+date, not `toISOString()`'s UTC one. `contactId` is a `linkedSignal` seeded from the source's `contact_id` while
+`contactPicked` stays false, so an untouched copy has no unsaved changes. A copy's `copy` parameter is removed on every
+way out (`onSaved`, `onCancelled` and the back and not-found links of `LedgerFormFrame` navigate with
+`queryParams: { copy: null }` and `queryParamsHandling: 'merge'`; an entity switch goes to the bare list path), or the
+list's next "Add", which preserves the query, would open a copy nobody asked for. The edit page's Copy button is emitted
+by the form (`copyRequested`) and done by the page (`copyThis()`): it leaves the edit route, so the guard asks first
+when there is typed input, and the copy is made from the stored row, not from what was typed. A spec that opens a copy
+answers the source's `GET` with a plain `settle()`, not `whenStable()`, because the form it creates asks for the
+contacts (and, for an ingreso, the number suggestion) straight away. See `openspec/changes/copy-ledger-entry/`. A `leaving` flag set by a save or an entity switch lets the guard through. The page is pinned to the
 entity it was opened under: switching the selected entity does not reload the row under the new one, it returns to
 the list (`replaceUrl`, no confirmation, the typed input is dropped on purpose). Closing the tab is not intercepted
 and there are no drafts. The form specs (`*-form.spec.ts`) drive the form with `setInput`; the page specs

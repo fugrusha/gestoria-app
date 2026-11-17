@@ -42,9 +42,9 @@ const NO_DIRECTION = 'none';
 /**
  * The list screen every ledger shares: page header with an add button, the loading /
  * error / not-found / empty / table states, a text filter, sortable columns, and edit
- * and delete buttons per row. A ledger supplies its rows, columns and wording; opening
- * its create / edit dialog (and reloading after a save) is up to the page, via `add` and
- * `edit`. Deleting is handled here: confirm, `remove`, reload, and a snackbar on failure.
+ * and delete buttons per row (and a copy button when `copyable`). A ledger supplies its rows, columns and
+ * wording; opening its create / edit form (and reloading after a save) is up to the page, via `add`,
+ * `edit` and `copy`. Deleting is handled here: confirm, `remove`, reload, and a snackbar on failure.
  */
 @Component({
   selector: 'app-ledger-table',
@@ -105,8 +105,12 @@ export class LedgerTable<T extends { id: string }> {
    */
   readonly urlState = input(false);
 
+  /** Offer a Copy button on each row (between edit and delete). Only ingresos and gastos use it. */
+  readonly copyable = input(false);
+
   readonly add = output<void>();
   readonly edit = output<T>();
+  readonly copy = output<T>();
 
   protected readonly filter = signal('');
   private readonly chosenSort = signal<Sort | undefined>(undefined);

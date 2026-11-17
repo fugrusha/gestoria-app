@@ -12,7 +12,7 @@ import { Contact } from '../contacts/contacts-data';
 import { ContactPicker } from '../contacts/contact-picker';
 import { AccountLabelPipe, groupAccounts } from '../core/accounts';
 import { ConfirmDialog, ConfirmDialogData } from '../core/confirm-dialog';
-import { formatDate } from '../core/dates';
+import { formatDate, todayIso } from '../core/dates';
 import { DYNAMIC_SUBSCRIPT } from '../core/form-field-defaults';
 import { countryOptions, vatPrefix } from '../core/countries';
 import { httpErrorMessage } from '../core/http-error';
@@ -33,8 +33,8 @@ const DEFAULT_CATEGORY: IncomeCategory = '705';
 
 /**
  * The create / edit form of an income, shown by `IncomeFormPage`. Give it the entity and, to edit, the
- * stored income; it reports `saved` (with what the backend returned) or `cancelled` and leaves navigation
- * to the page. The model is built from those inputs, so the page renders it only once the income is loaded.
+ * stored income (or, to copy, `copyOf`); it reports `saved` (with what the backend returned), `cancelled` or
+ * `copyRequested` and leaves navigation to the page. The model is built from those inputs, so the page renders it only once the income is loaded.
  */
 @Component({
   selector: 'app-income-form',
@@ -58,6 +58,13 @@ export class IncomeForm {
   readonly entityId = input.required<string>();
   /** Present when editing; absent when creating. */
   readonly income = input<Income>();
+  /**
+   * The income a new one is copied from. The form is still a create form (`editing` stays false), so the number
+   * is suggested and the request is a POST; only the starting values come from this income.
+   */
+  readonly copyOf = input<Income>();
+  /** Asks the page to open a copy of the income being edited. */
+  readonly copyRequested = output<void>();
 
   readonly saved = output<Income>();
   readonly cancelled = output<void>();
@@ -147,8 +154,11 @@ export class IncomeForm {
     });
   }
 
-  /** The contact picked when creating; the income keeps its own copy of the values and only points back. */
-  private readonly contactId = signal<string | undefined>(undefined);
+  /**
+   * The contact picked when creating, or the one the copied income pointed at; the income keeps its own copy of
+   * the values and only points back. A contact deleted since leaves the source with no link, so none is sent.
+   */
+  private readonly contactId = linkedSignal<string | undefined>(() => this.copyOf()?.contact_id ?? undefined);
 
   protected pick(contact: Contact): void {
     this.contactId.set(contact.id);
@@ -195,6 +205,10 @@ export class IncomeForm {
 
   protected cancel(): void {
     this.cancelled.emit();
+  }
+
+  protected copy(): void {
+    this.copyRequested.emit();
   }
 
   /** The PDF is made by the backend from the saved income; fetched here so the bearer token goes along. */
@@ -283,10 +297,13 @@ export class IncomeForm {
   }
 
   private initial() {
-    const income = this.income();
+    // An income being edited starts from itself. A copy starts from its source, except for the invoice number
+    // (the next one is suggested) and the issue date (today); `issued_at` is never part of the form.
+    const income = this.income() ?? this.copyOf();
+    const copying = this.income() === undefined && this.copyOf() !== undefined;
     return {
-      invoiceNumber: income?.invoice_number ?? '',
-      issueDate: income?.issue_date ?? '',
+      invoiceNumber: copying ? '' : (income?.invoice_number ?? ''),
+      issueDate: copying ? todayIso() : (income?.issue_date ?? ''),
       clientName: income?.client_name ?? '',
       clientTaxId: income?.client_tax_id ?? '',
       clientCountry: income?.client_country ?? '',

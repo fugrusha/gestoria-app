@@ -12,6 +12,7 @@ import { MatInputHarness } from '@angular/material/input/testing';
 import { Router, provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { Contact } from '../contacts/contacts-data';
+import { todayIso } from '../core/dates';
 import { EntityContext, LegalEntity } from '../core/entity-context';
 import { LOCALE_KEY } from '../core/storage-keys';
 import { TokenStore } from '../core/token-store';
@@ -408,6 +409,226 @@ describe('ExpenseFormPage', () => {
     });
   });
 
+  describe('copying a gasto', () => {
+    /**
+     * The source of a copy, answered like an edit page's row. Not `answerItem`: that waits for pending requests,
+     * and the form this answer makes asks for the contacts straight away.
+     */
+    async function answerSource(expense: Expense = stored): Promise<void> {
+      backend.expectOne('/api/v1/entities/a/expenses/x1').flush(expense);
+      await settle();
+    }
+    /** The copy page loads the source like an edit page does, and only then makes its form. */
+    async function openCopy(query = '', source: Expense = stored): Promise<void> {
+      await visit(`/gastos/nuevo?copy=x1${query}`);
+      await answerSource(source);
+      await answerCreate();
+    }
+    const links = () => [...(fixture.nativeElement as HTMLElement).querySelectorAll('a')].map((a) => a.getAttribute('href'));
+    const copyButton = () => loader.getHarness(MatButtonHarness.with({ text: /Copy$/ }));
+
+    it('loads the source by its id, so a link or a reload shows the prefilled form without the list', async () => {
+      await openCopy();
+
+      expect(text()).toContain('Copy expense');
+      expect(text()).not.toContain('New expense');
+      expect(await (await field(/^Provider$/)).getValue()).toBe('Landlord SL');
+      expect(await (await field(/^Base amount/)).getValue()).toBe('1234.50');
+      // a copy is a new gasto: today's date, not the source's
+      expect(await (await field(/^Date/)).getValue()).toBe(todayIso());
+    });
+
+    it('shows a loading state and neither a form nor a request for contacts until the source arrives', async () => {
+      await visit('/gastos/nuevo?copy=x1');
+
+      expect(fixture.nativeElement.querySelector('mat-spinner')).not.toBeNull();
+      expect(fixture.nativeElement.querySelector('form')).toBeNull();
+      expect(text()).toContain('Copy expense');
+      backend.expectNone('/api/v1/entities/a/contacts');
+      await answerSource();
+      await answerCreate();
+      expect(fixture.nativeElement.querySelector('mat-spinner')).toBeNull();
+      expect(fixture.nativeElement.querySelector('form')).not.toBeNull();
+    });
+
+    it.each([
+      [404, 'a source of another entity'],
+      [422, 'a malformed id'],
+    ])('shows not-found and no form when the source answers %s (%s), with a way back that drops copy', async (status) => {
+      await visit('/gastos/nuevo?copy=nope&q=land');
+      backend.expectOne('/api/v1/entities/a/expenses/nope').flush({ detail: 'x' }, { status, statusText: 'Failed' });
+      await settle();
+      await fixture.whenStable();
+
+      expect(text()).toContain('This record was not found');
+      expect(fixture.nativeElement.querySelector('form')).toBeNull();
+      expect(links()).toContain('/gastos?q=land');
+      expect(links().some((href) => href?.includes('copy'))).toBe(false);
+    });
+
+    it('shows an error with a retry on any other failure, and the prefilled form once the retry succeeds', async () => {
+      await visit('/gastos/nuevo?copy=x1');
+      backend.expectOne('/api/v1/entities/a/expenses/x1').flush({}, { status: 500, statusText: 'Server Error' });
+      await settle();
+      await fixture.whenStable();
+
+      expect(text()).toContain('This record could not be loaded');
+      expect(fixture.nativeElement.querySelector('form')).toBeNull();
+
+      await press(button('Retry'));
+      await answerSource();
+      await answerCreate();
+      expect(await (await field(/^Provider$/)).getValue()).toBe('Landlord SL');
+    });
+
+    it('reads an empty copy as no copy: an empty create form that asks for no gasto', async () => {
+      await visit('/gastos/nuevo?copy=');
+      await answerCreate();
+
+      expect(text()).toContain('New expense');
+      expect(await (await field(/^Provider$/)).getValue()).toBe('');
+    });
+
+    it('ignores copy on an edit page, which shows the stored gasto for editing', async () => {
+      await visit('/gastos/x1?copy=other');
+      await answerItem();
+
+      expect(text()).toContain('Edit expense');
+      expect(await (await field(/^Date/)).getValue()).toBe('2026-03-31');
+    });
+
+    it('has a way back to the list that keeps its query and drops copy', async () => {
+      await openCopy('&q=land');
+
+      const back = [...(fixture.nativeElement as HTMLElement).querySelectorAll('a.back-link')];
+      expect(back).toHaveLength(1);
+      expect(back[0].getAttribute('href')).toBe('/gastos?q=land');
+    });
+
+    it('copies a gasto that has an asset without the asset: no note about one and the amortized choice off', async () => {
+      await openCopy('', { ...stored, asset_id: 'a1' });
+
+      expect(text()).toContain('Copy expense');
+      expect(text()).not.toContain('through its amortization');
+      expect(text()).toContain('This purchase is amortized');
+      expect(await loader.getAllHarnesses(MatFormFieldHarness.with({ floatingLabelText: /^Annual amortization/ }))).toHaveLength(0);
+    });
+
+    it('saves a new gasto, returns to the list with its filter and without copy, and the list shows both', async () => {
+      await openCopy('&q=land');
+
+      await press(button('Save'));
+      const post = backend.expectOne({ method: 'POST', url: '/api/v1/entities/a/expenses' });
+      expect(post.request.body).toMatchObject({ provider_name: 'Landlord SL', expense_date: todayIso(), base_amount: '1234.50' });
+      const added = { ...stored, id: 'x2', provider_name: 'Landlord SL (new)', expense_date: todayIso() };
+      post.flush(added, { status: 201, statusText: 'Created' });
+      await settle();
+
+      await answerList([stored, added]);
+      expect(await hasDialog()).toBe(false);
+      expect(router().url).toBe('/gastos?q=land');
+      expect(text()).toContain('Landlord SL (new)');
+    });
+
+    it('leaves nothing of the copy in the list, so its Add opens an empty form', async () => {
+      await openCopy();
+      await press(button('Save'));
+      const added = { ...stored, id: 'x2' };
+      backend.expectOne({ method: 'POST', url: '/api/v1/entities/a/expenses' }).flush(added, { status: 201, statusText: 'Created' });
+      await settle();
+      await answerList([stored, added]);
+      expect(router().url).toBe('/gastos');
+
+      await press(loader.getHarness(MatButtonHarness.with({ text: /Add expense$/ })));
+
+      expect(router().url).toBe('/gastos/nuevo');
+      await answerCreate();
+      expect(text()).toContain('New expense');
+      expect(await (await field(/^Provider$/)).getValue()).toBe('');
+    });
+
+    it('cancels without asking when nothing was typed, and sends no request that creates or changes', async () => {
+      await openCopy('&q=land');
+
+      await press(button('Cancel'));
+
+      expect(await hasDialog()).toBe(false);
+      expect(router().url).toBe('/gastos?q=land');
+      backend.expectNone((request) => request.method !== 'GET');
+      await answerList();
+    });
+
+    it('asks first when Cancel is used after typing, and leaves without copy when confirmed', async () => {
+      await openCopy('&q=land');
+      await (await field(/^Base amount/)).setValue('99.00');
+
+      await press(button('Cancel'));
+      expect(await dialogText()).toContain('Leave without saving?');
+      expect(router().url).toBe('/gastos/nuevo?copy=x1&q=land');
+
+      await pressDialog('Leave');
+      expect(router().url).toBe('/gastos?q=land');
+      backend.expectNone((request) => request.method !== 'GET');
+      await answerList();
+    });
+
+    it('goes to the list of the new entity, without copy and without asking, when the entity is switched', async () => {
+      await openCopy('&q=land');
+      await (await field(/^Base amount/)).setValue('99.00');
+
+      TestBed.inject(EntityContext).select('b');
+      await settle();
+
+      expect(router().url).toBe('/gastos');
+      expect(await hasDialog()).toBe(false);
+      await answerList([], 'b');
+    });
+
+    describe('from the edit page', () => {
+      it('opens the copy of the stored gasto, keeping the list query', async () => {
+        await visit('/gastos/x1?q=land');
+        await answerItem();
+
+        await press(copyButton());
+
+        expect(await hasDialog()).toBe(false);
+        expect(router().url).toBe('/gastos/nuevo?q=land&copy=x1');
+        await answerSource();
+        await answerCreate();
+        expect(text()).toContain('Copy expense');
+        expect(await (await field(/^Provider$/)).getValue()).toBe('Landlord SL');
+      });
+
+      it('asks before leaving when changes were typed, and then copies what is stored, not what was typed', async () => {
+        await visit('/gastos/x1');
+        await answerItem();
+        await (await field(/^Provider$/)).setValue('Changed SL');
+
+        await press(copyButton());
+        expect(await dialogText()).toContain('Leave without saving?');
+        expect(router().url).toBe('/gastos/x1');
+
+        await pressDialog('Leave');
+        await answerSource();
+        await answerCreate();
+        expect(router().url).toBe('/gastos/nuevo?copy=x1');
+        expect(await (await field(/^Provider$/)).getValue()).toBe('Landlord SL');
+      });
+
+      it('stays on the edit page with the input intact when that confirmation is declined', async () => {
+        await visit('/gastos/x1');
+        await answerItem();
+        await (await field(/^Provider$/)).setValue('Changed SL');
+
+        await press(copyButton());
+        await pressDialog('Cancel');
+
+        expect(router().url).toBe('/gastos/x1');
+        expect(await (await field(/^Provider$/)).getValue()).toBe('Changed SL');
+      });
+    });
+  });
+
   describe('switching legal entity', () => {
     it('goes to the list of the new entity from an edit page, without loading the row under the new entity', async () => {
       await visit('/gastos/x1?q=land');
@@ -465,6 +686,16 @@ describe('ExpenseFormPage', () => {
 
   describe('in Spanish', () => {
     beforeEach(() => localStorage.removeItem(LOCALE_KEY));
+
+    it('titles a copy page in Spanish', async () => {
+      await visit('/gastos/nuevo?copy=x1');
+      backend.expectOne('/api/v1/entities/a/expenses/x1').flush(stored);
+      await settle();
+      await answerCreate();
+
+      expect(text()).toContain('Copiar gasto');
+      expect(text()).not.toContain('Nuevo gasto');
+    });
 
     it('titles the create page, the edit page and the confirmation in Spanish', async () => {
       await visit('/gastos/nuevo');

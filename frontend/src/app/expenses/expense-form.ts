@@ -3,6 +3,7 @@ import { form, FormField, required, submit, validate } from '@angular/forms/sign
 import { MatButtonModule } from '@angular/material/button';
 import { MatCheckboxModule } from '@angular/material/checkbox';
 import { MatFormFieldModule } from '@angular/material/form-field';
+import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
 import { amortizationMethodValues, expenseCategoryValues, invoiceTypeValues, operationTypeValues } from '../api/schema';
@@ -10,6 +11,7 @@ import { Contact } from '../contacts/contacts-data';
 import { ContactPicker } from '../contacts/contact-picker';
 import { AMORTIZATION_CATEGORIES, AccountLabelPipe, groupAccounts } from '../core/accounts';
 import { countryOptions, vatPrefix } from '../core/countries';
+import { todayIso } from '../core/dates';
 import { DYNAMIC_SUBSCRIPT } from '../core/form-field-defaults';
 import { httpErrorMessage } from '../core/http-error';
 import { I18n } from '../core/i18n';
@@ -26,12 +28,13 @@ type AmortizationMethod = NonNullable<NonNullable<ExpenseInput['asset']>['amorti
 
 /**
  * The create / edit form of a gasto, shown by `ExpenseFormPage`. Give it the entity and, to edit, the stored
- * gasto; it reports `saved` (with what the backend returned) or `cancelled` and leaves navigation to the page.
+ * gasto (or, to copy, `copyOf`); it reports `saved` (with what the backend returned), `cancelled` or
+ * `copyRequested` and leaves navigation to the page.
  * The model is built from those inputs, so the page renders it only once the gasto is loaded.
  */
 @Component({
   selector: 'app-expense-form',
-  imports: [AccountLabelPipe, ContactPicker, FormField, MatButtonModule, MatCheckboxModule, MatFormFieldModule, MatInputModule, MatSelectModule, TranslatePipe],
+  imports: [AccountLabelPipe, ContactPicker, FormField, MatButtonModule, MatCheckboxModule, MatFormFieldModule, MatIconModule, MatInputModule, MatSelectModule, TranslatePipe],
   providers: [DYNAMIC_SUBSCRIPT],
   templateUrl: './expense-form.html',
   styleUrl: './expense-form.scss',
@@ -40,6 +43,13 @@ export class ExpenseForm {
   readonly entityId = input.required<string>();
   /** Present when editing; absent when creating. */
   readonly expense = input<Expense>();
+  /**
+   * The gasto a new one is copied from. The form is still a create form (`editing` stays false), so the amortized
+   * choice starts off and the request is a POST; only the starting values come from this gasto.
+   */
+  readonly copyOf = input<Expense>();
+  /** Asks the page to open a copy of the gasto being edited. */
+  readonly copyRequested = output<void>();
 
   readonly saved = output<Expense>();
   readonly cancelled = output<void>();
@@ -148,8 +158,11 @@ export class ExpenseForm {
     });
   }
 
-  /** The contact picked when creating; the gasto keeps its own copy of the values and only points back. */
-  private readonly contactId = signal<string | undefined>(undefined);
+  /**
+   * The contact picked when creating, or the one the copied gasto pointed at; the gasto keeps its own copy of the
+   * values and only points back. A contact deleted since leaves the source with no link, so none is sent.
+   */
+  private readonly contactId = linkedSignal<string | undefined>(() => this.copyOf()?.contact_id ?? undefined);
 
   protected pick(contact: Contact): void {
     this.contactId.set(contact.id);
@@ -197,17 +210,24 @@ export class ExpenseForm {
     this.cancelled.emit();
   }
 
+  protected copy(): void {
+    this.copyRequested.emit();
+  }
+
   private initial() {
-    const expense = this.expense();
+    // A gasto being edited starts from itself. A copy starts from its source, except for the date (today) and the
+    // provider's invoice number (blank); amortization is never carried over (`amortize` is off, no asset is read).
+    const expense = this.expense() ?? this.copyOf();
+    const copying = this.expense() === undefined && this.copyOf() !== undefined;
     return {
       category: expense?.category ?? '',
       providerName: expense?.provider_name ?? '',
       providerTaxId: expense?.provider_tax_id ?? '',
       providerCountry: expense?.provider_country ?? '',
-      invoiceNumber: expense?.invoice_number ?? '',
+      invoiceNumber: copying ? '' : (expense?.invoice_number ?? ''),
       invoiceType: (expense?.invoice_type ?? 'F1') as InvoiceType,
       description: expense?.description ?? '',
-      expenseDate: expense?.expense_date ?? '',
+      expenseDate: copying ? todayIso() : (expense?.expense_date ?? ''),
       baseAmount: expense?.base_amount ?? '',
       ivaRate: expense?.iva_rate ?? '',
       deductiblePercentage: expense?.deductible_percentage ?? '',

@@ -8,14 +8,14 @@ import { TranslatePipe } from './translate.pipe';
 
 /**
  * What every ledger form page has around its form: a link back to the list (the list's filter and sort stay in
- * the address), the heading, and the loading, not-found and error states. The form is projected and the page
+ * the address, a `copy` does not), the heading, and the loading, not-found and error states. The form is projected and the page
  * puts it inside an `@if (view() === 'ready')`, so it is only created once the row it edits is there.
  */
 @Component({
   selector: 'app-ledger-form-frame',
   imports: [MatButtonModule, MatIconModule, MatProgressSpinnerModule, RouterLink, TranslatePipe],
   template: `
-    <a class="back-link" mat-button [routerLink]="listPath()" queryParamsHandling="preserve">
+    <a class="back-link" mat-button [routerLink]="listPath()" [queryParams]="withoutCopy" queryParamsHandling="merge">
       <mat-icon aria-hidden="true">arrow_back</mat-icon>{{ 'ledger.form.backToList' | t }}
     </a>
     <h1>{{ title() }}</h1>
@@ -27,7 +27,7 @@ import { TranslatePipe } from './translate.pipe';
       @case ('not-found') {
         <div class="state">
           <p role="alert">{{ 'ledger.form.notFound' | t }}</p>
-          <a mat-flat-button [routerLink]="listPath()" queryParamsHandling="preserve">{{ 'ledger.form.backToList' | t }}</a>
+          <a mat-flat-button [routerLink]="listPath()" [queryParams]="withoutCopy" queryParamsHandling="merge">{{ 'ledger.form.backToList' | t }}</a>
         </div>
       }
       @case ('error') {
@@ -62,4 +62,6 @@ export class LedgerFormFrame {
   /** The ledger's list, e.g. `/ingresos`. */
   readonly listPath = input.required<string>();
   readonly retry = output<void>();
+  /** The way back keeps the list's filter and sort but never `copy` (a `null` removes it from the merge). */
+  protected readonly withoutCopy = { copy: null };
 }

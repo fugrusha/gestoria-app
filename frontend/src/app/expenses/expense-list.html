@@ -13,5 +13,7 @@
   [deleteMessage]="deleteMessage"
   [deleteErrors]="deleteErrors"
   (add)="edit()"
+  [copyable]="true"
   (edit)="edit($event)"
+  (copy)="copy($event)"
 />

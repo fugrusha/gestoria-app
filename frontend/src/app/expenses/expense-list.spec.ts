@@ -298,6 +298,37 @@ describe('ExpenseList', () => {
       expect(router().url).toBe('/gastos/2?q=mutua&sort=base_amount&dir=asc');
     });
 
+    it('goes to the create page with the id of the row as copy, and Add still opens an empty one', async () => {
+      await flushRows(await open(), [expense('7', { provider_name: 'Landlord SL' })]);
+
+      await (await loader.getHarness(MatButtonHarness.with({ selector: '[aria-label="Copy expense from Landlord SL"]' }))).click();
+      await settle();
+
+      expect(router().url).toBe('/gastos/nuevo?copy=7');
+      expect(document.querySelector('mat-dialog-container')).toBeNull();
+
+      await router().navigateByUrl('/');
+      await clickAdd(/Add expense$/);
+      expect(router().url).toBe('/gastos/nuevo');
+    });
+
+    it('carries the filter and the sort to the copy page beside the copy id', async () => {
+      await flushRows(await open(), [
+        expense('1', { provider_name: 'Landlord SL', base_amount: '5.00' }),
+        expense('2', { provider_name: 'Mutua', category: '625', base_amount: '9.00' }),
+      ]);
+      await (await loader.getHarness(MatInputHarness)).setValue('mutua');
+      await settle();
+
+      await (await loader.getHarness(MatButtonHarness.with({ selector: '[aria-label="Copy expense from Mutua"]' }))).click();
+      await settle();
+
+      const url = new URL(router().url, 'http://x');
+      expect(url.pathname).toBe('/gastos/nuevo');
+      expect(url.searchParams.get('copy')).toBe('2');
+      expect(url.searchParams.get('q')).toBe('mutua');
+    });
+
     it('shows a list opened with a filter and a sort in the address as the address says', async () => {
       await router().navigateByUrl('/?q=a&sort=provider_name&dir=desc');
       await flushRows(await open(), [expense('1', { provider_name: 'Alfa' }), expense('2', { provider_name: 'Beta' }), expense('3', { provider_name: 'Zeta' })]);
@@ -413,6 +444,7 @@ describe('ExpenseList', () => {
       ]);
       expect(await (await loader.getHarness(MatSortHeaderHarness.with({ label: 'Base imponible (€)' }))).getLabel()).toBe('Base imponible (€)');
       expect(root.querySelector('[aria-label="Editar gasto de Landlord SL"]')).not.toBeNull();
+      expect(root.querySelector('[aria-label="Copiar gasto de Landlord SL"]')).not.toBeNull();
       expect(root.querySelector('[aria-label="Eliminar gasto de Landlord SL"]')).not.toBeNull();
       expect(root.textContent).toContain('1 gasto');
     });
