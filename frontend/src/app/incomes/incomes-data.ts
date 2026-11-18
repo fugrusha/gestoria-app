@@ -20,10 +20,18 @@ export type Income = IncomeRead & Required<Pick<IncomeRead, 'iva_rate' | 'irpf_w
  * `iva_rate`, `irpf_withholding_rate`, `operation_type` and `category` may be left out for the
  * backend's defaults (the dialog always sends the category, which starts at 705).
  */
-export type IncomeInput = Omit<IncomeCreate, 'base_amount' | 'iva_rate' | 'irpf_withholding_rate'> & {
-  base_amount: string;
+export type IncomeInput = Omit<
+  IncomeCreate,
+  'base_amount' | 'iva_rate' | 'irpf_withholding_rate' | 'original_amount' | 'exchange_rate'
+> & {
+  /** Euros; sent for a euro income only. A foreign-currency income sends its original amount and rate instead and the backend derives this. */
+  base_amount?: string;
   iva_rate?: string;
   irpf_withholding_rate?: string;
+  /** The amount in the invoice currency, a decimal string; sent with a foreign currency only. */
+  original_amount?: string;
+  /** Units of the currency per 1 EUR, a decimal string with up to eight decimals. */
+  exchange_rate?: string;
 };
 
 export type IncomeChanges = Partial<IncomeInput>;

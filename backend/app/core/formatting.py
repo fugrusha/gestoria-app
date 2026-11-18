@@ -1,6 +1,7 @@
 from datetime import date
 from decimal import Decimal
 
+from app.core.currencies import rate_text
 from app.core.money import money
 
 
@@ -19,3 +20,8 @@ def format_iban(value: str) -> str:
 def format_date(value: date) -> str:
     """DD.MM.YYYY, the template's date format."""
     return f"{value.day:02d}.{value.month:02d}.{value.year:04d}"
+
+
+def format_rate(value: Decimal | str) -> str:
+    """An exchange rate with a comma, at least four decimals and no digit dropped (1,0840, 1,08475)."""
+    return rate_text(Decimal(value)).replace(".", ",")

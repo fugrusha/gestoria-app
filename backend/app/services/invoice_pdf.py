@@ -2,7 +2,9 @@
 
 Layout follows the owner's spreadsheet invoice (issuer and client blocks, number and date, payment by bank
 transfer, one line, totals, notes) with English labels. Amounts and dates keep the template's Spanish formats.
-The figures are the ones the income already computes; nothing is recalculated here. Everything the user typed
+The figures are the ones the income already computes; nothing is recalculated here. An income in a foreign currency
+is printed in that currency (its `original_*` figures), and a taxable one also states the IVA cuota in euros, the
+figure the 303 reads, and the rate with its date and source. Everything the user typed
 (names, addresses, description, notes) is printed as entered, in a bundled Unicode font so any script renders.
 """
 
@@ -14,7 +16,8 @@ from fpdf import FPDF
 from fpdf.enums import Align, TableBordersLayout, TableCellFillMode
 from fpdf.fonts import FontFace
 
-from app.core.formatting import format_amount, format_date, format_iban
+from app.core.currencies import ExchangeRateSource
+from app.core.formatting import format_amount, format_date, format_iban, format_rate
 from app.core.operations import NO_IVA_OPERATIONS
 from app.models.entity import LegalEntity
 from app.models.income import Income
@@ -193,6 +196,18 @@ def _payment(pdf: FPDF, income: Income) -> None:
     pdf.ln(5)
 
 
+def _invoice_amounts(income: Income) -> tuple[Decimal, Decimal, Decimal, Decimal]:
+    """Subtotal, VAT, withholding and total as printed: the invoice currency for a foreign income, euros otherwise."""
+    if income.is_foreign:
+        return (
+            income.original_amount,
+            income.original_iva_amount,
+            income.original_irpf_withholding_amount,
+            income.original_total_amount,
+        )
+    return income.base_amount, income.iva_amount, income.irpf_withholding_amount, income.total_amount
+
+
 def _line_item(pdf: FPDF, income: Income) -> None:
     head = FontFace(emphasis="BOLD", color=NAVY, fill_color=GREY)
     with pdf.table(
@@ -205,31 +220,30 @@ def _line_item(pdf: FPDF, income: Income) -> None:
         cell_fill_color=WHITE,
         cell_fill_mode=TableCellFillMode.ALL,
     ) as table:
-        table.row(["Quantity", "Description", "Price, EUR", "Total, EUR"])
+        currency = income.currency if income.is_foreign else "EUR"
+        subtotal = _invoice_amounts(income)[0]
+        table.row(["Quantity", "Description", f"Price, {currency}", f"Total, {currency}"])
         row = table.row()
         row.cell("1")
         row.cell(_text(income.description))
-        row.cell(format_amount(income.base_amount))
-        row.cell(format_amount(income.base_amount))
+        row.cell(format_amount(subtotal))
+        row.cell(format_amount(subtotal))
 
 
 def _totals(pdf: FPDF, income: Income) -> None:
     """Subtotal, VAT, withholding, total. A taxable income prints its rate and amount (a 0 % rate is a real taxable
     rate); exempt, non-subject and reverse charge print neither, whatever rate is stored."""
     bold = FontFace(emphasis="BOLD", color=NAVY, fill_color=GREY)
-    rows: list[tuple[str, str]] = [("Subtotal", format_amount(income.base_amount))]
+    currency = income.currency if income.is_foreign else "EUR"
+    subtotal, iva, withholding, total = _invoice_amounts(income)
+    rows: list[tuple[str, str]] = [("Subtotal", format_amount(subtotal))]
     if income.operation_type in NO_IVA_OPERATIONS:
         rows.append(("VAT not applicable", ""))
     else:
-        rows.append((f"VAT {_rate(income.iva_rate)} %", format_amount(income.iva_amount)))
+        rows.append((f"VAT {_rate(income.iva_rate)} %", format_amount(iva)))
     if income.irpf_withholding_rate > 0:
-        rows.append(
-            (
-                f"IRPF withholding {_rate(income.irpf_withholding_rate)} %",
-                format_amount(-income.irpf_withholding_amount),
-            )
-        )
-    rows.append(("TOTAL, EUR", format_amount(income.total_amount)))
+        rows.append((f"IRPF withholding {_rate(income.irpf_withholding_rate)} %", format_amount(-withholding)))
+    rows.append((f"TOTAL, {currency}", format_amount(total)))
 
     pdf.ln(1)
     with pdf.table(
@@ -249,6 +263,44 @@ def _totals(pdf: FPDF, income: Income) -> None:
             row = table.row(style=bold if last else None)
             row.cell(label, style=FontFace(emphasis="BOLD") if not last else None)
             row.cell(value)
+
+
+def _euro_cuota_and_rate(pdf: FPDF, income: Income) -> None:
+    """RFACT art. 12: a taxable invoice in a foreign currency states the IVA cuota in euros and the rate used. The
+    cuota is the stored euro one (what the 303 reads), which can differ by a cent from the VAT line above. Exempt,
+    non-subject and reverse-charge invoices have no cuota, so they print neither line. The source is named as it is:
+    an ECB reference rate, or a rate the user entered; never a Banco de España rate."""
+    if not income.is_foreign or income.operation_type in NO_IVA_OPERATIONS:
+        return
+    pdf.ln(2)
+    with pdf.table(
+        col_widths=(52, 35),
+        width=87,
+        align=Align.R,
+        text_align=("LEFT", "RIGHT"),
+        first_row_as_headings=False,
+        borders_layout=TableBordersLayout.ALL,
+        line_height=LINE + 1,
+        padding=1.2,
+        cell_fill_color=WHITE,
+        cell_fill_mode=TableCellFillMode.ALL,
+    ) as table:
+        row = table.row()
+        row.cell("VAT amount, EUR", style=FontFace(emphasis="BOLD"))
+        row.cell(format_amount(income.iva_amount))
+
+    source = "rate entered manually" if income.exchange_rate_source == ExchangeRateSource.MANUAL else "ECB reference rate"
+    pdf.ln(1.5)
+    pdf.set_font(FONT, "", SMALL)
+    pdf.multi_cell(
+        0,
+        LINE,
+        f"Exchange rate: 1 EUR = {format_rate(income.exchange_rate)} {income.currency} "
+        f"({source}, {format_date(income.exchange_rate_date)})",
+        align="R",
+        new_x="LMARGIN",
+        new_y="NEXT",
+    )
 
 
 def _notes(pdf: FPDF, income: Income) -> None:
@@ -279,6 +331,7 @@ def render_invoice(income: Income, entity: LegalEntity) -> bytes:
     _line_item(pdf, income)
     pdf.set_font(FONT, "", BODY)
     _totals(pdf, income)
+    _euro_cuota_and_rate(pdf, income)
     _notes(pdf, income)
 
     return bytes(pdf.output())

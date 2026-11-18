@@ -1,7 +1,9 @@
+from decimal import Decimal
 from typing import Annotated
 
-from pydantic import AfterValidator, BeforeValidator, StringConstraints
+from pydantic import AfterValidator, BeforeValidator, Field, PlainSerializer, StringConstraints
 
+from app.core.currencies import rate_text
 from app.core.iban import normalise_iban
 
 
@@ -33,3 +35,14 @@ PaymentIban = Annotated[
     StringConstraints(max_length=34),
     AfterValidator(_blank_is_none),
 ]
+
+# An exchange rate: units of a currency per 1 EUR, above zero, at most eight decimals (the column's scale) and 18 digits.
+# Read back as a string with at least four decimals and no digit dropped (the column pads it to eight), never a float.
+ExchangeRate = Annotated[
+    Decimal,
+    Field(gt=0, max_digits=18, decimal_places=8),
+    PlainSerializer(rate_text, return_type=str, when_used="json"),
+]
+
+# An amount in a foreign currency typed on an invoice: above zero, two decimals, the column's precision.
+OriginalAmount = Annotated[Decimal, Field(gt=0, max_digits=12, decimal_places=2)]

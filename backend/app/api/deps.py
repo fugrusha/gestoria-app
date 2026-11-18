@@ -13,8 +13,14 @@ from app.models.contact import Contact
 from app.models.entity import LegalEntity
 from app.models.expense import Expense
 from app.models.user import User
+from app.services.ecb_rates import EcbRateProvider, RateProvider
 
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/api/v1/auth/login")
+
+
+def get_rate_provider() -> RateProvider:
+    """The source of exchange rates; a dependency so tests override it with a fake and never reach the network."""
+    return EcbRateProvider()
 
 
 def get_current_user(

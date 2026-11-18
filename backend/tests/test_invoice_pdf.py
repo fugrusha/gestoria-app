@@ -5,6 +5,7 @@ from decimal import Decimal
 import pytest
 from pypdf import PdfReader
 
+from app.core.currencies import ExchangeRateSource
 from app.core.operations import OperationType
 from app.models.entity import LegalEntity
 from app.models.income import Income
@@ -211,6 +212,98 @@ def test_taxable_at_zero_rate_prints_the_rate_and_zero_amount():
     assert "VAT 0 %" in text
     assert "0,00" in text
     assert "VAT not applicable" not in text
+
+
+# --- foreign currency ---
+
+
+def _usd_income(**fields) -> Income:
+    values = {
+        "currency": "USD",
+        "original_amount": Decimal("1000.00"),
+        "exchange_rate": Decimal("1.0840"),
+        "exchange_rate_date": date(2026, 11, 14),
+        "exchange_rate_source": ExchangeRateSource.ECB,
+        "base_amount": Decimal("922.51"),  # what the API derives: 1000.00 / 1.0840
+        "irpf_withholding_rate": Decimal("15.00"),
+        "description": "Consulting",
+    }
+    return _income(**{**values, **fields})
+
+
+def test_taxable_usd_invoice_prints_its_amounts_in_dollars():
+    text = _render(_usd_income())
+
+    assert "Price, USD" in text and "Total, USD" in text and "TOTAL, USD" in text
+    assert text.count("1.000,00") >= 3  # price, line total, subtotal
+    for expected in ("VAT 21 %", "210,00", "IRPF withholding 15 %", "-150,00", "1.060,00"):
+        assert expected in text
+
+
+def test_a_usd_invoice_has_no_euro_total_and_does_not_show_the_euro_base():
+    text = _render(_usd_income())
+
+    assert "EUR" in text  # the cuota line and the rate line name the euro...
+    assert "TOTAL, EUR" not in text and "Total, EUR" not in text and "Price, EUR" not in text
+    assert "922,51" not in text  # ...but the converted base is not printed as the invoice's amount
+    assert "TOTAL, USD" in text
+
+
+def test_a_taxable_usd_invoice_states_the_cuota_in_euros_and_the_ecb_rate_with_its_date():
+    text = _render(_usd_income())
+
+    assert "VAT amount, EUR" in text
+    assert "193,73" in text  # 922.51 * 21 %, the figure the 303 reads
+    assert "Exchange rate: 1 EUR = 1,0840 USD (ECB reference rate, 14.11.2026)" in _norm(text)
+
+
+def test_a_manual_rate_says_so_and_is_neither_an_ecb_nor_a_banco_de_espana_rate():
+    text = _render(_usd_income(exchange_rate=Decimal("1.1"), exchange_rate_source=ExchangeRateSource.MANUAL))
+
+    assert "Exchange rate: 1 EUR = 1,1000 USD (rate entered manually, 14.11.2026)" in _norm(text)
+    assert "ECB" not in text.replace("VAT amount, EUR", "")
+    assert "Banco de" not in text
+
+
+def test_the_rate_keeps_every_digit():
+    text = _render(_usd_income(exchange_rate=Decimal("1.08475")))
+
+    assert "1 EUR = 1,08475 USD" in _norm(text)
+
+
+@pytest.mark.parametrize("operation", [OperationType.NON_SUBJECT, OperationType.EXEMPT, OperationType.REVERSE_CHARGE])
+def test_a_usd_invoice_without_vat_prints_no_euro_line_and_no_rate_line(operation):
+    text = _render(_usd_income(operation_type=operation))
+
+    assert "VAT not applicable" in text
+    assert "VAT amount, EUR" not in text
+    assert "Exchange rate" not in text and "ECB" not in text and "1,0840" not in text
+    assert "EUR" not in text
+    assert "922,51" not in text
+    assert "850,00" in text  # 1000,00 less 15 % withholding, in dollars
+    assert "TOTAL, USD" in text
+
+
+def test_a_taxable_usd_invoice_at_zero_rate_still_has_the_euro_cuota_and_the_rate_line():
+    text = _render(_usd_income(iva_rate=Decimal("0.00")))
+
+    assert "VAT 0 %" in text
+    assert "VAT amount, EUR" in text
+    assert "Exchange rate" in text
+    assert "VAT not applicable" not in text
+
+
+def test_a_euro_invoice_is_unchanged_by_currencies():
+    for income in (_income(), _income(currency="EUR"), _income(currency=None)):
+        text = _render(income)
+
+        assert "Price, EUR" in text and "Total, EUR" in text and "TOTAL, EUR" in text
+        assert "Exchange rate" not in text and "VAT amount, EUR" not in text
+
+
+def _norm(text: str) -> str:
+    """Wrapping may break a line anywhere: compare with single spaces."""
+    return " ".join(text.split())
 
 
 def test_notes_keep_their_line_breaks_and_order():

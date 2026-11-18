@@ -1,5 +1,5 @@
 import { Component, computed, effect, inject, input, linkedSignal, output, signal, untracked } from '@angular/core';
-import { form, FormField, required, submit } from '@angular/forms/signals';
+import { form, FormField, required, submit, validate } from '@angular/forms/signals';
 import { MatButtonModule } from '@angular/material/button';
 import { MatDialog } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
@@ -7,21 +7,22 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
 import { MatTooltipModule } from '@angular/material/tooltip';
-import { incomeCategoryValues, operationTypeValues } from '../api/schema';
+import { currencyValues, incomeCategoryValues, operationTypeValues } from '../api/schema';
 import { BankAccountsData } from '../bank-accounts/bank-accounts-data';
 import { Contact } from '../contacts/contacts-data';
 import { ContactPicker } from '../contacts/contact-picker';
 import { AccountLabelPipe, groupAccounts } from '../core/accounts';
 import { ConfirmDialog, ConfirmDialogData } from '../core/confirm-dialog';
 import { formatDate, todayIso } from '../core/dates';
+import { errorStatus, ExchangeRates } from '../core/exchange-rates';
 import { DYNAMIC_SUBSCRIPT } from '../core/form-field-defaults';
 import { countryOptions, vatPrefix } from '../core/countries';
 import { httpErrorMessage } from '../core/http-error';
 import { I18n } from '../core/i18n';
 import { formatIban } from '../core/iban';
-import { OPERATION_LABELS } from '../core/labels';
-import { parseDecimalInput, parsePercentageInput } from '../core/money';
-import { validateMoney, validatePercentage } from '../core/money-validation';
+import { CURRENCY_LABELS, OPERATION_LABELS } from '../core/labels';
+import { compareMoney, formatMoney, parseDecimalInput, parsePercentageInput, parseRateInput } from '../core/money';
+import { validatePercentage } from '../core/money-validation';
 import { OPEN_BLOB } from '../core/open-blob';
 import { TranslatePipe } from '../core/translate.pipe';
 import { Income, IncomeChanges, IncomeInput, IncomesData } from './incomes-data';
@@ -29,9 +30,15 @@ import { legalMention } from './legal-mention';
 
 type OperationType = NonNullable<IncomeInput['operation_type']>;
 type IncomeCategory = NonNullable<IncomeInput['category']>;
+type Currency = NonNullable<IncomeInput['currency']>;
 
 /** The account a new income starts with, the backend's default: Prestación de servicios. */
 const DEFAULT_CATEGORY: IncomeCategory = '705';
+
+/** The currency of an income without a foreign one; its base amount is typed, not derived. */
+const EURO: Currency = 'EUR';
+
+const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
 
 /**
  * The create / edit form of an income, shown by `IncomeFormPage`. Give it the entity and, to edit, the
@@ -76,8 +83,11 @@ export class IncomeForm {
   private readonly i18n = inject(I18n);
   private readonly dialog = inject(MatDialog);
   private readonly openBlob = inject(OPEN_BLOB);
+  private readonly exchangeRates = inject(ExchangeRates);
 
   protected readonly editing = computed(() => this.income() !== undefined);
+  protected readonly currencies = currencyValues;
+  protected readonly currencyLabels = CURRENCY_LABELS;
   /** The 9 ingreso accounts under their headings, as the backend lists them. */
   protected readonly categoryGroups = groupAccounts(incomeCategoryValues);
   protected readonly operationTypes = operationTypeValues;
@@ -95,8 +105,19 @@ export class IncomeForm {
     required(path.invoiceNumber, { message: 'incomes.error.invoiceNumber' });
     required(path.issueDate, { message: 'field.error.date' });
     required(path.clientName, { message: 'incomes.error.client' });
-    required(path.baseAmount, { message: 'field.error.baseAmount' });
-    validateMoney(path.baseAmount);
+    // A euro income types its base amount; a foreign one types the original amount, the rate and the rate date
+    // instead, and the base is derived. Each rule applies only to the fields the chosen currency shows.
+    required(path.baseAmount, { message: 'field.error.baseAmount', when: () => !this.foreign() });
+    validate(path.baseAmount, ({ value }) => (this.foreign() ? undefined : moneyProblem(value(), false)));
+    required(path.originalAmount, { message: 'incomes.error.originalAmount', when: () => this.foreign() });
+    validate(path.originalAmount, ({ value }) => (this.foreign() ? moneyProblem(value(), true) : undefined));
+    required(path.rate, { message: 'incomes.error.rate', when: () => this.foreign() });
+    validate(path.rate, ({ value }) =>
+      this.foreign() && value().trim() !== '' && parseRateInput(value()) === undefined
+        ? { kind: 'rate', message: 'validation.rate' }
+        : undefined,
+    );
+    required(path.rateDate, { message: 'field.error.date', when: () => this.foreign() });
     // Left empty when creating, the backend's defaults apply; when editing they are always sent.
     required(path.ivaRate, { message: 'field.error.ivaRate', when: () => this.editing() });
     validatePercentage(path.ivaRate);
@@ -104,6 +125,12 @@ export class IncomeForm {
     validatePercentage(path.irpfWithholdingRate);
     required(path.operationType, { message: 'field.error.operationType', when: () => this.editing() });
   });
+
+  /** Whether the chosen currency is a foreign one: the income then has an original amount and a rate. */
+  protected readonly foreign = computed(() => this.model().currency !== EURO);
+  protected readonly currencyCode = computed(() => this.model().currency);
+  /** The income being edited was saved in a foreign currency, so its stored rate stands until the user changes it. */
+  private readonly storedForeign = computed(() => (this.income()?.currency ?? EURO) !== EURO);
 
   /** The VAT prefix to hint at while an EU country other than Spain is chosen. */
   protected readonly taxIdPrefix = computed(() => vatPrefix(this.model().clientCountry || undefined));
@@ -128,6 +155,72 @@ export class IncomeForm {
    * account preselected on a new income) do not count.
    */
   readonly hasChanges = computed(() => this.incomeForm().dirty() || this.contactPicked() || this.paymentPicked());
+
+  /**
+   * The rate was typed (or is a stored manual one), so a lookup must not overwrite it and the source is manual.
+   * Typing sets `dirty()`; what the form fills in itself does not.
+   */
+  protected readonly rateTyped = computed(
+    () => this.incomeForm.rate().dirty() || this.income()?.exchange_rate_source === 'manual',
+  );
+
+  /**
+   * The rate is looked up for a foreign currency while it has not been typed. An income opened for editing keeps
+   * its stored rate: nothing is looked up until the user changes the currency or the rate date. A new income and a
+   * copy look it up at once, a copy for today's date because its rate is not carried over.
+   */
+  private readonly lookupAsked = computed(
+    () =>
+      this.foreign() &&
+      !this.rateTyped() &&
+      ISO_DATE.test(this.model().rateDate) &&
+      (!this.storedForeign() || this.incomeForm.currency().dirty() || this.incomeForm.rateDate().dirty()),
+  );
+  // Two primitives, not one object: the resource asks again whenever its request changes by identity, and an object
+  // rebuilt on every keystroke would repeat the lookup.
+  private readonly lookupCurrency = computed(() => (this.lookupAsked() ? this.model().currency : undefined));
+  private readonly lookupDate = computed(() => (this.lookupAsked() ? this.model().rateDate : undefined));
+  private readonly lookup = this.exchangeRates.lookup(this.lookupCurrency, this.lookupDate);
+
+  /** What the ECB answered for the current key; undefined while loading, failed or not asked. */
+  private readonly answer = computed(() => (this.lookupAsked() && this.lookup.hasValue() ? this.lookup.value() : undefined));
+
+  /** A day with no rate of its own (a weekend, a TARGET holiday) uses the previous working day's; say so. */
+  protected readonly previousDay = computed(() => {
+    const answer = this.answer();
+    return answer !== undefined && answer.rate_date !== answer.requested_date
+      ? { date: formatDate(answer.requested_date), observed: formatDate(answer.rate_date) }
+      : undefined;
+  });
+
+  /** Why no rate was filled in, as a translation key: nothing published for the date (404) or the ECB unreachable. */
+  protected readonly lookupFailure = computed(() => {
+    if (!this.lookupAsked() || this.lookup.status() !== 'error') {
+      return undefined;
+    }
+    return errorStatus(this.lookup.error()) === 404 ? 'incomes.rate.error.notFound' : 'incomes.rate.error.unavailable';
+  });
+
+  /** Where the sent rate comes from: the ECB's, unless the user typed it. */
+  private readonly rateSource = computed<'ecb' | 'manual'>(() => (this.rateTyped() ? 'manual' : 'ecb'));
+
+  /** The date the stored rate is from: the observation the ECB answered, else the date typed. */
+  private readonly sentRateDate = computed(() => this.answer()?.rate_date ?? this.model().rateDate);
+
+  /** What the backend converts: only a valid amount with a valid rate is ever asked about. */
+  private readonly conversionAmount = computed(() => {
+    const amount = parseDecimalInput(this.model().originalAmount);
+    return this.foreign() && parseRateInput(this.model().rate) !== undefined ? amount : undefined;
+  });
+  private readonly conversionRate = computed(() => (this.conversionAmount() === undefined ? undefined : parseRateInput(this.model().rate)));
+  private readonly conversion = this.exchangeRates.convert(this.conversionAmount, this.conversionRate);
+
+  /** The euro base as the backend converted it (the browser never divides money), or '' while there is none. */
+  protected readonly euroBase = computed(() =>
+    this.conversionAmount() !== undefined && this.conversion.hasValue()
+      ? formatMoney(this.conversion.value().base_amount, this.i18n.locale(), true)
+      : '',
+  );
 
   protected readonly error = signal('');
   protected readonly submitting = signal(false);
@@ -160,6 +253,35 @@ export class IncomeForm {
       const next = legalMention(operationType, clientCountry, clientTaxId);
       untracked(() => this.suggestMention(next));
     });
+    // The rate date follows the issue date until the user edits it. A stored foreign income keeps its own.
+    effect(() => {
+      const { issueDate } = this.model();
+      const follows = this.foreign() && !this.storedForeign() && !this.incomeForm.rateDate().dirty();
+      if (follows) {
+        untracked(() => this.model.update((form) => (form.rateDate === issueDate ? form : { ...form, rateDate: issueDate })));
+      }
+    });
+    // The rate of the lookup fills the field; until it answers, or when it fails, the field is empty and editable
+    // (a rate of another date must not linger). A typed rate has no key, so it is never touched.
+    effect(() => {
+      const asked = this.lookupAsked();
+      const rate = this.answer()?.rate;
+      untracked(() => {
+        if (asked) {
+          this.fillRate(rate === undefined ? '' : this.localiseRate(rate));
+        }
+      });
+    });
+  }
+
+  /** Filled from code, so the field stays pristine: only what the user types counts as a change. */
+  private fillRate(text: string): void {
+    this.model.update((form) => (form.rate === text ? form : { ...form, rate: text }));
+  }
+
+  /** The rate as the language writes it: a comma in Spanish. The backend accepts either when it is sent back. */
+  private localiseRate(rate: string): string {
+    return this.i18n.locale() === 'es' ? rate.replace('.', ',') : rate;
   }
 
   /**
@@ -353,7 +475,16 @@ export class IncomeForm {
     // (the next one is suggested) and the issue date (today); `issued_at` is never part of the form.
     const income = this.income() ?? this.copyOf();
     const copying = this.income() === undefined && this.copyOf() !== undefined;
+    const foreign = (income?.currency ?? EURO) !== EURO;
+    // read untracked: a language change must not rebuild the model and lose what the user typed
+    const locale = untracked(() => this.i18n.locale());
     return {
+      currency: (income?.currency ?? EURO) as string,
+      // A copy keeps the currency and the original amount but not the rate or its date: the rate is looked up again
+      // for today. Its euro base is not carried either, as it was converted at the old rate.
+      originalAmount: income?.original_amount ?? '',
+      rate: copying || !income?.exchange_rate ? '' : locale === 'es' ? income.exchange_rate.replace('.', ',') : income.exchange_rate,
+      rateDate: copying ? '' : (income?.exchange_rate_date ?? ''),
       invoiceNumber: copying ? '' : (income?.invoice_number ?? ''),
       issueDate: copying ? todayIso() : (income?.issue_date ?? ''),
       clientName: income?.client_name ?? '',
@@ -361,12 +492,24 @@ export class IncomeForm {
       clientCountry: income?.client_country ?? '',
       clientAddress: income?.client_address ?? '',
       description: income?.description ?? '',
-      baseAmount: income?.base_amount ?? '',
+      baseAmount: copying && foreign ? '' : (income?.base_amount ?? ''),
       ivaRate: income?.iva_rate ?? '',
       irpfWithholdingRate: income?.irpf_withholding_rate ?? '',
       operationType: income?.operation_type ?? '',
       category: income?.category ?? DEFAULT_CATEGORY,
       notes: income?.notes ?? '',
+    };
+  }
+
+  /** The five fields of a foreign-currency income. The rate date is the observation the rate comes from. */
+  private foreignFields() {
+    const form = this.model();
+    return {
+      currency: form.currency as Currency,
+      original_amount: decimal(parseDecimalInput(form.originalAmount)),
+      exchange_rate: decimal(parseRateInput(form.rate)),
+      exchange_rate_date: this.sentRateDate(),
+      exchange_rate_source: this.rateSource(),
     };
   }
 
@@ -377,7 +520,8 @@ export class IncomeForm {
       invoice_number: form.invoiceNumber.trim(),
       issue_date: form.issueDate,
       client_name: form.clientName.trim(),
-      base_amount: decimal(parseDecimalInput(form.baseAmount)),
+      // A euro income sends its base amount as before; a foreign one sends the original amount and the rate, never a base.
+      ...(this.foreign() ? this.foreignFields() : { base_amount: decimal(parseDecimalInput(form.baseAmount)) }),
       category: form.category as IncomeCategory,
       ...(this.contactId() && { contact_id: this.contactId() }),
       ...(form.clientTaxId.trim() && { client_tax_id: form.clientTaxId.trim() }),
@@ -403,7 +547,10 @@ export class IncomeForm {
       client_country: form.clientCountry || null,
       client_address: form.clientAddress.trim() || null,
       description: form.description.trim() || null,
-      base_amount: decimal(parseDecimalInput(form.baseAmount)),
+      // Back to euro from a foreign currency says so; otherwise a euro income is patched as before.
+      ...(this.foreign()
+        ? this.foreignFields()
+        : { base_amount: decimal(parseDecimalInput(form.baseAmount)), ...(this.storedForeign() && { currency: EURO }) }),
       iva_rate: decimal(parsePercentageInput(form.ivaRate)),
       irpf_withholding_rate: decimal(parsePercentageInput(form.irpfWithholdingRate)),
       operation_type: form.operationType as OperationType,
@@ -412,6 +559,21 @@ export class IncomeForm {
       payment_iban: this.paymentIban() || null,
     };
   }
+}
+
+/**
+ * The Signal Forms error for a typed amount that is not one (empty passes: `required` decides that), and, when
+ * `positive`, for zero. The base amount of a euro income may be zero or a credit note, the original amount may not.
+ */
+function moneyProblem(text: string, positive: boolean): { kind: string; message: string } | undefined {
+  if (text.trim() === '') {
+    return undefined;
+  }
+  const amount = parseDecimalInput(text);
+  if (amount === undefined) {
+    return { kind: 'money', message: 'validation.money' };
+  }
+  return positive && compareMoney(amount, '0') === 0 ? { kind: 'positive', message: 'validation.positive' } : undefined;
 }
 
 /** Amounts reaching here passed validation, so a missing value is a programming error, not user input. */

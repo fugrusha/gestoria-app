@@ -705,6 +705,96 @@ describe('IncomeFormPage', () => {
     });
   });
 
+  describe('a foreign-currency income', () => {
+    const RATES = '/api/v1/exchange-rates';
+    const usd: Income = {
+      ...stored,
+      currency: 'USD',
+      original_amount: '1000.00',
+      exchange_rate: '1.0840',
+      exchange_rate_date: '2026-03-31',
+      exchange_rate_source: 'ecb',
+      base_amount: '922.51',
+      iva_amount: '193.73',
+      irpf_withholding_amount: '138.38',
+      total_amount: '977.86',
+    };
+
+    async function answerConvert(amount: string, rate: string, base: string): Promise<void> {
+      backend
+        .expectOne((r) => r.url === `${RATES}/convert` && r.params.get('amount') === amount && r.params.get('rate') === rate)
+        .flush({ base_amount: base });
+      await settle();
+    }
+
+    /** The edit page of a USD income asks for the row, the accounts and the euro conversion of its stored values. */
+    async function openEdit(): Promise<void> {
+      await visit('/ingresos/i1');
+      backend.expectOne('/api/v1/entities/a/incomes/i1').flush(usd);
+      await settle();
+      backend.expectOne('/api/v1/entities/a/bank-accounts').flush([]);
+      await settle();
+      await answerConvert('1000.00', '1.0840', '922.51');
+      await fixture.whenStable();
+    }
+
+    it('shows the stored values on the edit page, looks no rate up and leaves without asking when nothing changed', async () => {
+      await openEdit();
+
+      expect(await (await field(/^Base amount \(USD\)/)).getValue()).toBe('1000.00');
+      expect(await (await field(/^Exchange rate/)).getValue()).toBe('1.0840');
+      expect(await (await field(/^Base amount in euros/)).getValue()).toBe('€922.51');
+      backend.expectNone((r) => r.url === RATES);
+
+      await press(button('Cancel'));
+
+      expect(await hasDialog()).toBe(false);
+      expect(router().url).toBe('/ingresos');
+    });
+
+    it('asks "Leave without saving?" once the original amount is typed', async () => {
+      await openEdit();
+      const amount = await field(/^Base amount \(USD\)/);
+      await manualChangeDetection(async () => {
+        const host = await amount.host();
+        await host.setInputValue('2000.00');
+        await host.dispatchEvent('input');
+      });
+      await settle();
+      await answerConvert('2000.00', '1.0840', '1845.02');
+
+      await press(button('Cancel'));
+
+      expect(await dialogText()).toContain('Leave without saving?');
+      expect(router().url).toBe('/ingresos/i1');
+    });
+
+    it('opens a copy with the rate of today, and leaves it without asking while it is untouched', async () => {
+      await visit('/ingresos/nuevo?copy=i1');
+      backend.expectOne('/api/v1/entities/a/incomes/i1').flush(usd);
+      await settle();
+      backend.expectOne('/api/v1/entities/a/contacts').flush([]);
+      backend.expectOne(NEXT_NUMBER).flush({ invoice_number: '260005' });
+      backend.expectOne('/api/v1/entities/a/bank-accounts').flush([]);
+      backend
+        .expectOne((r) => r.url === RATES && r.params.get('currency') === 'USD' && r.params.get('date') === todayIso())
+        .flush({ currency: 'USD', requested_date: todayIso(), rate_date: todayIso(), rate: '1.1200', source: 'ecb' });
+      await settle();
+      await answerConvert('1000.00', '1.1200', '892.86');
+      await fixture.whenStable();
+
+      expect(text()).toContain('Copy income');
+      expect(await (await field(/^Base amount \(USD\)/)).getValue()).toBe('1000.00');
+      expect(await (await field(/^Exchange rate/)).getValue()).toBe('1.1200');
+      expect(await (await field(/^Rate date/)).getValue()).toBe(todayIso());
+
+      await press(button('Cancel'));
+
+      expect(await hasDialog()).toBe(false);
+      expect(router().url).toBe('/ingresos');
+    });
+  });
+
   describe('switching legal entity', () => {
     it('goes to the list of the new entity from an edit page', async () => {
       await visit('/ingresos/i1?q=acme');

@@ -18,6 +18,19 @@ export function parseDecimalInput(text: string): string | undefined {
   return DECIMAL.test(normalized) ? normalized : undefined;
 }
 
+const RATE = /^\d+(\.\d{1,8})?$/;
+
+/**
+ * Turns what a user typed as an exchange rate into the dot-decimal string the backend expects, or `undefined`
+ * if it is not one. Like {@link parseDecimalInput} (comma accepted, digits kept as typed) but with up to eight
+ * fractional digits, the backend's limit, and the value must be above zero. Nine decimals are rejected rather
+ * than rounded, so what is stored is what was typed.
+ */
+export function parseRateInput(text: string): string | undefined {
+  const normalized = text.trim().replace(',', '.');
+  return RATE.test(normalized) && /[1-9]/.test(normalized) ? normalized : undefined;
+}
+
 /** Like {@link parseDecimalInput}, additionally requiring a value from 0 to 100. */
 export function parsePercentageInput(text: string): string | undefined {
   const normalized = parseDecimalInput(text);

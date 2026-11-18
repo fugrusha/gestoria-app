@@ -84,6 +84,8 @@ describe('IncomeForm', () => {
     contacts: Contact[] = [],
     suggestion: string | null = null,
     accounts: BankAccount[] | null | 'pending' = [],
+    /** Answers the requests a foreign-currency form makes as it opens, before `whenStable()` waits for them. */
+    afterAccounts: () => void | Promise<void> = () => undefined,
   ): Promise<void> {
     saved$ = vi.fn<(income: Income) => void>();
     cancelled = vi.fn<() => void>();
@@ -122,6 +124,7 @@ describe('IncomeForm', () => {
       return;
     }
     answerAccounts(accounts);
+    await afterAccounts();
     await fixture.whenStable();
   }
 
@@ -1926,6 +1929,655 @@ describe('IncomeForm', () => {
       await (await input(/^Cliente$/)).setValue('Otro');
 
       expect(text()).toContain('Guarda los cambios primero');
+    });
+  });
+
+  describe('foreign currency', () => {
+    const RATES = '/api/v1/exchange-rates';
+    const POST = { method: 'POST', url: '/api/v1/entities/e1/incomes' } as const;
+    const usd: Income = {
+      ...saved,
+      currency: 'USD',
+      original_amount: '1000.00',
+      exchange_rate: '1.0840',
+      exchange_rate_date: '2026-03-31',
+      exchange_rate_source: 'ecb',
+      base_amount: '922.51',
+      iva_amount: '193.73',
+      irpf_withholding_amount: '138.38',
+      total_amount: '977.86',
+    };
+    const text = () => ((fixture.nativeElement as HTMLElement).textContent ?? '').replace(/\s+/g, ' ');
+    const hasChanges = () => fixture.componentInstance.hasChanges();
+
+    const lookupFor = (day: string) => backend.expectOne((r) => r.url === RATES && r.params.get('date') === day);
+    const convertFor = (amount: string, rate: string) =>
+      backend.expectOne(
+        (r) => r.url === `${RATES}/convert` && r.params.get('amount') === amount && r.params.get('rate') === rate,
+      );
+    const noLookup = () => backend.expectNone((r) => r.url === RATES);
+    const noConvert = () => backend.expectNone((r) => r.url === `${RATES}/convert`);
+
+    async function answerRate(day: string, rate: string, observed = day): Promise<void> {
+      lookupFor(day).flush({ currency: 'USD', requested_date: day, rate_date: observed, rate, source: 'ecb' });
+      await settle();
+    }
+
+    async function failRate(day: string, status: number): Promise<void> {
+      lookupFor(day).flush({ detail: 'no' }, { status, statusText: 'Error' });
+      await settle();
+    }
+
+    async function answerConvert(amount: string, rate: string, base: string): Promise<void> {
+      convertFor(amount, rate).flush({ base_amount: base });
+      await settle();
+    }
+
+    /** Typing a value that starts a request: the harness would wait for it, so it runs without change detection. */
+    async function type(label: RegExp, value: string): Promise<void> {
+      await manualChangeDetection(async () => {
+        await typeText(label, value);
+      });
+      await settle();
+    }
+
+    async function chooseCurrency(name: string): Promise<void> {
+      await manualChangeDetection(async () => {
+        const field = await select(/^Currency/);
+        await field.open();
+        fixture.detectChanges();
+        await field.clickOptions({ text: name });
+      });
+      await settle();
+    }
+
+    /** A new income dated `day`, switched to US dollars and given the rate the ECB answers for it. */
+    async function newUsd(day = '2026-11-13', rate = '1.0840'): Promise<void> {
+      await open({ entityId: 'e1' });
+      await (await input(/^Date/)).setValue(day);
+      await chooseCurrency('US dollar (USD)');
+      await answerRate(day, rate);
+    }
+
+    const value = async (label: RegExp) => (await input(label)).getValue();
+
+    describe('on the create page', () => {
+      it('starts in euros, with a base amount and none of the foreign-currency fields', async () => {
+        await open({ entityId: 'e1' });
+
+        expect(await (await select(/^Currency/)).getValueText()).toBe('Euro (EUR)');
+        expect(await value(/^Base amount/)).toBe('');
+        for (const label of [/^Exchange rate/, /^Rate date/, /^Rate source/, /^Base amount in euros/]) {
+          expect(await loader.getAllHarnesses(MatFormFieldHarness.with({ floatingLabelText: label }))).toHaveLength(0);
+        }
+        noLookup();
+      });
+
+      it('replaces the base amount by an original amount and fills the rate, rate date and source on choosing US dollar', async () => {
+        await newUsd('2026-11-13', '1.0840');
+
+        expect(await loader.getAllHarnesses(MatFormFieldHarness.with({ floatingLabelText: /^Base amount$/ }))).toHaveLength(0);
+        expect(await value(/^Base amount \(USD\)/)).toBe('');
+        expect(await value(/^Exchange rate \(USD per 1 EUR\)/)).toBe('1.0840');
+        expect(await value(/^Rate date/)).toBe('2026-11-13');
+        expect(await value(/^Rate source/)).toBe('ECB reference rate');
+        expect(await value(/^Base amount in euros/)).toBe('');
+        expect(hasChanges()).toBe(true); // choosing the currency is the user's change
+      });
+
+      it('states the ECB source, the information-only caveat and the rate date in the rate hint', async () => {
+        await newUsd();
+
+        expect(await (await formField(/^Exchange rate/)).getTextHints()).toEqual([
+          'ECB euro reference rate, published for information purposes only. Converted at the rate date, not the payment date. A draft: check it before filing.',
+        ]);
+      });
+
+      it('lets the rate date follow the issue date and looks the rate up again', async () => {
+        await newUsd('2026-11-13', '1.0840');
+
+        await manualChangeDetection(async () => {
+          await (await input(/^Date/)).setValue('2026-11-12');
+        });
+        await settle();
+        await answerRate('2026-11-12', '1.0830');
+
+        expect(await value(/^Rate date/)).toBe('2026-11-12');
+        expect(await value(/^Exchange rate/)).toBe('1.0830');
+      });
+
+      it('stops following the issue date once the rate date is edited', async () => {
+        await newUsd('2026-11-13', '1.0840');
+        await manualChangeDetection(async () => {
+          await (await input(/^Rate date/)).setValue('2026-11-10');
+        });
+        await settle();
+        await answerRate('2026-11-10', '1.0800');
+
+        await (await input(/^Date/)).setValue('2026-11-16');
+        await settle();
+
+        noLookup();
+        expect(await value(/^Rate date/)).toBe('2026-11-10');
+        expect(await value(/^Exchange rate/)).toBe('1.0800');
+      });
+
+      it('shows the observation date and a notice when the rate is the previous working day\'s', async () => {
+        await open({ entityId: 'e1' });
+        await (await input(/^Date/)).setValue('2026-11-14'); // a Saturday
+        await chooseCurrency('US dollar (USD)');
+        await answerRate('2026-11-14', '1.1052', '2026-11-13');
+
+        expect(await value(/^Exchange rate/)).toBe('1.1052');
+        expect(text()).toContain(
+          'No rate was published on 14/11/2026: this is the rate of the previous working day, 13/11/2026.',
+        );
+      });
+
+      it('shows no notice when the rate is the day\'s own', async () => {
+        await newUsd('2026-11-13');
+
+        expect(text()).not.toContain('previous working day');
+      });
+
+      it('shows the euro base the backend converted from the typed original amount and the rate', async () => {
+        await newUsd('2026-11-13', '1.0840');
+
+        await type(/^Base amount \(USD\)/, '1000.00');
+        await answerConvert('1000.00', '1.0840', '922.51');
+
+        expect(await value(/^Base amount in euros/)).toBe('€922.51');
+      });
+
+      it('asks for no conversion while the amount is empty or the rate is invalid', async () => {
+        await newUsd('2026-11-13', '1.0840');
+        noConvert();
+
+        await type(/^Exchange rate/, 'abc');
+        await type(/^Base amount \(USD\)/, '1000.00');
+
+        noConvert();
+        expect(await value(/^Base amount in euros/)).toBe('');
+      });
+
+      it('uses the answer for the latest input when the amount changes in a row', async () => {
+        await newUsd('2026-11-13', '1.0840');
+
+        await manualChangeDetection(async () => {
+          await typeText(/^Base amount \(USD\)/, '1000.00');
+        });
+        await settle();
+        const first = convertFor('1000.00', '1.0840');
+        await manualChangeDetection(async () => {
+          await typeText(/^Base amount \(USD\)/, '2000.00');
+        });
+        await settle();
+        expect(first.cancelled).toBe(true);
+        await answerConvert('2000.00', '1.0840', '1845.02');
+
+        expect(await value(/^Base amount in euros/)).toBe('€1,845.02');
+      });
+
+      it('sets the source to manual when the rate is typed, and a later date change does not overwrite it', async () => {
+        await newUsd('2026-11-13', '1.0840');
+        await type(/^Base amount \(USD\)/, '1000.00');
+        await answerConvert('1000.00', '1.0840', '922.51');
+
+        await type(/^Exchange rate/, '1,1');
+        await answerConvert('1000.00', '1.1', '909.09');
+
+        expect(await value(/^Rate source/)).toBe('Entered manually');
+        expect(await value(/^Base amount in euros/)).toBe('€909.09');
+        expect(await (await formField(/^Exchange rate/)).getTextHints()).toEqual(['Rate entered by you: you answer for it.']);
+
+        await (await input(/^Date/)).setValue('2026-11-12');
+        await settle();
+        noLookup();
+        expect(await value(/^Exchange rate/)).toBe('1,1');
+      });
+
+      it('refuses a rate with nine decimals, zero or a negative one on the field', async () => {
+        await newUsd('2026-11-13', '1.0840');
+        await type(/^Base amount \(USD\)/, '1000.00');
+        await answerConvert('1000.00', '1.0840', '922.51');
+
+        for (const bad of ['1.084000001', '0', '-1']) {
+          await type(/^Exchange rate/, bad);
+          await save();
+          expect(await (await formField(/^Exchange rate/)).getTextErrors()).toEqual(['Enter a rate above 0 with up to 8 decimals']);
+        }
+        backend.expectNone(POST);
+      });
+
+      it('accepts up to eight decimals with a comma or a dot and sends them in dot form, digits unchanged', async () => {
+        await open({ entityId: 'e1' });
+        await (await input(/^Invoice number/)).setValue('2026-001');
+        await (await input(/^Client$/)).setValue('Acme SL');
+        await (await input(/^Date/)).setValue('2026-11-13');
+        await chooseCurrency('US dollar (USD)');
+        await answerRate('2026-11-13', '1.0840');
+        await type(/^Base amount \(USD\)/, '1000.00');
+        await answerConvert('1000.00', '1.0840', '922.51');
+        await type(/^Exchange rate/, '1,08400001');
+        await answerConvert('1000.00', '1.08400001', '922.51');
+        await save();
+
+        const req = backend.expectOne(POST);
+        expect(req.request.body.exchange_rate).toBe('1.08400001');
+        expect(req.request.body.exchange_rate_source).toBe('manual');
+        req.flush({ ...usd, id: 'new' }, { status: 201, statusText: 'Created' });
+        await settle();
+      });
+    });
+
+    describe('when the rate lookup fails', () => {
+      it('says the ECB rate could not be fetched on a 502 and leaves the rate empty and editable', async () => {
+        await open({ entityId: 'e1' });
+        await (await input(/^Date/)).setValue('2026-11-13');
+        await chooseCurrency('US dollar (USD)');
+        await failRate('2026-11-13', 502);
+
+        expect(text()).toContain('The ECB rate could not be fetched. Type the exchange rate to continue.');
+        expect(await value(/^Exchange rate/)).toBe('');
+        expect(await (await input(/^Exchange rate/)).isDisabled()).toBe(false);
+      });
+
+      it('says no rate was found on a 404', async () => {
+        await open({ entityId: 'e1' });
+        await (await input(/^Date/)).setValue('2026-11-13');
+        await chooseCurrency('US dollar (USD)');
+        await failRate('2026-11-13', 404);
+
+        expect(text()).toContain('No rate was found for that date. Type one to continue.');
+        expect(text()).not.toContain('could not be fetched');
+        expect(await value(/^Exchange rate/)).toBe('');
+      });
+
+      it('still saves with a typed rate and the manual source', async () => {
+        await open({ entityId: 'e1' });
+        await (await input(/^Invoice number/)).setValue('2026-001');
+        await (await input(/^Client$/)).setValue('Acme SL');
+        await (await input(/^Date/)).setValue('2026-11-13');
+        await chooseCurrency('US dollar (USD)');
+        await failRate('2026-11-13', 502);
+        await type(/^Base amount \(USD\)/, '1000.00');
+        await type(/^Exchange rate/, '1.0840');
+        await answerConvert('1000.00', '1.0840', '922.51');
+        await save();
+
+        const req = backend.expectOne(POST);
+        expect(req.request.body).toEqual({
+          invoice_number: '2026-001',
+          issue_date: '2026-11-13',
+          client_name: 'Acme SL',
+          currency: 'USD',
+          original_amount: '1000.00',
+          exchange_rate: '1.0840',
+          exchange_rate_date: '2026-11-13',
+          exchange_rate_source: 'manual',
+          category: '705',
+        });
+        req.flush({ ...usd, id: 'new' }, { status: 201, statusText: 'Created' });
+        await settle();
+      });
+
+      it('tries again when the rate date changes', async () => {
+        await open({ entityId: 'e1' });
+        await (await input(/^Date/)).setValue('2026-11-13');
+        await chooseCurrency('US dollar (USD)');
+        await failRate('2026-11-13', 502);
+
+        await manualChangeDetection(async () => {
+          await (await input(/^Rate date/)).setValue('2026-11-12');
+        });
+        await settle();
+        await answerRate('2026-11-12', '1.0830');
+
+        expect(text()).not.toContain('could not be fetched');
+        expect(await value(/^Exchange rate/)).toBe('1.0830');
+      });
+
+      it('does not leave the rate of another date behind when a later lookup fails', async () => {
+        await newUsd('2026-11-13', '1.0840');
+
+        await manualChangeDetection(async () => {
+          await (await input(/^Date/)).setValue('2026-11-12');
+        });
+        await settle();
+        await failRate('2026-11-12', 502);
+
+        expect(await value(/^Exchange rate/)).toBe('');
+      });
+    });
+
+    describe('saving', () => {
+      it('sends the five fields and no base amount, with the observation date as the rate date', async () => {
+        await open({ entityId: 'e1' });
+        await (await input(/^Invoice number/)).setValue('2026-001');
+        await (await input(/^Client$/)).setValue('Acme SL');
+        await (await input(/^Date/)).setValue('2026-11-14'); // a Saturday
+        await chooseCurrency('US dollar (USD)');
+        await answerRate('2026-11-14', '1.1052', '2026-11-13');
+        await type(/^Base amount \(USD\)/, '1000,00');
+        await answerConvert('1000.00', '1.1052', '904.84');
+        await save();
+
+        const req = backend.expectOne(POST);
+        expect(req.request.body).toEqual({
+          invoice_number: '2026-001',
+          issue_date: '2026-11-14',
+          client_name: 'Acme SL',
+          currency: 'USD',
+          original_amount: '1000.00',
+          exchange_rate: '1.1052',
+          exchange_rate_date: '2026-11-13',
+          exchange_rate_source: 'ecb',
+          category: '705',
+        });
+        expect(req.request.body).not.toHaveProperty('base_amount');
+        const response = { ...usd, id: 'new' };
+        req.flush(response, { status: 201, statusText: 'Created' });
+        await settle();
+        expect(saved$).toHaveBeenCalledWith(response);
+      });
+
+      it('requires the original amount and sends nothing without it', async () => {
+        await open({ entityId: 'e1' });
+        await (await input(/^Invoice number/)).setValue('2026-001');
+        await (await input(/^Client$/)).setValue('Acme SL');
+        await (await input(/^Date/)).setValue('2026-11-13');
+        await chooseCurrency('US dollar (USD)');
+        await answerRate('2026-11-13', '1.0840');
+        await save();
+
+        expect(await (await formField(/^Base amount \(USD\)/)).getTextErrors()).toEqual(['Amount is required']);
+        backend.expectNone(POST);
+        expect(saved$).not.toHaveBeenCalled();
+      });
+
+      it('refuses an original amount of zero', async () => {
+        await newUsd('2026-11-13', '1.0840');
+        await type(/^Base amount \(USD\)/, '0');
+        await answerConvert('0', '1.0840', '0.00');
+        await save();
+
+        expect(await (await formField(/^Base amount \(USD\)/)).getTextErrors()).toEqual(['Enter an amount above zero']);
+      });
+
+      it('restores the base amount field and request when the currency goes back to euro', async () => {
+        await open({ entityId: 'e1' });
+        await (await input(/^Date/)).setValue('2026-11-13');
+        await chooseCurrency('US dollar (USD)');
+        await answerRate('2026-11-13', '1.0840');
+
+        await chooseCurrency('Euro (EUR)');
+
+        expect(await loader.getAllHarnesses(MatFormFieldHarness.with({ floatingLabelText: /^Exchange rate/ }))).toHaveLength(0);
+        await fillRequired('500.00');
+        await save();
+        const req = backend.expectOne(POST);
+        expect(req.request.body).toEqual({
+          invoice_number: '2026-001',
+          issue_date: '2026-03-31',
+          client_name: 'Acme SL',
+          base_amount: '500.00',
+          category: '705',
+        });
+        req.flush(saved, { status: 201, statusText: 'Created' });
+        await settle();
+      });
+
+      it('is not blocked by a typed base amount that was invalid before switching to US dollar', async () => {
+        await open({ entityId: 'e1' });
+        await (await input(/^Base amount/)).setValue('abc');
+        await (await input(/^Invoice number/)).setValue('2026-001');
+        await (await input(/^Client$/)).setValue('Acme SL');
+        await (await input(/^Date/)).setValue('2026-11-13');
+        await chooseCurrency('US dollar (USD)');
+        await answerRate('2026-11-13', '1.0840');
+        await type(/^Base amount \(USD\)/, '1000.00');
+        await answerConvert('1000.00', '1.0840', '922.51');
+        await save();
+
+        backend.expectOne(POST).flush({ ...usd, id: 'new' }, { status: 201, statusText: 'Created' });
+        await settle();
+        expect(saved$).toHaveBeenCalled();
+      });
+    });
+
+    describe('editing', () => {
+      const openUsd = (income: Income = usd) =>
+        open({ entityId: 'e1', income }, [], null, [], () => convertFor('1000.00', '1.0840').flush({ base_amount: '922.51' }));
+
+      it('shows the stored currency, original amount, rate, rate date and source and looks no rate up', async () => {
+        await openUsd();
+
+        expect(await (await select(/^Currency/)).getValueText()).toBe('US dollar (USD)');
+        expect(await value(/^Base amount \(USD\)/)).toBe('1000.00');
+        expect(await value(/^Exchange rate/)).toBe('1.0840');
+        expect(await value(/^Rate date/)).toBe('2026-03-31');
+        expect(await value(/^Rate source/)).toBe('ECB reference rate');
+        expect(await value(/^Base amount in euros/)).toBe('€922.51');
+        noLookup();
+        expect(hasChanges()).toBe(false);
+      });
+
+      it('keeps the stored rate when the issue date changes', async () => {
+        await openUsd();
+
+        await (await input(/^Date/)).setValue('2026-04-02');
+        await settle();
+
+        noLookup();
+        expect(await value(/^Exchange rate/)).toBe('1.0840');
+        expect(await value(/^Rate date/)).toBe('2026-03-31');
+      });
+
+      it('patches the five fields and no base amount', async () => {
+        await openUsd();
+        await (await input(/^Description/)).setValue('April retainer');
+        await save();
+
+        const req = backend.expectOne({ method: 'PATCH', url: '/api/v1/entities/e1/incomes/i1' });
+        expect(req.request.body).toMatchObject({
+          currency: 'USD',
+          original_amount: '1000.00',
+          exchange_rate: '1.0840',
+          exchange_rate_date: '2026-03-31',
+          exchange_rate_source: 'ecb',
+          description: 'April retainer',
+        });
+        expect(req.request.body).not.toHaveProperty('base_amount');
+        req.flush(usd);
+        await settle();
+      });
+
+      it('looks the rate up again when the user changes the rate date of a stored ECB rate', async () => {
+        await openUsd();
+
+        await manualChangeDetection(async () => {
+          await (await input(/^Rate date/)).setValue('2026-03-30');
+        });
+        await settle();
+        await answerRate('2026-03-30', '1.0900');
+        convertFor('1000.00', '1.0900').flush({ base_amount: '917.43' });
+        await settle();
+
+        expect(await value(/^Exchange rate/)).toBe('1.0900');
+      });
+
+      it('keeps a stored manual rate when the rate date changes, and shows its source', async () => {
+        const manual: Income = { ...usd, exchange_rate: '1.1000', exchange_rate_source: 'manual', base_amount: '909.09' };
+        await open({ entityId: 'e1', income: manual }, [], null, [], () =>
+          convertFor('1000.00', '1.1000').flush({ base_amount: '909.09' }),
+        );
+        expect(await value(/^Rate source/)).toBe('Entered manually');
+
+        await (await input(/^Rate date/)).setValue('2026-03-30');
+        await settle();
+
+        noLookup();
+        expect(await value(/^Exchange rate/)).toBe('1.1000');
+      });
+
+      it('goes back to euro with a base amount and says so in the patch', async () => {
+        await openUsd();
+
+        await chooseCurrency('Euro (EUR)');
+        expect(await value(/^Base amount/)).toBe('922.51'); // the converted base is the starting point
+        await (await input(/^Base amount/)).setValue('900.00');
+        await save();
+
+        const req = backend.expectOne({ method: 'PATCH', url: '/api/v1/entities/e1/incomes/i1' });
+        expect(req.request.body.currency).toBe('EUR');
+        expect(req.request.body.base_amount).toBe('900.00');
+        for (const field of ['original_amount', 'exchange_rate', 'exchange_rate_date', 'exchange_rate_source']) {
+          expect(req.request.body).not.toHaveProperty(field);
+        }
+        req.flush({ ...saved, base_amount: '900.00' });
+        await settle();
+      });
+
+      it('moves a euro income to US dollars with every foreign field', async () => {
+        await open({ entityId: 'e1', income: saved });
+
+        await chooseCurrency('US dollar (USD)');
+        await answerRate('2026-03-31', '1.0840'); // the rate date follows the issue date
+        await type(/^Base amount \(USD\)/, '1000.00');
+        await answerConvert('1000.00', '1.0840', '922.51');
+        await save();
+
+        const req = backend.expectOne({ method: 'PATCH', url: '/api/v1/entities/e1/incomes/i1' });
+        expect(req.request.body).toMatchObject({
+          currency: 'USD',
+          original_amount: '1000.00',
+          exchange_rate: '1.0840',
+          exchange_rate_date: '2026-03-31',
+          exchange_rate_source: 'ecb',
+        });
+        expect(req.request.body).not.toHaveProperty('base_amount');
+        req.flush(usd);
+        await settle();
+      });
+    });
+
+    describe('copying', () => {
+      /** Opening a copy asks for the rate of today (2026-06-15, pinned), not the source's, then converts the amount. */
+      const openCopy = (source: Income) =>
+        open({ entityId: 'e1', copyOf: source }, [], '260012', [], async () => {
+          await answerRate('2026-06-15', '1.1200');
+          convertFor('1000.00', '1.1200').flush({ base_amount: '892.86' });
+          await settle();
+        });
+
+      it('keeps the currency and the original amount and asks for the rate of today, not the source\'s', async () => {
+        await openCopy({ ...usd, issue_date: '2026-03-31' });
+
+        expect(await (await select(/^Currency/)).getValueText()).toBe('US dollar (USD)');
+        expect(await value(/^Base amount \(USD\)/)).toBe('1000.00');
+        expect(await value(/^Exchange rate/)).toBe('1.1200');
+        expect(await value(/^Rate date/)).toBe('2026-06-15');
+        expect(await value(/^Base amount in euros/)).toBe('€892.86');
+      });
+
+      it('is not an unsaved change until the user touches something, and typing an amount is one', async () => {
+        await openCopy(usd);
+        expect(hasChanges()).toBe(false);
+
+        await type(/^Base amount \(USD\)/, '2000.00');
+        convertFor('2000.00', '1.1200').flush({ base_amount: '1785.71' });
+        await settle();
+
+        expect(hasChanges()).toBe(true);
+      });
+
+      it('creates with the copied currency and amount, the new rate and the manual or ECB source of that rate', async () => {
+        await openCopy(usd);
+        await save();
+
+        const req = backend.expectOne(POST);
+        expect(req.request.body).toMatchObject({
+          invoice_number: '260012',
+          issue_date: '2026-06-15',
+          currency: 'USD',
+          original_amount: '1000.00',
+          exchange_rate: '1.1200',
+          exchange_rate_date: '2026-06-15',
+          exchange_rate_source: 'ecb',
+        });
+        expect(req.request.body).not.toHaveProperty('base_amount');
+        req.flush({ ...usd, id: 'new' }, { status: 201, statusText: 'Created' });
+        await settle();
+      });
+
+      it('lets a copy of a euro income start in euros, as before', async () => {
+        await open({ entityId: 'e1', copyOf: saved }, [], '260012');
+
+        expect(await (await select(/^Currency/)).getValueText()).toBe('Euro (EUR)');
+        noLookup();
+        expect(hasChanges()).toBe(false);
+      });
+    });
+
+    describe('in Spanish', () => {
+      beforeEach(() => localStorage.removeItem(LOCALE_KEY));
+
+      it('words the fields, the caveat and the rate with a comma', async () => {
+        await open({ entityId: 'e1' });
+        await (await input(/^Fecha/)).setValue('2026-11-13');
+        await manualChangeDetection(async () => {
+          const field = await select(/^Divisa/);
+          await field.open();
+          fixture.detectChanges();
+          await field.clickOptions({ text: 'Dólar estadounidense (USD)' });
+        });
+        await settle();
+        await answerRate('2026-11-13', '1.0840');
+
+        expect(await value(/^Base imponible \(USD\)/)).toBe('');
+        expect(await value(/^Tipo de cambio \(USD por 1 EUR\)/)).toBe('1,0840');
+        expect(await value(/^Fecha del tipo de cambio/)).toBe('2026-11-13');
+        expect(await value(/^Origen del tipo/)).toBe('Tipo de referencia del ECB');
+        expect(await (await formField(/^Tipo de cambio/)).getTextHints()).toEqual([
+          'Tipo de referencia del ECB, publicado solo a título informativo. Se convierte a la fecha del tipo (el devengo), no a la del cobro. Es un borrador: compruébalo antes de presentar.',
+        ]);
+        expect(await (await formField(/^Base imponible en euros/)).getTextHints()).toEqual([]);
+
+        await type(/^Base imponible \(USD\)/, '1000,00');
+        await answerConvert('1000.00', '1.0840', '922.51');
+        expect(await value(/^Base imponible en euros/)).toBe('922,51 €');
+        await type(/^Tipo de cambio/, '1,1');
+        await answerConvert('1000.00', '1.1', '909.09');
+        expect(await value(/^Origen del tipo/)).toBe('Introducido a mano');
+      });
+
+      it('words the failure messages and the previous-day notice', async () => {
+        await open({ entityId: 'e1' });
+        await (await input(/^Fecha/)).setValue('2026-11-14');
+        await manualChangeDetection(async () => {
+          const field = await select(/^Divisa/);
+          await field.open();
+          fixture.detectChanges();
+          await field.clickOptions({ text: 'Dólar estadounidense (USD)' });
+        });
+        await settle();
+        await answerRate('2026-11-14', '1.1052', '2026-11-13');
+        expect(text()).toContain('No hay tipo publicado el 14/11/2026: se usa el del día hábil anterior, 13/11/2026.');
+
+        await manualChangeDetection(async () => {
+          await (await input(/^Fecha del tipo/)).setValue('2026-11-12');
+        });
+        await settle();
+        await failRate('2026-11-12', 502);
+        expect(text()).toContain('No se pudo obtener el tipo del ECB. Escribe el tipo de cambio para continuar.');
+
+        await manualChangeDetection(async () => {
+          await (await input(/^Fecha del tipo/)).setValue('2026-11-11');
+        });
+        await settle();
+        await failRate('2026-11-11', 404);
+        expect(text()).toContain('No se encontró ningún tipo para esa fecha. Escribe uno para continuar.');
+      });
     });
   });
 });

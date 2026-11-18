@@ -95,6 +95,47 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/exchange-rates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Exchange Rate
+         * @description The ECB euro reference rate of a foreign currency on a date, or of the latest earlier day that has one.
+         */
+        get: operations["get_exchange_rate_api_v1_exchange_rates_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/exchange-rates/convert": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Convert Amount
+         * @description The euro figure of an amount at a rate, by the function that sets an income's base, so the form's preview and
+         *     the saved value cannot differ.
+         */
+        get: operations["convert_amount_api_v1_exchange_rates_convert_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/entities/{entity_id}/incomes": {
         parameters: {
             query?: never;
@@ -718,6 +759,24 @@ export interface components {
             default_deductible_percentage?: number | string | null;
         };
         /**
+         * Currency
+         * @description ISO 4217 codes an income can be in. Adding PLN or GBP is one member here (and one option in the form).
+         * @enum {string}
+         */
+        Currency: "EUR" | "USD";
+        /** EuroConversion */
+        EuroConversion: {
+            /** Base Amount */
+            base_amount: string;
+        };
+        /**
+         * ExchangeRateSource
+         * @description Where an income's rate came from: `ecb` is the one the lookup showed (a label the client sends, not proof),
+         *     `manual` one the user typed.
+         * @enum {string}
+         */
+        ExchangeRateSource: "ecb" | "manual";
+        /**
          * ExpenseCategory
          * @description The gasto accounts of ContaSimple's picklist (PGC group 6), identified by account number. The number is
          *     the value stored and sent; the Spanish names live in the frontend catalogue. No report reads it except
@@ -951,8 +1010,6 @@ export interface components {
             client_address?: string | null;
             /** Description */
             description?: string | null;
-            /** Base Amount */
-            base_amount: number | string;
             /**
              * Iva Rate
              * @default 21.00
@@ -971,6 +1028,17 @@ export interface components {
             notes?: string | null;
             /** Payment Iban */
             payment_iban?: string | null;
+            /** @default EUR */
+            currency?: components["schemas"]["Currency"];
+            /** Original Amount */
+            original_amount?: number | string | null;
+            /** Exchange Rate */
+            exchange_rate?: number | string | null;
+            /** Exchange Rate Date */
+            exchange_rate_date?: string | null;
+            exchange_rate_source?: components["schemas"]["ExchangeRateSource"] | null;
+            /** Base Amount */
+            base_amount?: number | string | null;
         };
         /** IncomeRead */
         IncomeRead: {
@@ -993,8 +1061,6 @@ export interface components {
             client_address?: string | null;
             /** Description */
             description?: string | null;
-            /** Base Amount */
-            base_amount: string;
             /**
              * Iva Rate
              * @default 21.00
@@ -1013,6 +1079,15 @@ export interface components {
             notes?: string | null;
             /** Payment Iban */
             payment_iban?: string | null;
+            /** @default EUR */
+            currency?: components["schemas"]["Currency"];
+            /** Original Amount */
+            original_amount?: string | null;
+            /** Exchange Rate */
+            exchange_rate?: string | null;
+            /** Exchange Rate Date */
+            exchange_rate_date?: string | null;
+            exchange_rate_source?: components["schemas"]["ExchangeRateSource"] | null;
             /**
              * Id
              * Format: uuid
@@ -1023,6 +1098,8 @@ export interface components {
              * Format: uuid
              */
             entity_id: string;
+            /** Base Amount */
+            base_amount: string;
             /** Iva Amount */
             iva_amount: string;
             /** Irpf Withholding Amount */
@@ -1062,6 +1139,14 @@ export interface components {
             notes?: string | null;
             /** Payment Iban */
             payment_iban?: string | null;
+            currency?: components["schemas"]["Currency"] | null;
+            /** Original Amount */
+            original_amount?: number | string | null;
+            /** Exchange Rate */
+            exchange_rate?: number | string | null;
+            /** Exchange Rate Date */
+            exchange_rate_date?: string | null;
+            exchange_rate_source?: components["schemas"]["ExchangeRateSource"] | null;
         };
         /**
          * InvoiceType
@@ -1460,6 +1545,24 @@ export interface components {
          * @enum {string}
          */
         OperationType: "taxable" | "exempt" | "non_subject" | "reverse_charge";
+        /** RateLookup */
+        RateLookup: {
+            /** Currency */
+            currency: string;
+            /**
+             * Requested Date
+             * Format: date
+             */
+            requested_date: string;
+            /**
+             * Rate Date
+             * Format: date
+             */
+            rate_date: string;
+            /** Rate */
+            rate: string;
+            source: components["schemas"]["ExchangeRateSource"];
+        };
         /**
          * ReconciliationCause
          * @description What puts a row against a difference of the reconciliation.
@@ -1796,6 +1899,70 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["LegalEntitySummary"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_exchange_rate_api_v1_exchange_rates_get: {
+        parameters: {
+            query: {
+                currency: string;
+                date: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RateLookup"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    convert_amount_api_v1_exchange_rates_convert_get: {
+        parameters: {
+            query: {
+                amount: number | string;
+                rate: number | string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EuroConversion"];
                 };
             };
             /** @description Validation Error */
@@ -3033,6 +3200,8 @@ type ReadonlyArray<T> = [
     unknown[]
 ] ? Readonly<Exclude<T, undefined>> : Readonly<Exclude<T, undefined>[]>;
 export const amortizationMethodValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["AmortizationMethod"]> = ["monthly", "quarterly", "full_year"];
+export const currencyValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["Currency"]> = ["EUR", "USD"];
+export const exchangeRateSourceValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ExchangeRateSource"]> = ["ecb", "manual"];
 export const expenseCategoryValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ExpenseCategory"]> = ["600", "602", "607", "621", "622", "623", "6231", "624", "625", "626", "627", "628", "629", "6291", "6292", "6293", "6294", "6295", "6297", "631", "640", "641", "642", "6421", "6422", "649", "660", "662", "663", "680", "681", "682"];
 export const importDifferentRowSheetValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ImportDifferentRow"]["sheet"]> = ["ingresos", "gastos"];
 export const importDifferentRowFieldsValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ImportDifferentRow"]["fields"]> = ["client", "base", "date"];

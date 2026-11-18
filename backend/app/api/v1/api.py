@@ -6,6 +6,7 @@ from app.api.v1.endpoints import (
     bank_accounts,
     contacts,
     entities,
+    exchange_rates,
     expenses,
     incomes,
     libro_registro,
@@ -15,6 +16,7 @@ from app.api.v1.endpoints import (
 api_router = APIRouter()
 api_router.include_router(auth.router, prefix="/auth", tags=["auth"])
 api_router.include_router(entities.router, prefix="/entities", tags=["entities"])
+api_router.include_router(exchange_rates.router, prefix="/exchange-rates", tags=["exchange-rates"])
 api_router.include_router(incomes.router, prefix="/entities/{entity_id}/incomes", tags=["incomes"])
 api_router.include_router(expenses.router, prefix="/entities/{entity_id}/expenses", tags=["expenses"])
 api_router.include_router(contacts.router, prefix="/entities/{entity_id}/contacts", tags=["contacts"])

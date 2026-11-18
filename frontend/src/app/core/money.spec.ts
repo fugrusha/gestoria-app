@@ -1,4 +1,46 @@
-import { compareMoney, formatAeat, formatMoney, formatPercent, isNegative, parseDecimalInput, parsePercentageInput } from './money';
+import {
+  compareMoney,
+  formatAeat,
+  formatMoney,
+  formatPercent,
+  isNegative,
+  parseDecimalInput,
+  parsePercentageInput,
+  parseRateInput,
+} from './money';
+
+describe('parseRateInput', () => {
+  it('accepts a dot or a comma and keeps the digits as typed', () => {
+    expect(parseRateInput('1.0840')).toBe('1.0840');
+    expect(parseRateInput('1,0840')).toBe('1.0840');
+    expect(parseRateInput('1,1')).toBe('1.1');
+    expect(parseRateInput(' 2 ')).toBe('2');
+  });
+
+  it('accepts up to eight decimals', () => {
+    expect(parseRateInput('1.08475')).toBe('1.08475');
+    expect(parseRateInput('1.08400001')).toBe('1.08400001');
+    expect(parseRateInput('0,00000001')).toBe('0.00000001');
+  });
+
+  it('rejects nine decimals instead of rounding them', () => {
+    expect(parseRateInput('1.084000001')).toBeUndefined();
+  });
+
+  it('rejects zero, a negative rate and text', () => {
+    expect(parseRateInput('0')).toBeUndefined();
+    expect(parseRateInput('0.0000')).toBeUndefined();
+    expect(parseRateInput('-1')).toBeUndefined();
+    expect(parseRateInput('abc')).toBeUndefined();
+    expect(parseRateInput('')).toBeUndefined();
+    expect(parseRateInput('1.')).toBeUndefined();
+    expect(parseRateInput('1.2.3')).toBeUndefined();
+  });
+
+  it('does not change the amount parser, which still stops at two decimals', () => {
+    expect(parseDecimalInput('1.0840')).toBeUndefined();
+  });
+});
 
 describe('isNegative', () => {
   it('is true for a negative amount', () => {

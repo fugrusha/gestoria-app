@@ -343,3 +343,30 @@ def test_deleting_the_asset_leaves_303_and_390_unchanged(setup):
     client.delete(f"/api/v1/entities/{entity_id}/assets/{asset_id}", headers=headers)
 
     assert (_modelo_303(client, headers, entity_id, quarter=1), _modelo_390(client, headers, entity_id)) == before
+
+
+def test_a_foreign_currency_income_reaches_130_and_303_by_its_euro_base(setup):
+    client, headers, entity_id = setup
+    usd = {
+        "invoice_number": f"N{next(_numbers)}",
+        "issue_date": "2026-02-01",
+        "client_name": "Globex Inc",
+        "currency": "USD",
+        "original_amount": "1000.00",
+        "exchange_rate": "1.0840",
+        "exchange_rate_date": "2026-01-30",
+        "exchange_rate_source": "ecb",
+    }
+    created = client.post(f"/api/v1/entities/{entity_id}/incomes", json=usd, headers=headers)
+    assert created.status_code == 201 and created.json()["base_amount"] == "922.51"
+    _income(client, headers, entity_id, base="77.49")
+
+    modelo_130 = client.get(
+        f"/api/v1/entities/{entity_id}/reports/modelo-130", params={"year": 2026, "quarter": 1}, headers=headers
+    ).json()
+    modelo_303 = _modelo_303(client, headers, entity_id)
+
+    assert modelo_130["ingresos_computables"] == "1000.00"
+    assert _lines(modelo_303["devengado"]) == [(Decimal("21"), "1000.00", "210.00")]
+    # The 390 rolls the same quarters up, so it reads the same euro figure.
+    assert _lines(_modelo_390(client, headers, entity_id)["devengado"]) == [(Decimal("21"), "1000.00", "210.00")]

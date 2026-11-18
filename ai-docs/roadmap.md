@@ -47,6 +47,13 @@ the IBAN (`payment_iban`, no pointer to the account), so editing or deleting an 
 invoice, and the PDF prints that IBAN, or no payment section without one. The entity's former IBAN field became
 the first account and the payment IBAN of its existing ingresos in the migration (see
 `openspec/changes/add-bank-accounts/`).
+An ingreso can be in US dollars (`currency`, EUR by default): it stores the original amount, the exchange rate, the
+rate's date and its source, and its euro `base_amount` is derived from them when it is saved, so every Modelo, the 349
+and the libro registro read euros and change in no figure. The form looks the rate up from the ECB's euro reference
+rate for the rate date (cached, never fetched on save, editable by hand) and shows the euro base the backend converts; the
+invoice PDF prints the amounts in dollars and, when it carries IVA, the cuota in euros and the rate used. Gastos, payment
+and exchange difference, and bank account currency are still open (see Next up; see
+`openspec/changes/add-foreign-currency-incomes/`).
 An ingreso is also the invoice: the next number (`YYNNNN`) is suggested and unique per entity, the client
 address and notes (with a suggested legal mention) are recorded, and the edit page opens a PDF in
 English and can stamp the invoice as issued. VeriFactu and any locking stay deferred (see Deferred
@@ -90,23 +97,25 @@ against modern `bcrypt` releases.
 
 ### Next up (Phase 1 follow-ups)
 
-- **Foreign-currency invoices (USD first; PLN and GBP possible later)**: not started, and it extends the bank
-  accounts (see the Phase 1 status above; the currency is implicit EUR there).
-  - An income gets an invoice currency (`currency`, EUR by default) and its amount is typed in that currency.
-    The ledgers and every Modelo stay in EUR, so the income also needs a stored EUR equivalent and the exchange
-    rate used. Which rate and which date apply (the date of accrual, the source of the rate) is not researched
-    yet and needs its own research, in the style of `ai-docs/modelo-349-research.md`, before any design. The
-    IVA side matters less for a client outside the EU (usually non-subject), but the IRPF base does not escape
-    it.
-  - The invoice PDF prints the amounts in the invoice's currency with that currency's number format.
-  - Bank accounts gain a currency, and a foreign account needs more than an IBAN (BIC/SWIFT, possibly routing
-    details), so the income's copy of the account would grow beyond `payment_iban`. The invoice dropdown would
-    offer only the accounts of the invoice's currency.
-  - Other places it reaches: the libro registro export has no currency columns, so it would carry the EUR
-    equivalents; Modelo 349 uses EUR bases; contacts may get a default currency; the tax calculator's currency
-    list should come from here.
-  - Not covered: the difference between the converted amount and what actually arrives in the bank (exchange
-    gains and losses, the spread).
+- **Foreign-currency invoices (USD first; PLN and GBP possible later)**: incomes are done for USD (see the Phase 1
+  status above and `openspec/changes/add-foreign-currency-incomes/`); the rest is still open.
+  - Done: an income has a `currency` (EUR by default), its original amount, the exchange rate, the rate's date and its
+    source (`ecb` or `manual`), and the euro `base_amount` is derived once when it is saved, so the ledgers and every
+    Modelo stay in EUR. The rate is the ECB's euro reference rate for the devengo date (one date serves IVA and IRPF;
+    `ai-docs/foreign-currency-research.md`), looked up by the backend and cached, never fetched on save, and
+    editable by hand. The invoice PDF prints the amounts in the invoice's currency, and for a taxable one the IVA cuota
+    in euros and the rate with its date (RD 1619/2012 art. 12). Another currency is one entry in
+    `app/core/currencies.py`, one option in the form and one test.
+  - Still open: foreign-currency gastos (the same conversion on the provider's invoice date); a payment entity
+    and the difference between the converted amount and what actually arrives in the bank (exchange gains and
+    losses, the spread), which also decides how an unpaid invoice is revalued at a quarter end; bank accounts with
+    a currency, and a foreign account needs more than an IBAN (BIC/SWIFT, possibly routing details), so the income's
+    copy of the account would grow beyond `payment_iban` and the invoice dropdown would offer only the accounts of
+    the invoice's currency; a contact's default currency; credit notes. The libro registro export carries the euro
+    equivalents (it has no currency columns) and Modelo 349 uses euro bases, as before.
+  - Unverified, recorded in the design: which ECB day applies when the devengo is before the ~16:00 CET
+    publication, whether the AEAT must be told the ECB rate is used, and the quarter-end revaluation for the Modelo 130.
+  - The tax calculator's currency list should come from here.
 - **Tax calculator** (a what-if estimate of take-home pay, like https://avtonomo.com/uk): the user types an
   expected income and gets the yearly and monthly taxes and the net amount, before any ledger entry exists.
   Unlike the Modelo views, which compute from the saved ledgers, this one runs on typed inputs.

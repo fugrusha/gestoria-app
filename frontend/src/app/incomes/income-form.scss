@@ -9,6 +9,11 @@ form {
   gap: 16px;
 }
 
+// The rate field carries a long hint; without this its neighbour in the row stretches to the same height.
+.field-grid {
+  align-items: start;
+}
+
 .form-actions {
   display: flex;
   flex-wrap: wrap;

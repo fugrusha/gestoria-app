@@ -128,7 +128,8 @@ user has one number to copy for 02 and 03, and no other figure changed. Not mode
 reduction (casilla 13), negative-result carry-forward (casilla 15), and
 reduced rates for Ceuta/Melilla/La Palma. It is built for a single-activity
 autónomo in estimación directa simplificada; treat output as a draft to check
-before filing.
+before filing. Every report reads an income's euro `base_amount`, so an income in a foreign currency counts by its
+converted base like any other (see **Foreign-currency incomes**); nothing here reads the currency, original amount or rate.
 
 **Modelo 349** (`compute_modelo_349` in the same module; recapitulative
 statement of intra-EU operations) covers services the entity *provides*
@@ -268,6 +269,38 @@ operation type, country or tax id changes, replacing notes only while they are e
 suggestion. VeriFactu and any locking are still deferred while the roadmap's date is 1 Jul 2027; an issued
 invoice can be edited and re-downloaded. See `openspec/changes/add-invoice-pdf/`.
 
+**Foreign-currency incomes** (`app/core/currencies.py`, `app/services/ecb_rates.py`, `endpoints/exchange_rates.py`,
+`core/exchange-rates.ts`): an income has a `currency` (`Currency`: `EUR`, the default, and `USD`, the only foreign one;
+adding another is one member there and one option in the form). A euro income has the four columns below null; a foreign
+one has all four: `original_amount` (typed, above zero, two decimals), `exchange_rate` (units of the currency per 1 EUR, up
+to eight decimals, read back as a string with at least four, `rate_text`), `exchange_rate_date` (the date of the ECB
+*observation* the rate comes from, which is not the issue date) and `exchange_rate_source` (`ecb` or `manual`: a label the
+client sends, not proof). **`base_amount` stays the euro figure and is derived** by `convert_to_euros` (`money(original /
+rate)`, rounded once, half up; the same function the preview endpoint calls), so the API refuses a `base_amount` sent with
+a foreign currency (422) and every report, the 349, the libro registro export and the entity summary read the euro base
+and no figure depends on the currency, original amount or rate. A `PATCH` is judged on the merged values (the same
+rules as create) and recomputes the base only when it touches `currency`, `original_amount` or `exchange_rate`; going back
+to EUR clears the four columns and keeps the converted base unless the patch sends one. The rate is a snapshot, like a
+contact's values: nothing joins the cache, so a later lookup moves no stored income. `original_iva_amount` and its two
+siblings on `Income` are non-persisted properties, the invoice-currency figures only the PDF prints.
+`GET /exchange-rates?currency=&date=` (any signed-in user; the rates are public) answers the ECB euro reference rate with
+the requested and the observation date, resolving a weekend or TARGET holiday to the latest earlier day (404 when none in
+ten days, 502 when the ECB is unreachable or its answer unreadable, 422 for EUR or an unsupported code without calling
+it); `GET /exchange-rates/convert?amount=&rate=` is the euro figure, so the browser divides nothing. The ECB is reached
+through the `RateProvider` protocol behind the `get_rate_provider` dependency (tests override it with a fake, **no test
+touches the network**; `httpx` is a runtime dependency since this is the app's one outbound call) and every observation
+read is cached in `exchange_rates` (primary key currency + observation date, insert-only, no entity column). The save never
+calls the ECB: the client sends the rate and its source, so a failed lookup never blocks saving. An empty window comes back
+from the live ECB as 200 with an empty body (checked 2026-11-18, `openspec/changes/add-foreign-currency-incomes/design.md`
+Risks), which is read as "no observations", not as an error. The PDF prints a foreign income in its currency (`Price, USD`,
+`TOTAL, USD`); a taxable one also prints `VAT amount, EUR` (the stored euro cuota, which can differ by a cent from the VAT
+line above it) and `Exchange rate: 1 EUR = 1,0840 USD (ECB reference rate, 14.11.2026)` (`rate entered manually` for a manual
+one, never "Banco de España"); exempt, non-subject and reverse-charge ones print neither line. Not modelled: gastos in a
+foreign currency, a payment date or exchange difference, bank account currency, currency columns in the libro registro;
+which ECB day applies before its 16:00 publication, whether the AEAT must be told the ECB rate is used and the quarter-end
+revaluation are open (design Open Questions). See `openspec/changes/add-foreign-currency-incomes/` and
+`ai-docs/foreign-currency-research.md`.
+
 **Libro registro export** (`app/services/libro_registro.py`, `libro_registro_workbook.py`, `app/core/libro_registro.py`,
 `endpoints/libro_registro.py`): the unified libro (AEAT type `T`, IRPF and IVA) of one entity as the Excel file Pre130
 and Pre303 import, for the year to date through a chosen quarter (Pre130 wants it cumulative). `GET
@@ -336,7 +369,7 @@ file or the entity drops the report, and a spec that opens it must provide the a
 
 **Layering**: `app/models` (SQLAlchemy) → `app/schemas` (Pydantic, request/
 response) → `app/api/v1/endpoints` (one module per resource) → `app/services`
-(cross-model computation: the reports, the invoice PDF, the libro registro export and its import). `app/models/base.py`'s
+(cross-model computation: the reports, the invoice PDF, the libro registro export and its import, and the ECB rate lookup). `app/models/base.py`'s
 `TimestampMixin` provides `created_at`/`updated_at` on every model.
 
 ### Frontend (`frontend/`)
@@ -457,6 +490,30 @@ edited or copied (`''` is "none" on purpose), `undefined` on a new income, where
 preselection is not an unsaved change while picking is. The chosen IBAN that matches no account (deleted or changed since) is
 its own option, the form still saves when the accounts request fails, and the edit page sends `payment_iban: null` to clear it.
 The select is also part of what disables the PDF and "Mark as issued" on an unsaved edit page.
+
+**Foreign currency on the ingreso form** (`incomes/income-form`, `core/exchange-rates.ts`, `parseRateInput` in `core/money.ts`):
+a currency select (`CURRENCY_LABELS`, from the generated `currencyValues`) replaces the base amount field, for a foreign
+currency, by the original amount, a rate, a rate date, a read-only source and a read-only euro base. `currency`,
+`originalAmount`, `rate` and `rateDate` are in the Signal Form model, so validation (each rule applies only to the fields
+the chosen currency shows) and `dirty()` work as for any field; what the form fills in itself (the looked-up rate, the
+rate date following the issue date) is not `dirty()`, so only the currency chosen and what is typed count as unsaved
+changes, and an untouched copy asks nothing. The rate date follows the issue date until it is edited. The rate is looked
+up (`ExchangeRates.lookup`) only for a foreign currency while it has not been typed (typing it, or a stored manual rate,
+makes the source manual and stops all lookups), and an income opened for editing keeps its stored rate: nothing is looked up
+until the currency or the rate date is changed. The looked-up rate fills the field (a comma in Spanish; `''` while loading and
+when the lookup fails, so no other date's rate lingers); a 404 and any other failure have their own message and the field
+stays editable. The euro base is the backend's `ExchangeRates.convert` answer for a valid amount and rate, never computed
+here, and the saved `exchange_rate_date` is the observation date the ECB answered (the rate date field is the date asked for;
+a Saturday is saved as the Friday, and the form says so). A foreign income sends the five fields and no `base_amount`; a euro
+one sends its base as before (no `currency` on create, which the backend defaults, and on edit only when going back to euro
+from a foreign currency, which clears the foreign fields). A copy keeps the currency and original amount and not the rate,
+which is looked up for today. The lookup and the conversion take **primitive** getters (`computed` strings), not one object:
+a resource asks again whenever its request changes by identity, so an object rebuilt on every keystroke repeated the
+request. A spec that picks a foreign currency (or opens a USD income or copy) must answer `GET /exchange-rates?...` and
+`GET /exchange-rates/convert?...` before `whenStable()` (the form specs' `open` takes an `afterAccounts` hook for it, the
+page specs answer them by hand), and a request that was superseded but never matched still fails `verify()`, so answer each
+one. Type a value that starts a request with `manualChangeDetection` and `typeText` (one input event), not `setValue`, which
+sends an event per character and so a request per character.
 
 **Report views**: `reports/` has one view per model over `ReportsData`
 (`httpResource`, keyed on entity and period) and a `PeriodSelector`

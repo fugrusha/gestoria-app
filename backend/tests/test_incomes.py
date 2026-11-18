@@ -883,3 +883,361 @@ def test_an_income_with_a_legacy_invalid_payment_iban_can_be_patched_for_another
     assert response.status_code == 200
     assert response.json()["client_name"] == "Renamed"
     assert response.json()["payment_iban"] == legacy
+
+
+# --- Foreign currency -------------------------------------------------------------------------------------------
+
+USD_INCOME = {
+    "invoice_number": "2026-USD",
+    "issue_date": "2026-11-16",
+    "client_name": "Globex Inc",
+    "currency": "USD",
+    "original_amount": "1000.00",
+    "exchange_rate": "1.0840",
+    "exchange_rate_date": "2026-11-14",
+    "exchange_rate_source": "ecb",
+}
+FOREIGN_FIELDS = ("original_amount", "exchange_rate", "exchange_rate_date", "exchange_rate_source")
+
+
+def _post(client, headers, entity_id, **fields):
+    return client.post(_url(entity_id), json={**USD_INCOME, **fields}, headers=headers)
+
+
+def _without(**drop):
+    return {k: v for k, v in USD_INCOME.items() if k not in drop}
+
+
+@pytest.fixture
+def ctx(client):
+    headers = auth_headers(client)
+    return client, headers, create_entity(client, headers)
+
+
+def test_currency_defaults_to_euro_with_no_foreign_fields(ctx):
+    client, headers, entity_id = ctx
+
+    body = client.post(_url(entity_id), json=INCOME, headers=headers).json()
+
+    assert body["currency"] == "EUR"
+    for field in FOREIGN_FIELDS:
+        assert body[field] is None
+    assert body["base_amount"] == "1000.00"
+
+
+def test_an_income_stored_before_currencies_existed_reads_as_euro(ctx):
+    # A row written without the new columns (as the migration leaves existing ones) gets the server default.
+    from sqlalchemy import text
+
+    from tests.conftest import TestingSessionLocal
+
+    client, headers, entity_id = ctx
+    income_id = client.post(_url(entity_id), json=INCOME, headers=headers).json()["id"]
+    with TestingSessionLocal() as db:
+        db.execute(text("UPDATE incomes SET currency = 'EUR', original_amount = NULL, exchange_rate = NULL"))
+        db.commit()
+
+    body = client.get(_url(entity_id, f"/{income_id}"), headers=headers).json()
+
+    assert body["currency"] == "EUR"
+    assert [body[f] for f in FOREIGN_FIELDS] == [None] * 4
+    assert (body["base_amount"], body["iva_amount"], body["total_amount"]) == ("1000.00", "210.00", "1060.00")
+
+
+@pytest.mark.parametrize("currency", ["GBP", "usd", "EURO", ""])
+def test_unsupported_currency_is_422_on_create_and_patch(ctx, currency):
+    client, headers, entity_id = ctx
+    income_id = client.post(_url(entity_id), json=INCOME, headers=headers).json()["id"]
+
+    created = client.post(_url(entity_id), json={**INCOME, "invoice_number": "X", "currency": currency}, headers=headers)
+    patched = client.patch(_url(entity_id, f"/{income_id}"), json={"currency": currency}, headers=headers)
+
+    assert created.status_code == patched.status_code == 422
+    assert len(client.get(_url(entity_id), headers=headers).json()) == 1
+
+
+@pytest.mark.parametrize("field", FOREIGN_FIELDS)
+def test_euro_income_with_a_foreign_field_is_422(ctx, field):
+    client, headers, entity_id = ctx
+
+    response = client.post(_url(entity_id), json={**INCOME, field: USD_INCOME[field]}, headers=headers)
+
+    assert response.status_code == 422
+    assert client.get(_url(entity_id), headers=headers).json() == []
+
+
+def test_foreign_income_is_stored_with_its_values_and_a_derived_base(ctx):
+    client, headers, entity_id = ctx
+
+    response = _post(client, headers, entity_id)
+
+    assert response.status_code == 201
+    body = response.json()
+    assert body["currency"] == "USD"
+    assert body["original_amount"] == "1000.00"
+    assert body["exchange_rate"] == "1.0840"
+    assert body["exchange_rate_date"] == "2026-11-14"
+    assert body["exchange_rate_source"] == "ecb"
+    assert body["base_amount"] == "922.51"
+    assert body["iva_amount"] == "193.73"
+    assert client.get(_url(entity_id, f"/{body['id']}"), headers=headers).json() == body
+
+
+def test_a_rate_keeps_every_digit_up_to_eight_decimals(ctx):
+    client, headers, entity_id = ctx
+
+    body = _post(client, headers, entity_id, exchange_rate="1.08475").json()
+
+    assert body["exchange_rate"] == "1.08475"
+    assert body["base_amount"] == "921.87"
+
+
+@pytest.mark.parametrize("missing", FOREIGN_FIELDS)
+def test_foreign_income_needs_every_foreign_field(ctx, missing):
+    client, headers, entity_id = ctx
+
+    response = client.post(_url(entity_id), json=_without(**{missing: None}), headers=headers)
+
+    assert response.status_code == 422
+    assert client.get(_url(entity_id), headers=headers).json() == []
+
+
+@pytest.mark.parametrize("rate", ["0", "-1.0840"])
+def test_rate_must_be_above_zero(ctx, rate):
+    client, headers, entity_id = ctx
+
+    assert _post(client, headers, entity_id, exchange_rate=rate).status_code == 422
+
+
+def test_amount_allows_two_decimals_and_rate_eight(ctx):
+    client, headers, entity_id = ctx
+
+    assert _post(client, headers, entity_id, original_amount="1000.005").status_code == 422
+    assert _post(client, headers, entity_id, exchange_rate="1.084000001").status_code == 422
+    assert _post(client, headers, entity_id, original_amount="0").status_code == 422
+    assert _post(client, headers, entity_id, exchange_rate="1.08400001").status_code == 201
+
+
+def test_a_manual_rate_is_stored_as_given(ctx):
+    client, headers, entity_id = ctx
+
+    body = _post(client, headers, entity_id, exchange_rate="1.1", exchange_rate_source="manual").json()
+
+    assert body["exchange_rate_source"] == "manual"
+    assert body["exchange_rate"] == "1.1000"
+    assert body["base_amount"] == "909.09"
+
+
+def test_unknown_rate_source_is_422(ctx):
+    client, headers, entity_id = ctx
+
+    assert _post(client, headers, entity_id, exchange_rate_source="bde").status_code == 422
+
+
+def test_rate_date_is_not_tied_to_the_issue_date(ctx):
+    client, headers, entity_id = ctx
+
+    body = _post(client, headers, entity_id, issue_date="2026-11-16", exchange_rate_date="2026-11-13").json()
+
+    assert (body["issue_date"], body["exchange_rate_date"]) == ("2026-11-16", "2026-11-13")
+
+
+def test_base_amount_sent_with_a_foreign_currency_is_422(ctx):
+    client, headers, entity_id = ctx
+
+    response = _post(client, headers, entity_id, base_amount="922.51")
+
+    assert response.status_code == 422
+    assert client.get(_url(entity_id), headers=headers).json() == []
+
+
+def test_euro_income_without_a_base_amount_is_422(ctx):
+    client, headers, entity_id = ctx
+    without_base = {k: v for k, v in INCOME.items() if k != "base_amount"}
+
+    assert client.post(_url(entity_id), json=without_base, headers=headers).status_code == 422
+    assert client.post(_url(entity_id), json={**without_base, "currency": "EUR"}, headers=headers).status_code == 422
+
+
+def test_withholding_and_total_are_computed_in_euros_from_the_converted_base(ctx):
+    client, headers, entity_id = ctx
+
+    body = _post(client, headers, entity_id, irpf_withholding_rate="15.00").json()
+
+    assert body["base_amount"] == "922.51"
+    assert body["irpf_withholding_amount"] == "138.38"
+    assert body["total_amount"] == "977.86"  # 922.51 + 193.73 - 138.38
+
+
+def test_non_subject_foreign_income_has_no_iva_but_keeps_the_converted_base(ctx):
+    client, headers, entity_id = ctx
+
+    body = _post(client, headers, entity_id, operation_type="non_subject").json()
+
+    assert body["iva_amount"] == "0.00"
+    assert body["base_amount"] == "922.51"
+
+
+def test_original_side_figures_use_the_same_formulas_in_the_original_currency():
+    from decimal import Decimal
+
+    from app.core.operations import OperationType
+    from app.models.income import Income
+
+    taxable = Income(currency="USD", original_amount=Decimal("1000.00"), iva_rate=Decimal("21"),
+                     irpf_withholding_rate=Decimal("15"), operation_type=OperationType.TAXABLE,
+                     base_amount=Decimal("922.51"))
+    exempt = Income(currency="USD", original_amount=Decimal("1000.00"), iva_rate=Decimal("21"),
+                    irpf_withholding_rate=Decimal("0"), operation_type=OperationType.NON_SUBJECT,
+                    base_amount=Decimal("922.51"))
+    euro = Income(currency="EUR", base_amount=Decimal("1000.00"))
+
+    assert (taxable.original_iva_amount, taxable.original_irpf_withholding_amount, taxable.original_total_amount) == (
+        Decimal("210.00"), Decimal("150.00"), Decimal("1060.00"))
+    assert (exempt.original_iva_amount, exempt.original_total_amount) == (Decimal("0.00"), Decimal("1000.00"))
+    assert (euro.original_iva_amount, euro.original_irpf_withholding_amount, euro.original_total_amount) == (None,) * 3
+
+
+# Patch of a foreign income
+
+
+def _stored_usd(client, headers, entity_id, **fields):
+    return _post(client, headers, entity_id, **fields).json()
+
+
+def test_patch_new_original_amount_recomputes_the_base(ctx):
+    client, headers, entity_id = ctx
+    income = _stored_usd(client, headers, entity_id)
+
+    body = client.patch(_url(entity_id, f"/{income['id']}"), json={"original_amount": "2000.00"}, headers=headers).json()
+
+    assert body["base_amount"] == "1845.02"
+    assert (body["exchange_rate"], body["exchange_rate_date"]) == ("1.0840", "2026-11-14")
+
+
+def test_patch_new_rate_recomputes_the_base(ctx):
+    client, headers, entity_id = ctx
+    income = _stored_usd(client, headers, entity_id)
+
+    body = client.patch(_url(entity_id, f"/{income['id']}"), json={"exchange_rate": "1.1000"}, headers=headers).json()
+
+    assert body["base_amount"] == "909.09"
+    assert body["original_amount"] == "1000.00"
+
+
+def test_unrelated_patch_leaves_the_base_alone(ctx):
+    client, headers, entity_id = ctx
+    income = _stored_usd(client, headers, entity_id)
+
+    body = client.patch(_url(entity_id, f"/{income['id']}"), json={"description": "Consulting"}, headers=headers).json()
+
+    assert body["description"] == "Consulting"
+    assert (body["base_amount"], body["original_amount"], body["exchange_rate"]) == ("922.51", "1000.00", "1.0840")
+
+
+def test_patching_only_the_rate_date_or_source_leaves_the_base_alone(ctx):
+    client, headers, entity_id = ctx
+    income = _stored_usd(client, headers, entity_id)
+
+    body = client.patch(
+        _url(entity_id, f"/{income['id']}"),
+        json={"exchange_rate_date": "2026-11-13", "exchange_rate_source": "manual"},
+        headers=headers,
+    ).json()
+
+    assert (body["base_amount"], body["exchange_rate_date"], body["exchange_rate_source"]) == (
+        "922.51", "2026-11-13", "manual")
+
+
+def test_base_amount_patched_on_a_foreign_income_is_422_and_nothing_changes(ctx):
+    client, headers, entity_id = ctx
+    income = _stored_usd(client, headers, entity_id)
+
+    response = client.patch(
+        _url(entity_id, f"/{income['id']}"), json={"base_amount": "5.00", "description": "x"}, headers=headers
+    )
+
+    assert response.status_code == 422
+    assert client.get(_url(entity_id, f"/{income['id']}"), headers=headers).json() == income
+
+
+def test_a_foreign_field_cannot_be_cleared(ctx):
+    client, headers, entity_id = ctx
+    income = _stored_usd(client, headers, entity_id)
+
+    response = client.patch(_url(entity_id, f"/{income['id']}"), json={"exchange_rate": None}, headers=headers)
+
+    assert response.status_code == 422
+    assert client.get(_url(entity_id, f"/{income['id']}"), headers=headers).json() == income
+
+
+def test_currency_and_base_cannot_be_null_on_patch(ctx):
+    client, headers, entity_id = ctx
+    income_id = client.post(_url(entity_id), json=INCOME, headers=headers).json()["id"]
+
+    assert client.patch(_url(entity_id, f"/{income_id}"), json={"currency": None}, headers=headers).status_code == 422
+    assert client.patch(_url(entity_id, f"/{income_id}"), json={"base_amount": None}, headers=headers).status_code == 422
+
+
+def test_euro_to_foreign_without_the_fields_is_422(ctx):
+    client, headers, entity_id = ctx
+    income = client.post(_url(entity_id), json=INCOME, headers=headers).json()
+
+    response = client.patch(_url(entity_id, f"/{income['id']}"), json={"currency": "USD"}, headers=headers)
+
+    assert response.status_code == 422
+    assert client.get(_url(entity_id, f"/{income['id']}"), headers=headers).json() == income
+
+
+def test_a_foreign_field_alone_on_a_euro_income_is_422(ctx):
+    client, headers, entity_id = ctx
+    income = client.post(_url(entity_id), json=INCOME, headers=headers).json()
+
+    response = client.patch(_url(entity_id, f"/{income['id']}"), json={"exchange_rate": "1.1"}, headers=headers)
+
+    assert response.status_code == 422
+    assert client.get(_url(entity_id, f"/{income['id']}"), headers=headers).json() == income
+
+
+def test_euro_to_foreign_with_everything_derives_the_base(ctx):
+    client, headers, entity_id = ctx
+    income_id = client.post(_url(entity_id), json=INCOME, headers=headers).json()["id"]
+    patch = {k: v for k, v in USD_INCOME.items() if k in ("currency", *FOREIGN_FIELDS)}
+
+    body = client.patch(_url(entity_id, f"/{income_id}"), json=patch, headers=headers).json()
+
+    assert (body["currency"], body["base_amount"], body["exchange_rate_source"]) == ("USD", "922.51", "ecb")
+
+
+def test_foreign_back_to_euro_clears_the_foreign_fields_and_keeps_the_base(ctx):
+    client, headers, entity_id = ctx
+    income = _stored_usd(client, headers, entity_id)
+
+    body = client.patch(_url(entity_id, f"/{income['id']}"), json={"currency": "EUR"}, headers=headers).json()
+
+    assert body["currency"] == "EUR"
+    assert [body[f] for f in FOREIGN_FIELDS] == [None] * 4
+    assert body["base_amount"] == "922.51"
+
+
+def test_foreign_back_to_euro_with_a_base_uses_it(ctx):
+    client, headers, entity_id = ctx
+    income = _stored_usd(client, headers, entity_id)
+
+    body = client.patch(
+        _url(entity_id, f"/{income['id']}"), json={"currency": "EUR", "base_amount": "900.00"}, headers=headers
+    ).json()
+
+    assert (body["currency"], body["base_amount"], body["original_amount"]) == ("EUR", "900.00", None)
+
+
+def test_foreign_back_to_euro_with_foreign_fields_is_422(ctx):
+    client, headers, entity_id = ctx
+    income = _stored_usd(client, headers, entity_id)
+
+    response = client.patch(
+        _url(entity_id, f"/{income['id']}"), json={"currency": "EUR", "exchange_rate": "1.1"}, headers=headers
+    )
+
+    assert response.status_code == 422
+    assert client.get(_url(entity_id, f"/{income['id']}"), headers=headers).json() == income

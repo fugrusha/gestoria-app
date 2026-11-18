@@ -433,3 +433,31 @@ def test_with_a_linked_asset_the_invoice_is_not_deducted_twice(setup):
     invoice = rows["F1"]
     assert (sheet[f"U{invoice}"].value, sheet[f"G{invoice}"].value, sheet[f"H{invoice}"].value) == ("S", None, None)
     assert sheet[f"G{rows['SF']}"].value == "GY8"
+
+
+def test_a_foreign_currency_income_is_a_row_in_euros_and_the_file_has_no_currency_column(setup):
+    client, headers, entity_id = setup
+    payload = {
+        "invoice_number": f"26{next(_numbers):04d}",
+        "issue_date": "2026-02-01",
+        "client_name": "Cliente S.L.",
+        "client_country": "ES",
+        "client_tax_id": "B72684988",
+        "currency": "USD",
+        "original_amount": "1000.00",
+        "exchange_rate": "1.0840",
+        "exchange_rate_date": "2026-01-30",
+        "exchange_rate_source": "ecb",
+    }
+    created = client.post(f"/api/v1/entities/{entity_id}/incomes", json=payload, headers=headers)
+    assert created.status_code == 201, created.text
+
+    preview = _preview(client, headers, entity_id)
+    sheet = _workbook(_file(client, headers, entity_id))["EXPEDIDAS_INGRESOS"]
+
+    assert preview["filas"]["ingresos"] == 1
+    assert preview["ingresos_computables"] == "922.51"
+    assert sheet["H3"].value == 922.51
+    headers_text = " ".join(str(cell.value or "") for row in sheet.iter_rows(min_row=1, max_row=2) for cell in row)
+    assert "USD" not in headers_text and "divisa" not in headers_text.lower() and "cambio" not in headers_text.lower()
+    assert sheet.max_row == 3

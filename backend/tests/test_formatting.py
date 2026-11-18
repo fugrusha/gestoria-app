@@ -3,7 +3,7 @@ from decimal import Decimal
 
 import pytest
 
-from app.core.formatting import format_amount, format_date
+from app.core.formatting import format_amount, format_date, format_rate
 
 
 @pytest.mark.parametrize(
@@ -33,3 +33,19 @@ def test_amounts_are_exact_where_a_float_would_not_be():
 def test_date_is_day_month_year_with_dots():
     assert format_date(date(2026, 7, 31)) == "31.07.2026"
     assert format_date(date(2026, 1, 5)) == "05.01.2026"
+
+
+@pytest.mark.parametrize(
+    ("value", "expected"),
+    [
+        ("1.08400000", "1,0840"),
+        ("1.0840", "1,0840"),
+        ("1.1", "1,1000"),
+        ("2", "2,0000"),
+        ("1.08475", "1,08475"),
+        ("0.00000001", "0,00000001"),
+    ],
+)
+def test_rate_has_a_comma_at_least_four_decimals_and_keeps_every_digit(value, expected):
+    assert format_rate(Decimal(value)) == expected
+    assert format_rate(value) == expected
