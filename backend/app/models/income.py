@@ -45,6 +45,10 @@ class Income(Base, TimestampMixin):
     )
     # Printed under the totals of the PDF invoice ("Observaciones"), e.g. the legal mention.
     notes: Mapped[str | None] = mapped_column(Text, default=None)
+    # The IBAN the invoice asks to be paid into: a copy of an account's IBAN, with no pointer to the account, so
+    # editing or deleting the account never changes an invoice. Never checksummed here (a legacy value must not block
+    # an unrelated edit) and read by no report.
+    payment_iban: Mapped[str | None] = mapped_column(String(34), default=None)
     # Set once by POST .../issue, never by create or update and never cleared. Null means not issued from the app.
     issued_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), default=None)
 

@@ -45,6 +45,7 @@ describe('DYNAMIC_SUBSCRIPT', () => {
     const backend = TestBed.inject(HttpTestingController);
     backend.expectOne('/api/v1/entities/e1/contacts').flush([]);
     backend.expectOne((request) => request.url === '/api/v1/entities/e1/incomes/next-number').flush({ invoice_number: '260001' });
+    backend.expectOne('/api/v1/entities/e1/bank-accounts').flush([]);
     await fixture.whenStable();
 
     const { total, fixed } = fixedSubscripts(fixture.nativeElement);

@@ -8,7 +8,7 @@ from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_vali
 from app.core.categories import IncomeCategory
 from app.core.eu import vat_matches_country
 from app.core.operations import OperationType
-from app.schemas.types import FreeText
+from app.schemas.types import FreeText, PaymentIban
 
 COUNTRY_PATTERN = r"^[A-Z]{2}$"
 
@@ -31,6 +31,7 @@ class IncomeBase(BaseModel):
     operation_type: OperationType = OperationType.TAXABLE
     category: IncomeCategory = IncomeCategory.A705
     notes: FreeText | None = None
+    payment_iban: PaymentIban | None = None
 
 
 class IncomeCreate(IncomeBase):
@@ -56,6 +57,7 @@ class IncomeUpdate(BaseModel):
     operation_type: OperationType | None = None
     category: IncomeCategory | None = None
     notes: FreeText | None = None
+    payment_iban: PaymentIban | None = None
 
     @model_validator(mode="after")
     def not_null_fields_cannot_be_null(self) -> "IncomeUpdate":

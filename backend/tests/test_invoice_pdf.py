@@ -16,7 +16,7 @@ from tests.helpers import auth_headers, create_entity
 
 def _entity(**fields) -> LegalEntity:
     values = {"name": "Nataliia Cherniavska", "nif": "Z1234567X", "address": "Av. de França 45\n46023 Valencia"}
-    values.update(email="n@example.com", phone="+34 600 000 000", iban="ES25 0182 5319 7200 0135 9176")
+    values.update(email="n@example.com", phone="+34 600 000 000")
     return LegalEntity(**{**values, **fields})
 
 
@@ -34,6 +34,7 @@ def _income(**fields) -> Income:
         "irpf_withholding_rate": Decimal("0.00"),
         "operation_type": OperationType.TAXABLE,
         "notes": None,
+        "payment_iban": "ES2501825319720001359176",
     }
     return Income(**{**values, **fields})
 
@@ -94,12 +95,19 @@ def test_the_vat_number_is_es_plus_the_nif():
     assert "ESZ1234567X" in _squashed(text)
 
 
-def test_payment_by_bank_transfer_with_the_iban():
+def test_payment_by_bank_transfer_with_the_iban_in_groups_of_four():
     text = _render()
 
     assert "Bank transfer" in text
     assert "IBAN" in text
     assert "ES25 0182 5319 7200 0135 9176" in text
+
+
+def test_an_income_with_no_payment_iban_has_no_payment_section():
+    text = _render(_income(payment_iban=None))
+
+    for absent in ("Payment", "IBAN", "Bank transfer"):
+        assert absent not in text
 
 
 def test_a_500_character_description_is_printed_whole_and_wrapped():
@@ -113,9 +121,9 @@ def test_a_500_character_description_is_printed_whole_and_wrapped():
 
 
 def test_entity_with_only_name_and_nif_has_no_blanks_and_no_payment_section():
-    entity = _entity(address=None, email=None, phone=None, iban=None)
+    entity = _entity(address=None, email=None, phone=None)
 
-    text = _render(entity=entity)
+    text = _render(_income(payment_iban=None), entity=entity)
 
     assert "Nataliia Cherniavska" in text
     assert "Z1234567X" in text
@@ -378,3 +386,38 @@ def test_the_issuer_block_is_current_but_the_client_block_is_what_was_saved(clie
         assert "Hauptstraße 1" in text
         assert "Renamed AG" not in text
         assert "Elsewhere 2" not in text
+
+
+def test_editing_or_deleting_an_account_does_not_change_a_rendered_invoice(client):
+    headers = auth_headers(client)
+    entity_id = create_entity(client, headers)
+    account = client.post(
+        f"/api/v1/entities/{entity_id}/bank-accounts", json={"iban": "ES9121000418450200051332"}, headers=headers
+    ).json()
+    income_id = _create_income(client, headers, entity_id, payment_iban=account["iban"])
+    first = _text(client.get(_url(entity_id, income_id), headers=headers).content)
+    account_url = f"/api/v1/entities/{entity_id}/bank-accounts/{account['id']}"
+
+    client.patch(account_url, json={"iban": "DE89370400440532013000", "label": "Otra"}, headers=headers)
+    edited = _text(client.get(_url(entity_id, income_id), headers=headers).content)
+    client.delete(account_url, headers=headers)
+    deleted = _text(client.get(_url(entity_id, income_id), headers=headers).content)
+
+    assert "ES91 2100 0418 4502 0005 1332" in first
+    for text in (edited, deleted):
+        assert "ES91 2100 0418 4502 0005 1332" in text
+        assert "DE89" not in text
+
+
+def test_an_income_without_a_payment_iban_has_no_payment_section_though_the_entity_has_accounts(client):
+    headers = auth_headers(client)
+    entity_id = create_entity(client, headers)
+    client.post(
+        f"/api/v1/entities/{entity_id}/bank-accounts", json={"iban": "ES9121000418450200051332"}, headers=headers
+    )
+    income_id = _create_income(client, headers, entity_id)
+
+    text = _text(client.get(_url(entity_id, income_id), headers=headers).content)
+
+    assert "Payment" not in text
+    assert "IBAN" not in text

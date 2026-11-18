@@ -16,7 +16,6 @@ const alpha: LegalEntity = {
   address: 'Calle Mayor 1\n28013 Madrid',
   email: 'factura@alpha.example',
   phone: '600 000 000',
-  iban: 'ES9121000418450200051332',
   iva_regime: 'general',
   irpf_regime: 'estimacion_directa_simplificada',
 };
@@ -98,7 +97,6 @@ describe('EntitySettings', () => {
       expect(control(root, 'Address').value).toBe('Calle Mayor 1\n28013 Madrid');
       expect(control(root, 'Email').value).toBe('factura@alpha.example');
       expect(control(root, 'Phone').value).toBe('600 000 000');
-      expect(control(root, 'IBAN').value).toBe('ES9121000418450200051332');
     });
 
     it('shows blank fields for an entity with no optional details', async () => {
@@ -107,7 +105,7 @@ describe('EntitySettings', () => {
       await fixture.whenStable();
 
       expect(control(root, 'Name').value).toBe('Beta');
-      for (const label of ['CNAE', 'IAE', 'Address', 'Email', 'Phone', 'IBAN']) {
+      for (const label of ['CNAE', 'IAE', 'Address', 'Email', 'Phone']) {
         expect(control(root, label).value, label).toBe('');
       }
     });
@@ -129,7 +127,6 @@ describe('EntitySettings', () => {
         address: 'Gran Vía 5\n28013 Madrid',
         email: 'factura@alpha.example',
         phone: '600 000 000',
-        iban: 'ES9121000418450200051332',
       });
       expect(root.querySelector('[role=status]')?.textContent).toContain('Changes saved');
       expect(TestBed.inject(EntityContext).selected()?.nif).toBe('B87654321');
@@ -216,7 +213,6 @@ describe('EntitySettings', () => {
       expect(control(root, 'Name').value).toBe('Beta');
       expect(control(root, 'NIF').value).toBe('X7654321L');
       expect(control(root, 'Address').value).toBe('');
-      expect(control(root, 'IBAN').value).toBe('');
       expect(root.textContent).not.toContain('Alpha');
     });
 
@@ -230,6 +226,30 @@ describe('EntitySettings', () => {
 
       expect(body['phone']).toBe('911 111 111');
       expect(TestBed.inject(EntityContext).entities()[0]).toEqual(alpha);
+    });
+  });
+
+  describe('Bank details are not part of the entity', () => {
+    it('has no IBAN control and does not send an iban when saving', async () => {
+      await open();
+
+      const labels = [...root.querySelectorAll('mat-label')].map((label) => label.textContent?.trim());
+      expect(labels).toEqual([
+        'Name',
+        'NIF',
+        'CNAE code (optional)',
+        'IAE epígrafe (optional)',
+        'Activity code (optional)',
+        'Activity type (optional)',
+        'Address (optional)',
+        'Email (optional)',
+        'Phone (optional)',
+      ]);
+      expect(root.textContent).not.toContain('IBAN');
+
+      const body = await save();
+
+      expect(Object.keys(body)).not.toContain('iban');
     });
   });
 
@@ -344,8 +364,8 @@ describe('EntitySettings', () => {
         'Dirección (opcional)',
         'Correo electrónico (opcional)',
         'Teléfono (opcional)',
-        'IBAN (opcional)',
       ]);
+      expect(root.textContent).not.toContain('IBAN');
       expect(root.querySelector('h1')?.textContent).toBe('Ajustes de la entidad');
       expect(root.textContent).toContain('Datos para las facturas');
       expect(root.querySelector('button[type=submit]')?.textContent).toBe('Guardar');

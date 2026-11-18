@@ -18,14 +18,14 @@ The system SHALL list, read, update, summarise and delete a legal entity only fo
 - **THEN** the system responds 404 and changes nothing
 
 ### Requirement: An entity stores optional invoice details
-The system SHALL let a legal entity carry an address (free text, possibly several lines), an email, a phone number and an IBAN, each optional and empty by default, and SHALL return them on read.
+The system SHALL let a legal entity carry an address (free text, possibly several lines), an email and a phone number, each optional and empty by default, SHALL return them on read, and SHALL carry no IBAN: bank details live in the entity's bank accounts.
 
 #### Scenario: Created without invoice details
 - **WHEN** an entity is created with only a name and NIF
-- **THEN** it is stored and returned with the four invoice details empty
+- **THEN** it is stored and returned with the three invoice details empty
 
 #### Scenario: Invoice details set
-- **WHEN** an entity is created or updated with an address, email, phone and IBAN
+- **WHEN** an entity is created or updated with an address, email and phone
 - **THEN** each is stored as given, after trimming surrounding whitespace, and returned on read
 
 #### Scenario: Multi-line address
@@ -35,6 +35,10 @@ The system SHALL let a legal entity carry an address (free text, possibly severa
 #### Scenario: Clearing an invoice detail
 - **WHEN** an update sends an invoice detail as null
 - **THEN** that detail is empty afterwards and the other fields are unchanged
+
+#### Scenario: No IBAN on the entity
+- **WHEN** an entity is read
+- **THEN** the response has no IBAN field, and an IBAN sent on create or update is not stored on the entity
 
 ### Requirement: An entity's identity can be corrected
 The system SHALL let the owner update an entity's name, NIF, CNAE code and IAE epígrafe, applying only the fields sent.
@@ -59,25 +63,25 @@ The system SHALL reject an update that sets an entity's name or NIF to null with
 - **THEN** the system responds 422 and the stored NIF is unchanged
 
 ### Requirement: An entity reports what it contains
-The system SHALL return, for an owned entity, the number of incomes, expenses, assets and contacts it holds.
+The system SHALL return, for an owned entity, the number of incomes, expenses, assets, contacts and bank accounts it holds.
 
 #### Scenario: Counts of an entity with data
-- **WHEN** an entity holding 3 incomes, 2 expenses, 1 asset and 4 contacts is summarised
-- **THEN** the counts returned are 3, 2, 1 and 4
+- **WHEN** an entity holding 3 incomes, 2 expenses, 1 asset, 4 contacts and 2 bank accounts is summarised
+- **THEN** the counts returned are 3, 2, 1, 4 and 2
 
 #### Scenario: Empty entity
-- **WHEN** an entity with no ledger rows or contacts is summarised
-- **THEN** all four counts are 0
+- **WHEN** an entity with no ledger rows, contacts or bank accounts is summarised
+- **THEN** all five counts are 0
 
 #### Scenario: Counts are the entity's own
-- **WHEN** two entities of the same user hold different numbers of incomes
+- **WHEN** two entities of the same user hold different numbers of incomes or bank accounts
 - **THEN** each summary counts only its own entity's rows
 
 ### Requirement: Deleting an entity removes everything it owns
-The system SHALL delete an owned entity together with its incomes, expenses, assets and contacts, answer 204, and leave other entities, of the same or other users, untouched.
+The system SHALL delete an owned entity together with its incomes, expenses, assets, contacts and bank accounts, answer 204, and leave other entities, of the same or other users, untouched.
 
 #### Scenario: Entity and its data removed
-- **WHEN** an entity with incomes, expenses, assets and contacts is deleted
+- **WHEN** an entity with incomes, expenses, assets, contacts and bank accounts is deleted
 - **THEN** the response is 204, a later read answers 404 and none of its rows remain
 
 #### Scenario: Entity with an asset linked to a gasto
@@ -86,7 +90,7 @@ The system SHALL delete an owned entity together with its incomes, expenses, ass
 
 #### Scenario: Other entities unaffected
 - **WHEN** one of a user's two entities is deleted
-- **THEN** the other entity and all its rows are unchanged
+- **THEN** the other entity and all its rows, bank accounts included, are unchanged
 
 ### Requirement: An entity stores optional activity details
 The system SHALL let a legal entity carry an activity code and an activity type, each short text of at most 5 characters, optional and empty by default, SHALL return them on read, and SHALL read nothing from them for any report.

@@ -14,7 +14,7 @@ from fpdf import FPDF
 from fpdf.enums import Align, TableBordersLayout, TableCellFillMode
 from fpdf.fonts import FontFace
 
-from app.core.formatting import format_amount, format_date
+from app.core.formatting import format_amount, format_date, format_iban
 from app.core.operations import NO_IVA_OPERATIONS
 from app.models.entity import LegalEntity
 from app.models.income import Income
@@ -165,8 +165,10 @@ def _number_and_date(pdf: FPDF, income: Income) -> None:
     pdf.ln(5)
 
 
-def _payment(pdf: FPDF, entity: LegalEntity) -> None:
-    iban = _text(entity.iban)
+def _payment(pdf: FPDF, income: Income) -> None:
+    """The IBAN the income itself holds, in groups of four. Not the entity's accounts: where to pay is part of what
+    the invoice said when it was made, so editing or deleting an account does not rewrite it."""
+    iban = _text(income.payment_iban)
     if not iban:
         return
     half = PAGE_WIDTH / 2
@@ -187,7 +189,7 @@ def _payment(pdf: FPDF, entity: LegalEntity) -> None:
         row.cell("")
         row = table.row()
         row.cell("IBAN")
-        row.cell(iban)
+        row.cell(format_iban(iban))
     pdf.ln(5)
 
 
@@ -272,7 +274,7 @@ def render_invoice(income: Income, entity: LegalEntity) -> bytes:
     pdf.set_font(FONT, "", BODY)
     _number_and_date(pdf, income)
     pdf.set_font(FONT, "", BODY)
-    _payment(pdf, entity)
+    _payment(pdf, income)
     pdf.set_font(FONT, "", BODY)
     _line_item(pdf, income)
     pdf.set_font(FONT, "", BODY)

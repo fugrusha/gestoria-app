@@ -53,6 +53,7 @@ export const routes: Routes = [
         loadComponent: () => import('./incomes/income-form-page').then((m) => m.IncomeFormPage),
       },
       { path: 'contactos', loadComponent: () => import('./contacts/contact-list').then((m) => m.ContactList) },
+      { path: 'cuentas', loadComponent: () => import('./bank-accounts/bank-account-list').then((m) => m.BankAccountList) },
       { path: 'bienes', loadComponent: () => import('./assets/asset-list').then((m) => m.AssetList) },
       { path: 'modelo-130', loadComponent: () => import('./reports/modelo-130-view').then((m) => m.Modelo130View) },
       { path: 'modelo-303', loadComponent: () => import('./reports/modelo-303-view').then((m) => m.Modelo303View) },

@@ -37,9 +37,16 @@ year in the acquisition year, capped at cost). A purchase that is an asset is
 entered once, as a gasto with its amortization: its IVA reaches the 303 and only
 the amortization counts in the 130 (see `openspec/changes/link-asset-to-expense/`).
 A legal entity can be edited and deleted from a settings page (Settings item in the entity switcher):
-its name, NIF, CNAE and IAE, plus the address, email, phone and IBAN that invoices will print. Deleting
-it asks for its name to be typed and lists how many incomes, gastos, bienes and contactos go with it
-(see `openspec/changes/add-entity-settings/`).
+its name, NIF, CNAE and IAE, plus the address, email and phone that invoices will print. Deleting
+it asks for its name to be typed and lists how many incomes, gastos, bienes, contactos and bank accounts go
+with it (see `openspec/changes/add-entity-settings/`).
+Each entity keeps a list of bank accounts (Cuentas bancarias, in the Libros group): an IBAN, checked and stored
+without spaces and unique per entity, and an optional label; every account is in EUR and no currency is stored.
+An ingreso picks one on its form (a single account is preselected on a new ingreso) and keeps only its own copy of
+the IBAN (`payment_iban`, no pointer to the account), so editing or deleting an account never changes a past
+invoice, and the PDF prints that IBAN, or no payment section without one. The entity's former IBAN field became
+the first account and the payment IBAN of its existing ingresos in the migration (see
+`openspec/changes/add-bank-accounts/`).
 An ingreso is also the invoice: the next number (`YYNNNN`) is suggested and unique per entity, the client
 address and notes (with a suggested legal mention) are recorded, and the edit page opens a PDF in
 English and can stamp the invoice as issued. VeriFactu and any locking stay deferred (see Deferred
@@ -83,21 +90,23 @@ against modern `bcrypt` releases.
 
 ### Next up (Phase 1 follow-ups)
 
-- **Bank accounts (IBAN) per legal entity**: a list of the entity's bank accounts, each with a currency
-  (EUR, USD, PLN or GBP), an IBAN and optionally a label or bank name, with full CRUD (a list screen with a
-  dialog, like contactos and bienes; deleting asks first). Accounts are scoped to the legal entity under
-  `/entities/{id}/...` like the ledgers, so isolation goes through `get_owned_entity`.
-  - When creating or editing an ingreso (the invoice), the user picks one of the entity's accounts from a
-    dropdown, so an invoice in USD, PLN or GBP can show the matching account. The income keeps its own copy of
-    the chosen IBAN (and currency) as a stored value, not only a pointer, so renaming or deleting an account
-    never changes a past invoice (the same copy-not-join rule as contacts). The invoice PDF prints the chosen
-    IBAN in its payment section; with none chosen it falls back to the entity's single IBAN, then to no payment
-    section.
-  - Open questions to settle in the change's design: whether the entity-settings IBAN field is replaced by the
-    list (a migration would turn it into the first EUR account), whether the account's currency should also
-    set the invoice's currency (amounts in the ledgers are EUR only today, and the Modelos are computed in EUR,
-    so a foreign-currency invoice needs its own decision on exchange rate and which amount feeds the reports),
-    and whether one account can be marked as the default for new invoices.
+- **Foreign-currency invoices (USD first; PLN and GBP possible later)**: not started, and it extends the bank
+  accounts (see the Phase 1 status above; the currency is implicit EUR there).
+  - An income gets an invoice currency (`currency`, EUR by default) and its amount is typed in that currency.
+    The ledgers and every Modelo stay in EUR, so the income also needs a stored EUR equivalent and the exchange
+    rate used. Which rate and which date apply (the date of accrual, the source of the rate) is not researched
+    yet and needs its own research, in the style of `ai-docs/modelo-349-research.md`, before any design. The
+    IVA side matters less for a client outside the EU (usually non-subject), but the IRPF base does not escape
+    it.
+  - The invoice PDF prints the amounts in the invoice's currency with that currency's number format.
+  - Bank accounts gain a currency, and a foreign account needs more than an IBAN (BIC/SWIFT, possibly routing
+    details), so the income's copy of the account would grow beyond `payment_iban`. The invoice dropdown would
+    offer only the accounts of the invoice's currency.
+  - Other places it reaches: the libro registro export has no currency columns, so it would carry the EUR
+    equivalents; Modelo 349 uses EUR bases; contacts may get a default currency; the tax calculator's currency
+    list should come from here.
+  - Not covered: the difference between the converted amount and what actually arrives in the bank (exchange
+    gains and losses, the spread).
 - **Tax calculator** (a what-if estimate of take-home pay, like https://avtonomo.com/uk): the user types an
   expected income and gets the yearly and monthly taxes and the net amount, before any ledger entry exists.
   Unlike the Modelo views, which compute from the saved ledgers, this one runs on typed inputs.
@@ -122,8 +131,9 @@ against modern `bcrypt` releases.
     that is easy to edit, not code. The Modelo 100 entry under Deferred shares the same scale research.
   - Open questions for the change's design: whether it is a screen inside the signed-in app, a public page
     that needs no account (the app is invite-only today), or both; whether it can prefill from an entity's
-    year-to-date ledgers for an estimate of the rest of the year; and whether the calculator reads the bank
-    account currencies above or keeps its own currency list.
+    year-to-date ledgers for an estimate of the rest of the year; and whether the calculator takes its
+    currency list from the foreign-currency invoices item above or keeps its own. Its research on the cuota
+    de autónomos is shared with the tax reserve estimate in Phase 4.
 
 ## Phase 2 — AEAT export upgrade + AI assistant
 
@@ -157,17 +167,59 @@ pays or changes a figure by itself (see `ai-docs/mission.md`).
   expenses, profit, estimated IVA and IRPF, and unpaid client invoices. Each figure links to the ledger
   entries behind it. Tax figures are labelled as draft estimates; cash received is shown only once
   invoice payments are recorded (see client payment reminders below).
+  - **By account, by period**: statistics per IBAN for a quarter or a year. The first level is what was
+    invoiced into each account (incomes grouped by `payment_iban`, from the bank accounts, see Phase 1 status): the
+    account an invoice asks to be paid into, not what the account holds. The next level, planned and not
+    started, is money actually received per account, which needs recorded payments that carry the account
+    (see client payment reminders below; the same for gastos would need a paid-from account on the gasto).
+    The balance of an account is the one the user states (see the tax reserve item below). A bank feed or
+    statement import is not planned.
 - **Tax calendar and filing reminders**: shows the Modelo 130, 303, 349 and 390 obligations that apply to
   the selected entity, with the relevant period, filing deadline and any earlier direct-debit deadline.
   Dates are sourced from the AEAT taxpayer calendar
   (https://sede.agenciatributaria.gob.es/Sede/calendario-contribuyente.html) and reviewed for each tax year.
   - Each obligation is tracked as upcoming → draft ready → filed, with an optional AEAT receipt number and
     filing date. If payment is due, payment is tracked separately: payment pending → paid.
-  - The user is reminded before a deadline, and overdue items stay visible until marked complete.
+  - The user is reminded before a deadline, and overdue items stay visible until marked complete. The
+    reminders are messages in the notification center (below); this item is where they come from.
   - A calculated Modelo or an exported book never counts as filed automatically.
+- **Tax reserve account and estimate**: one of the entity's bank accounts can be marked as the one for taxes
+  (at most one per entity), and the app estimates how much should be in it for the taxes coming due.
+  - Each account has a balance the user states, with an "as of" date: entered when the account is created
+    (during onboarding, with the first account) and editable afterwards. The app never derives it from the
+    ledgers, because a real account has movements the app does not see.
+  - The estimate covers Modelo 130, Modelo 303, Modelo 100 and the monthly cuota de autónomos of the TGSS, and
+    the gap is the tax account's balance minus the estimate. It is always labelled a draft estimate ("estimated
+    amount due", never a recommendation of what to set aside), as the other figures are.
+  - 130 and 303 come from the existing computations. For the quarter in progress they are "so far", from the
+    entries already recorded, not a forecast; IVA is owed from the issue date even when the client has not paid
+    (régimen general). A forecast by run-rate could follow and would be noisy.
+  - The cuota changes after the first year: a reduced flat rate for the first months of the activity, then a
+    cuota by net-income bracket. So it is a schedule driven by the start date of the activity (a date the app
+    does not hold yet) with the monthly amount overridable by the user, not one number. The scales are
+    unverified and are the same research as the tax calculator's.
+  - Modelo 100 is the deferred item below: it belongs to a person, not to the entity, and its scales are
+    unresearched. The estimate is therefore built in stages (130 and 303, then the cuota, then the 100), and
+    each stage shows which components it includes, so a partial total never looks complete.
+  - The gap feeds the notification center as a shortfall message.
+- **Notification center**: an in-app inbox (a badge and a list) with the messages the app has for the user,
+  starting with Modelo deadlines.
+  - Messages are derived from the current state on every request, not stored, each with a stable key such as
+    `deadline:303:2026-Q4`. A small table keeps only the user's state per key (dismissed, snoozed, last pushed).
+    A reminder for a Modelo marked filed, or a shortfall after the balance is updated, disappears by itself.
+    There is no history of past messages; that would need stored messages and a scheduler, and can be revisited
+    if wanted.
+  - Sources, in the order they become possible: Modelo deadlines (the tax calendar and its filing status), the
+    tax reserve shortfall, overdue client payments, possible deduction hints.
+  - In-app messages need no scheduler, so they do not wait for deployment. Push by email or Telegram needs a
+    running scheduler and a deployed backend (Telegram also a public webhook), so it follows the VPS
+    deployment; the last-pushed state prevents sending a reminder twice.
+  - Open questions: whether the badge counts the user's entities together or only the selected one, and which
+    channel comes first for push.
 - **Client payment reminders**: issued invoices get a due date and a payment status. Upcoming and overdue
   payments show in the dashboard and in notifications, and the user can record a payment date and amount.
-  The first version reminds the app user; reminders to clients can follow later.
+  The first version reminds the app user; reminders to clients can follow later. A recorded payment can carry
+  the account it arrived in, which is what the dashboard's per-account figures need beyond what was invoiced.
 - **Possible deduction hints**: reviewable hints when an expense may need attention, for example a missing
   receipt, an unusual deductible percentage, or a purchase that may need asset treatment. Each hint explains
   its reason, links to the relevant entry and can be dismissed. Hints never change a deduction

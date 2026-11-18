@@ -8,6 +8,7 @@ import { MatInputModule } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { incomeCategoryValues, operationTypeValues } from '../api/schema';
+import { BankAccountsData } from '../bank-accounts/bank-accounts-data';
 import { Contact } from '../contacts/contacts-data';
 import { ContactPicker } from '../contacts/contact-picker';
 import { AccountLabelPipe, groupAccounts } from '../core/accounts';
@@ -17,6 +18,7 @@ import { DYNAMIC_SUBSCRIPT } from '../core/form-field-defaults';
 import { countryOptions, vatPrefix } from '../core/countries';
 import { httpErrorMessage } from '../core/http-error';
 import { I18n } from '../core/i18n';
+import { formatIban } from '../core/iban';
 import { OPERATION_LABELS } from '../core/labels';
 import { parseDecimalInput, parsePercentageInput } from '../core/money';
 import { validateMoney, validatePercentage } from '../core/money-validation';
@@ -70,6 +72,7 @@ export class IncomeForm {
   readonly cancelled = output<void>();
 
   private readonly incomes = inject(IncomesData);
+  private readonly bankAccounts = inject(BankAccountsData).list(() => this.entityId());
   private readonly i18n = inject(I18n);
   private readonly dialog = inject(MatDialog);
   private readonly openBlob = inject(OPEN_BLOB);
@@ -109,17 +112,22 @@ export class IncomeForm {
   protected readonly unsaved = computed(() => {
     const now = this.model();
     const saved = this.baseline();
-    return (Object.keys(saved) as (keyof typeof saved)[]).some((field) => now[field] !== saved[field]);
+    const paymentChanged = this.editing() && this.paymentIban() !== (this.income()?.payment_iban ?? '');
+    return paymentChanged || (Object.keys(saved) as (keyof typeof saved)[]).some((field) => now[field] !== saved[field]);
   });
 
   /** A contact was picked on this page. Picking fills the fields from code, which `dirty()` does not see. */
   private readonly contactPicked = signal(false);
 
+  /** A payment account was picked on this page; the field is outside the Signal Form, so `dirty()` does not see it. */
+  private readonly paymentPicked = signal(false);
+
   /**
-   * Whether leaving would lose something the user did: a field they changed, or a contact they picked.
-   * Values the form filled in itself (the number suggestion, the category, a legal mention) do not count.
+   * Whether leaving would lose something the user did: a field they changed, a contact or a payment account they
+   * picked. Values the form filled in itself (the number suggestion, the category, a legal mention, the single
+   * account preselected on a new income) do not count.
    */
-  readonly hasChanges = computed(() => this.incomeForm().dirty() || this.contactPicked());
+  readonly hasChanges = computed(() => this.incomeForm().dirty() || this.contactPicked() || this.paymentPicked());
 
   protected readonly error = signal('');
   protected readonly submitting = signal(false);
@@ -159,6 +167,50 @@ export class IncomeForm {
    * the values and only points back. A contact deleted since leaves the source with no link, so none is sent.
    */
   private readonly contactId = linkedSignal<string | undefined>(() => this.copyOf()?.contact_id ?? undefined);
+
+  /** The entity's accounts, none while loading or after a failure (the form still saves then). */
+  private readonly accounts = computed(() => (this.bankAccounts.hasValue() ? this.bankAccounts.value() : []));
+
+  /** Only said once the accounts have loaded and there are none, so loading is never reported as "no accounts". */
+  protected readonly noAccounts = computed(() => this.bankAccounts.status() === 'resolved' && this.accounts().length === 0);
+
+  /**
+   * The IBAN the income asks to be paid into, kept apart from the Signal Form model like `contactId`. Seeded from the
+   * income being edited or the one being copied, `''` meaning "no payment details" on purpose; `undefined` means the
+   * user has not chosen on a new income, where a single account is preselected instead.
+   */
+  private readonly paymentChoice = linkedSignal<string | undefined>(() => {
+    const source = this.income() ?? this.copyOf();
+    return source === undefined ? undefined : (source.payment_iban ?? '');
+  });
+
+  /** The chosen IBAN, or `''` for none. */
+  protected readonly paymentIban = computed(() => {
+    const choice = this.paymentChoice();
+    if (choice !== undefined) {
+      return choice;
+    }
+    const accounts = this.accounts();
+    return accounts.length === 1 ? accounts[0].iban : '';
+  });
+
+  /** The accounts, plus the chosen IBAN as its own option when it is no account's (deleted or changed since). */
+  protected readonly paymentOptions = computed(() => {
+    const options = this.accounts().map((account) => ({
+      iban: account.iban,
+      text: account.label ? `${account.label} · ${formatIban(account.iban)}` : formatIban(account.iban),
+    }));
+    const chosen = this.paymentIban();
+    if (chosen !== '' && !options.some((option) => option.iban === chosen)) {
+      options.push({ iban: chosen, text: formatIban(chosen) });
+    }
+    return options;
+  });
+
+  protected choosePayment(iban: string): void {
+    this.paymentChoice.set(iban);
+    this.paymentPicked.set(true);
+  }
 
   protected pick(contact: Contact): void {
     this.contactId.set(contact.id);
@@ -336,6 +388,7 @@ export class IncomeForm {
       ...(form.irpfWithholdingRate.trim() && { irpf_withholding_rate: decimal(parsePercentageInput(form.irpfWithholdingRate)) }),
       ...(form.operationType && { operation_type: form.operationType as OperationType }),
       ...(form.notes.trim() && { notes: form.notes.trim() }),
+      ...(this.paymentIban() && { payment_iban: this.paymentIban() }),
     };
   }
 
@@ -356,6 +409,7 @@ export class IncomeForm {
       operation_type: form.operationType as OperationType,
       category: form.category as IncomeCategory,
       notes: form.notes.trim() || null,
+      payment_iban: this.paymentIban() || null,
     };
   }
 }

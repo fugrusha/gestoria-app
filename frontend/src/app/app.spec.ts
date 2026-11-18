@@ -30,6 +30,7 @@ describe('App shell', () => {
           { path: 'gastos/nuevo', component: Page, canActivate: [authGuard] },
           { path: 'gastos/:id', component: Page, canActivate: [authGuard] },
           { path: 'bienes', component: Page, canActivate: [authGuard] },
+          { path: 'cuentas', component: Page, canActivate: [authGuard] },
           { path: 'modelo-130', component: Page, canActivate: [authGuard] },
           { path: 'modelo-349', component: Page, canActivate: [authGuard] },
           { path: 'libro-registro', component: Page, canActivate: [authGuard] },
@@ -74,7 +75,7 @@ describe('App shell', () => {
     expect(toolbar.textContent).not.toContain('Sign out');
   });
 
-  it('links Gastos, Ingresos, Bienes, Contactos, the Modelo screens and the Libro registro and offers sign-out when signed in', async () => {
+  it('links Gastos, Ingresos, Bienes, Contactos, Cuentas bancarias, the Modelo screens and the Libro registro and offers sign-out when signed in', async () => {
     const fixture = await signedInApp();
 
     const links = [...(fixture.nativeElement as HTMLElement).querySelectorAll('nav a')].map((a) => [label(a), a.getAttribute('href')]);
@@ -83,6 +84,7 @@ describe('App shell', () => {
       ['Income', '/ingresos'],
       ['Investment assets', '/bienes'],
       ['Contacts', '/contactos'],
+      ['Bank accounts', '/cuentas'],
       ['Modelo 130', '/modelo-130'],
       ['Modelo 303', '/modelo-303'],
       ['Modelo 390', '/modelo-390'],
@@ -111,6 +113,16 @@ describe('App shell', () => {
 
     const current = (fixture.nativeElement as HTMLElement).querySelector('nav a[aria-current=page]');
     expect(label(current)).toBe('Libro registro');
+  });
+
+  it('marks the Bank accounts link when that screen is current', async () => {
+    const fixture = await signedInApp();
+    const harness = await RouterTestingHarness.create();
+    await harness.navigateByUrl('/cuentas');
+    await fixture.whenStable();
+
+    const current = (fixture.nativeElement as HTMLElement).querySelectorAll('nav a[aria-current=page]');
+    expect([...current].map(label)).toEqual(['Bank accounts']);
   });
 
   it('marks the Modelo 349 link when that screen is current', async () => {
@@ -150,7 +162,7 @@ describe('App shell', () => {
     const fixture = await signedInApp();
 
     expect(groups(fixture.nativeElement as HTMLElement)).toEqual([
-      ['Libros', ['/gastos', '/ingresos', '/bienes', '/contactos']],
+      ['Libros', ['/gastos', '/ingresos', '/bienes', '/contactos', '/cuentas']],
       ['IRPF', ['/modelo-130']],
       ['IVA', ['/modelo-303', '/modelo-390']],
       ['Operaciones intracomunitarias', ['/modelo-349']],
@@ -215,6 +227,7 @@ describe('App shell', () => {
       'Bienes de inversión',
       'Contactos',
     ]);
+    expect([...root.querySelectorAll('nav .nav-label')].map((el) => el.textContent?.trim())[4]).toBe('Cuentas bancarias');
     expect(document.documentElement.lang).toBe('es');
 
     root.querySelector<HTMLButtonElement>('app-language-switcher button')!.click();

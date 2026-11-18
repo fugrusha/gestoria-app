@@ -7,6 +7,7 @@ import { leaveFormGuard, routes } from './app.routes';
 import { authGuard } from './core/auth-guard';
 import { ExpenseFormPage } from './expenses/expense-form-page';
 import { AssetList } from './assets/asset-list';
+import { BankAccountList } from './bank-accounts/bank-account-list';
 import { ContactList } from './contacts/contact-list';
 import { IncomeFormPage } from './incomes/income-form-page';
 import { IncomeList } from './incomes/income-list';
@@ -59,6 +60,14 @@ describe('app routes', () => {
     expect(await contactos.loadComponent!()).toBe(ContactList);
   });
 
+  it('serves the bank accounts screen at /cuentas behind the same gate', async () => {
+    const gate = routes.find((route) => route.children)!;
+    expect(gate.canActivate).toContain(authGuard);
+
+    const cuentas = gate.children!.find((route) => route.path === 'cuentas')!;
+    expect(await cuentas.loadComponent!()).toBe(BankAccountList);
+  });
+
   it('serves the assets screen at /bienes behind the same gate', async () => {
     const gate = routes.find((route) => route.children)!;
     expect(gate.canActivate).toContain(authGuard);
@@ -99,7 +108,7 @@ describe('app routes', () => {
     expect(await importer.loadComponent!()).toBe(LibroRegistroImportView);
   });
 
-  it.each(['/contactos', '/libro-registro', '/importar', '/modelo-303', '/modelo-349', '/modelo-390', '/ingresos/nuevo', '/ingresos/abc', '/gastos/nuevo', '/gastos/abc'])('sends a visitor without a session who opens %s to sign-in', async (url) => {
+  it.each(['/contactos', '/cuentas', '/libro-registro', '/importar', '/modelo-303', '/modelo-349', '/modelo-390', '/ingresos/nuevo', '/ingresos/abc', '/gastos/nuevo', '/gastos/abc'])('sends a visitor without a session who opens %s to sign-in', async (url) => {
     const harness = await RouterTestingHarness.create();
     await harness.navigateByUrl(url);
     expect(TestBed.inject(Router).url).toBe('/login');

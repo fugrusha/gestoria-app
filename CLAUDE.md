@@ -14,7 +14,7 @@ in `ai-docs/tech-stack.md`; phased plan and current status in
 
 The Phase 1 FastAPI backend (`backend/`) and a first slice of the Angular
 frontend (`frontend/`: sign-in, legal-entity switcher and settings, gastos, ingresos,
-bienes, contactos, Modelo 130/303/349/390, libro registro export and import) exist so far. The LangChain/Claude RAG assistant
+bienes, contactos, cuentas bancarias, Modelo 130/303/349/390, libro registro export and import) exist so far. The LangChain/Claude RAG assistant
 and the Telegram ingestion bot described in the tech stack and roadmap docs
 are later phases — don't assume their code exists.
 
@@ -79,18 +79,18 @@ user, so a caller can't even confirm another tenant's entity exists.
 Isolation is enforced at this application layer, not via Postgres RLS.
 
 **Legal entity** (`app/models/entity.py`, `app/api/v1/endpoints/entities.py`): besides name, NIF, CNAE and
-IAE it carries four optional invoice details, `address` (free text, line breaks kept), `email`, `phone` and
-`iban`, stored trimmed and cleared with `null`, and two optional short texts of at most 5 characters,
+IAE it carries three optional invoice details, `address` (free text, line breaks kept), `email` and `phone`,
+stored trimmed and cleared with `null` (it has no IBAN: bank details live in its bank accounts, below), and two optional short texts of at most 5 characters,
 `activity_code` and `activity_type`, the `Actividad` columns of AEAT's libro registro (the values in the one
 real file are `A` and `05`; no code list is validated, nothing reads them yet and no report changes).
 `PATCH /entities/{id}` edits all of them including the NIF
 (the ledgers hold the *client's* or *provider's* tax id, never the entity's, so a new NIF rewrites no row),
 and answers 422 to an explicit `null` for `name` or `nif` (the columns are NOT NULL). The IVA and IRPF regime
 columns are stored but nothing reads them, so no screen offers them. `GET /entities/{id}/summary` counts the
-entity's incomes, expenses, assets and contacts on request, so the delete warning is current. `DELETE` goes
+entity's incomes, expenses, assets, contacts and bank accounts on request, so the delete warning is current. `DELETE` goes
 through the ORM cascade, takes everything with it and has no undo. The SQLite tests do not enforce FKs, so they
 cannot show an asset-to-gasto `RESTRICT` ordering failure; deleting an entity with a gasto, its linked asset, an
-income and a contact was tried once on the Postgres container and succeeded.
+income, a contact and two bank accounts was tried once on the Postgres container and succeeded.
 
 **Auth**: minimal JWT bearer flow (`app/core/security.py`,
 `OAuth2PasswordBearer` in `deps.py`), no password reset/email verification —
@@ -227,6 +227,20 @@ always allowed; the delete endpoint nulls `contact_id` on that entity's
 incomes and expenses itself (the FK also says `SET NULL`, but the SQLite test
 engine does not enforce FKs), and the screen warns with the counts first.
 
+**Bank accounts** (`BankAccount`, `app/api/v1/endpoints/bank_accounts.py`, `app/core/iban.py`): an entity's accounts under
+`/entities/{id}/bank-accounts` like the ledgers (full CRUD, `get_owned_entity`): an `iban` and an optional `label`, all in
+EUR with no currency stored. The IBAN is stored without spaces and in upper case, unique per entity (`uq_bank_accounts_entity_id_iban`,
+a pre-check and an `IntegrityError` at commit both give 409; the same IBAN in two entities is allowed) and, **on the
+account only**, checked on create by shape (two letters, two digits, up to 30 more) and the mod-97 checksum, a 422 otherwise; no
+per-country length. On update the checksum is judged only when the IBAN differs from the stored one, so an account the migration
+carried over from the entity's old free-text IBAN (copied as it was, even failing the check) can still be renamed. The list is
+ordered by label, unlabelled last, then IBAN. An income's `payment_iban` (`PaymentIban` in `schemas/types.py`: normalised, blank
+is null, 34 characters at most, **no checksum** and no check against the accounts) is a copy with no pointer, like a contact's
+values: editing or deleting an account never changes an invoice, and the delete confirmation says so instead of counting invoices.
+No report, 349 or libro registro row reads either. The migration `d5b2e8a41c93` made one unlabelled account per entity that had an
+IBAN, set `payment_iban` on all of that entity's incomes and dropped `legal_entities.iban`; its downgrade copies the earliest
+account back. See `openspec/changes/add-bank-accounts/`.
+
 **Invoices** (`Income`, `app/services/invoice_pdf.py`): an income is also the invoice. `invoice_number` is
 trimmed, required and unique per entity (constraint `uq_incomes_entity_id_invoice_number` plus a pre-check,
 409 on create and update; the migration stops and lists duplicates instead of renumbering). The API never
@@ -241,7 +255,8 @@ it in `app/assets/fonts/`, so any script renders and no system library is needed
 whatever the app language; amounts and dates keep the template's Spanish formats (`1.234,50`, `31.07.2026`,
 `app/core/formatting.py`, from the decimals, never floats). The issuer block is the entity's *current* data
 (VAT number `ES` + NIF), the client block what the income holds (the country as its ISO code); empty
-optional values are left out, and with no IBAN there is no payment section. An exempt, non-subject or
+optional values are left out. The payment section prints the income's own `payment_iban` in groups of four (a copy, see
+**Bank accounts**), so a later edit of an account changes no invoice, and with none there is no payment section. An exempt, non-subject or
 reverse-charge income prints "VAT not applicable" with no rate or amount whatever rate it stores, a taxable
 one prints its rate (also 0 %), the withholding line appears only above 0, and `notes` sit under the totals.
 On the edit page only, a PDF button (fetched as a blob through the interceptor, opened by `OPEN_BLOB` in
@@ -328,7 +343,7 @@ response) → `app/api/v1/endpoints` (one module per resource) → `app/services
 
 Angular SPA with standalone components, signals, Signal Forms and Angular
 Material, in feature folders (`auth`, `entities`, `expenses`, `incomes`,
-`assets`, `contacts`, `reports`) over a `core/` of shared pieces (token store, HTTP interceptor,
+`assets`, `contacts`, `bank-accounts`, `reports`) over a `core/` of shared pieces (token store, HTTP interceptor,
 entity context, money and date helpers, i18n). Versions are pinned exactly in
 `package.json`. The visual rules (tokens, shell, components, accessibility,
 number and date formats) are in `frontend/DESIGN.md`; follow it rather than
@@ -411,7 +426,7 @@ emptied optional one as `null` (the two activity fields among them), never the r
 spaces through). `EntityContext` has `update(id, changes)` (replaces the entity in its list, like `create`
 appends, so the switcher changes without a reload), `delete(id)` (removes it; `selected` falls back to the first
 entity left, an empty list shows the first-entity state, and the effect forgets the remembered id) and
-`summary(id)`. `DeleteEntityDialog` fetches the summary each time it opens, states the four counts, and enables
+`summary(id)`. `DeleteEntityDialog` fetches the summary each time it opens, states the five counts (incomes, gastos, bienes, contactos, bank accounts), and enables
 Delete only when the typed text, trimmed, equals the entity's name exactly (case counts) and the counts have
 loaded. The name field takes the initial focus (plain confirmations focus Cancel, see `DESIGN.md`) since typing
 is the safeguard. A failed delete keeps the dialog open; after a successful one the page navigates to `/gastos`. A spec that opens the
@@ -427,9 +442,21 @@ replaced; a default is written only where the contact has one). It keeps the
 chosen id apart from the form model and sends it as `contact_id`; emptying the
 box drops the link and keeps the filled values. Edit pages show no picker and
 never resend `contact_id`. A spec that opens a create form must answer the
-picker's `GET .../contacts` and, for an income, `GET .../incomes/next-number` (see `open` in the form specs
-and `answerCreate` in the page specs), or `whenStable()` waits on it forever; the income specs pin the date so
+picker's `GET .../contacts` and, for an income, `GET .../incomes/next-number`, and every income form, create or edit, also
+`GET .../bank-accounts` (see `open`, `answerAccounts` in the form specs and `answerCreate`, `answerItem` in the page specs),
+or `whenStable()` waits on it forever; the income specs pin the date so
 "the current year" does not depend on when they run.
+
+**Bank accounts screen and the payment field**: `bank-accounts/` is a `BankAccountsData` (`CrudData`), a `BankAccountList`
+over `LedgerTable` (route `/cuentas`, "Cuentas bancarias" in the Libros nav group; the IBAN shown through `formatIban` in
+`core/iban.ts`, the filter matching it grouped or compact, `LedgerTable`'s `feminine` input choosing the feminine Spanish
+wording of two messages) and a `BankAccountDialog` (the IBAN is sent as typed, the backend normalises and checks it: 409 is
+the duplicate message and 422 the invalid one, with the input kept). The income form has a "payment account" select over
+`BankAccountsData.list`, kept apart from the Signal Form model like `contactId`: a `linkedSignal` seeded from the income being
+edited or copied (`''` is "none" on purpose), `undefined` on a new income, where exactly one account is preselected and that
+preselection is not an unsaved change while picking is. The chosen IBAN that matches no account (deleted or changed since) is
+its own option, the form still saves when the accounts request fails, and the edit page sends `payment_iban: null` to clear it.
+The select is also part of what disables the PDF and "Mark as issued" on an unsaved edit page.
 
 **Report views**: `reports/` has one view per model over `ReportsData`
 (`httpResource`, keyed on entity and period) and a `PeriodSelector`

@@ -16,6 +16,7 @@ import { type Mock, vi } from 'vitest';
 import { IncomeForm } from './income-form';
 import { Income } from './incomes-data';
 import { legalMention } from './legal-mention';
+import { BankAccount } from '../bank-accounts/bank-accounts-data';
 import { Contact } from '../contacts/contacts-data';
 import { authInterceptor } from '../core/auth-interceptor';
 import { OPEN_BLOB } from '../core/open-blob';
@@ -74,10 +75,16 @@ describe('IncomeForm', () => {
   const NEXT_NUMBER = (request: { url: string }) => request.url === '/api/v1/entities/e1/incomes/next-number';
 
   /**
-   * Shows the form. A create form asks for the entity's contacts (the picker) and for the suggested
-   * invoice number; `suggestion` answers the latter, and null fails it, so the field stays empty.
+   * Shows the form. Every form asks for the entity's bank accounts (the payment field; `accounts` null fails the
+   * request); a create form also asks for the contacts (the picker) and for the suggested invoice number,
+   * `suggestion` answering the latter and null failing it, so the field stays empty.
    */
-  async function open(data: FormInputs, contacts: Contact[] = [], suggestion: string | null = null): Promise<void> {
+  async function open(
+    data: FormInputs,
+    contacts: Contact[] = [],
+    suggestion: string | null = null,
+    accounts: BankAccount[] | null | 'pending' = [],
+  ): Promise<void> {
     saved$ = vi.fn<(income: Income) => void>();
     cancelled = vi.fn<() => void>();
     openBlob = vi.fn<(blob: Blob) => boolean>().mockReturnValue(true);
@@ -103,13 +110,29 @@ describe('IncomeForm', () => {
     fixture.componentInstance.saved.subscribe(saved$);
     fixture.componentInstance.cancelled.subscribe(cancelled);
     loader = TestbedHarnessEnvironment.loader(fixture);
-    // not whenStable() yet: it waits for pending HTTP, and the contact picker's request is flushed here
+    // not whenStable() yet: it waits for pending HTTP, and the requests of the form are flushed here
     await settle();
     if (!data.income) {
       backend.expectOne('/api/v1/entities/e1/contacts').flush(contacts);
       answerNextNumber(suggestion);
     }
+    if (accounts === 'pending') {
+      // left unanswered, for a spec about accounts that arrive late; whenStable() would wait for it forever
+      await settle();
+      return;
+    }
+    answerAccounts(accounts);
     await fixture.whenStable();
+  }
+
+  /** Answers the pending request for the entity's bank accounts: with the list, or with a failure when null. */
+  function answerAccounts(accounts: BankAccount[] | null): void {
+    const request = backend.expectOne('/api/v1/entities/e1/bank-accounts');
+    if (accounts === null) {
+      request.flush(null, { status: 500, statusText: 'Server Error' });
+    } else {
+      request.flush(accounts);
+    }
   }
 
   /** Answers the pending next-number request: with the suggestion, or with a failure when null. */
@@ -332,6 +355,7 @@ describe('IncomeForm', () => {
         operation_type: 'taxable',
         category: '705',
         notes: null,
+        payment_iban: null,
       });
       const updated = { ...saved, base_amount: '99.90' };
       req.flush(updated);
@@ -1502,6 +1526,300 @@ describe('IncomeForm', () => {
         await open({ entityId: 'e1', income: saved });
 
         expect(await loader.getAllHarnesses(MatButtonHarness.with({ text: /Copiar$/ }))).toHaveLength(1);
+      });
+    });
+  });
+
+  describe('payment account', () => {
+    const principal: BankAccount = { id: 'b1', entity_id: 'e1', iban: 'ES9121000418450200051332', label: 'Principal' };
+    const alemania: BankAccount = { id: 'b2', entity_id: 'e1', iban: 'DE89370400440532013000', label: 'Alemania' };
+    const unlabelled: BankAccount = { id: 'b3', entity_id: 'e1', iban: 'GB82WEST12345698765432', label: null };
+    const PRINCIPAL = 'Principal · ES91 2100 0418 4502 0005 1332';
+    const ALEMANIA = 'Alemania · DE89 3704 0044 0532 0130 00';
+    const NONE = 'No payment details';
+    const hasChanges = () => fixture.componentInstance.hasChanges();
+    const chosen = async () => (await select(/^Payment account/)).getValueText();
+    const options = async () => {
+      const field = await select(/^Payment account/);
+      await field.open();
+      const texts = await Promise.all((await field.getOptions()).map((option) => option.getText()));
+      await field.close();
+      return texts;
+    };
+    const posted = () => backend.expectOne({ method: 'POST', url: '/api/v1/entities/e1/incomes' });
+    const patched = () => backend.expectOne({ method: 'PATCH', url: '/api/v1/entities/e1/incomes/i1' });
+    const stored = (iban: string | null): Income => ({ ...saved, payment_iban: iban });
+
+    describe('creating', () => {
+      it('sends the IBAN of the account chosen among two', async () => {
+        await open({ entityId: 'e1' }, [], null, [principal, alemania]);
+        await fillRequired();
+        await choose(/^Payment account/, ALEMANIA);
+        await save();
+
+        const req = posted();
+        expect(req.request.body['payment_iban']).toBe('DE89370400440532013000');
+        req.flush(saved, { status: 201, statusText: 'Created' });
+        await settle();
+      });
+
+      it('lists the accounts by label and grouped IBAN, an unlabelled one by its IBAN, after the choice of none', async () => {
+        await open({ entityId: 'e1' }, [], null, [principal, alemania, unlabelled]);
+
+        expect(await options()).toEqual([NONE, PRINCIPAL, ALEMANIA, 'GB82 WEST 1234 5698 7654 32']);
+      });
+
+      it('sends no payment IBAN when the field is left untouched with several accounts, and nothing is chosen', async () => {
+        await open({ entityId: 'e1' }, [], null, [principal, alemania]);
+        expect(await chosen()).toBe(NONE);
+        await fillRequired();
+        await save();
+
+        const req = posted();
+        expect('payment_iban' in req.request.body).toBe(false);
+        req.flush(saved, { status: 201, statusText: 'Created' });
+        await settle();
+      });
+
+      it('sends no payment IBAN after the user chooses no payment details again', async () => {
+        await open({ entityId: 'e1' }, [], null, [principal, alemania]);
+        await fillRequired();
+        await choose(/^Payment account/, ALEMANIA);
+        await choose(/^Payment account/, NONE);
+        await save();
+
+        const req = posted();
+        expect('payment_iban' in req.request.body).toBe(false);
+        req.flush(saved, { status: 201, statusText: 'Created' });
+        await settle();
+      });
+
+      it('offers only the choice of none and says where accounts are added when the entity has none', async () => {
+        await open({ entityId: 'e1' }, [], null, []);
+
+        expect(await options()).toEqual([NONE]);
+        expect(await (await formField(/^Payment account/)).getTextHints()).toEqual(['Add your accounts under Bank accounts.']);
+      });
+
+      it('does not say there are no accounts while they are loading', async () => {
+        await open({ entityId: 'e1' }, [], null, 'pending');
+
+        // a harness call would wait for the pending request
+        expect(await manualChangeDetection(async () => (await formField(/^Payment account/)).getTextHints())).toEqual([]);
+        answerAccounts([principal, alemania]);
+        await settle();
+      });
+
+      it('preselects exactly one account and sends it, and leaving is not an unsaved change', async () => {
+        await open({ entityId: 'e1' }, [], null, [principal]);
+
+        expect(await chosen()).toBe(PRINCIPAL);
+        expect(hasChanges()).toBe(false);
+        expect(await (await formField(/^Payment account/)).getTextHints()).toEqual([]);
+        await fillRequired();
+        await save();
+
+        const req = posted();
+        expect(req.request.body['payment_iban']).toBe('ES9121000418450200051332');
+        req.flush(saved, { status: 201, statusText: 'Created' });
+        await settle();
+      });
+
+      it('does not preselect anything with two accounts', async () => {
+        await open({ entityId: 'e1' }, [], null, [principal, alemania]);
+
+        expect(await chosen()).toBe(NONE);
+      });
+
+      it('counts a picked account as a change, though the preselection is not one', async () => {
+        await open({ entityId: 'e1' }, [], null, [principal, alemania]);
+        expect(hasChanges()).toBe(false);
+
+        await choose(/^Payment account/, PRINCIPAL);
+
+        expect(hasChanges()).toBe(true);
+      });
+
+      it('preselects the single account when it arrives late, since the user has chosen nothing, without an unsaved change', async () => {
+        await open({ entityId: 'e1' }, [], null, 'pending');
+        expect(await manualChangeDetection(chosen)).toBe(NONE);
+
+        answerAccounts([principal]);
+        await settle();
+        await fixture.whenStable();
+
+        expect(await chosen()).toBe(PRINCIPAL);
+        expect(hasChanges()).toBe(false);
+      });
+
+      it('still opens and saves when the accounts cannot be loaded, offering only none', async () => {
+        await open({ entityId: 'e1' }, [], null, null);
+
+        expect(await options()).toEqual([NONE]);
+        expect(await chosen()).toBe(NONE);
+        await fillRequired();
+        await save();
+
+        const req = posted();
+        expect('payment_iban' in req.request.body).toBe(false);
+        req.flush(saved, { status: 201, statusText: 'Created' });
+        await settle();
+        expect(saved$).toHaveBeenCalled();
+      });
+    });
+
+    describe('editing', () => {
+      it('shows the account whose IBAN the income holds, and sends that IBAN back unchanged', async () => {
+        await open({ entityId: 'e1', income: stored('ES9121000418450200051332') }, [], null, [principal, alemania]);
+
+        expect(await chosen()).toBe(PRINCIPAL);
+        expect(hasChanges()).toBe(false);
+        await save();
+
+        const req = patched();
+        expect(req.request.body['payment_iban']).toBe('ES9121000418450200051332');
+        req.flush(stored('ES9121000418450200051332'));
+        await settle();
+      });
+
+      it('shows no payment details for an income without an IBAN, even when the entity has a single account', async () => {
+        await open({ entityId: 'e1', income: stored(null) }, [], null, [principal]);
+
+        expect(await chosen()).toBe(NONE);
+        await save();
+
+        const req = patched();
+        expect(req.request.body['payment_iban']).toBeNull();
+        req.flush(stored(null));
+        await settle();
+      });
+
+      it('shows an IBAN that matches no account as its own option, chosen, and keeps it when saved untouched', async () => {
+        await open({ entityId: 'e1', income: stored('FR1420041010050500013M02606') }, [], null, [principal, alemania]);
+
+        expect(await chosen()).toBe('FR14 2004 1010 0505 0001 3M02 606');
+        expect(await options()).toEqual([NONE, PRINCIPAL, ALEMANIA, 'FR14 2004 1010 0505 0001 3M02 606']);
+        await save();
+
+        const req = patched();
+        expect(req.request.body['payment_iban']).toBe('FR1420041010050500013M02606');
+        req.flush(stored('FR1420041010050500013M02606'));
+        await settle();
+      });
+
+      it('sends the IBAN of another account once it is chosen, and null when none is', async () => {
+        await open({ entityId: 'e1', income: stored('ES9121000418450200051332') }, [], null, [principal, alemania]);
+        await choose(/^Payment account/, ALEMANIA);
+        await save();
+
+        const req = patched();
+        expect(req.request.body['payment_iban']).toBe('DE89370400440532013000');
+        req.flush(stored('DE89370400440532013000'));
+        await settle();
+      });
+
+      it('sends an explicit null to clear the payment IBAN', async () => {
+        await open({ entityId: 'e1', income: stored('ES9121000418450200051332') }, [], null, [principal, alemania]);
+        await choose(/^Payment account/, NONE);
+        await save();
+
+        const req = patched();
+        expect(req.request.body['payment_iban']).toBeNull();
+        req.flush(stored(null));
+        await settle();
+      });
+
+      it('shows the stored choice at once and keeps it when the accounts arrive late', async () => {
+        await open({ entityId: 'e1', income: stored('ES9121000418450200051332') }, [], null, 'pending');
+        expect(await manualChangeDetection(chosen)).toBe('ES91 2100 0418 4502 0005 1332');
+
+        answerAccounts([principal, alemania]);
+        await settle();
+        await fixture.whenStable();
+
+        expect(await chosen()).toBe(PRINCIPAL);
+        expect(hasChanges()).toBe(false);
+      });
+
+      it('keeps the stored IBAN and saves when the accounts cannot be loaded', async () => {
+        await open({ entityId: 'e1', income: stored('ES9121000418450200051332') }, [], null, null);
+
+        expect(await chosen()).toBe('ES91 2100 0418 4502 0005 1332');
+        await save();
+
+        const req = patched();
+        expect(req.request.body['payment_iban']).toBe('ES9121000418450200051332');
+        req.flush(stored('ES9121000418450200051332'));
+        await settle();
+      });
+
+      it('disables the PDF until a changed payment account is saved, as for any other change', async () => {
+        await open({ entityId: 'e1', income: stored('ES9121000418450200051332') }, [], null, [principal, alemania]);
+        expect(await (await pdfButton()).isDisabled()).toBe(false);
+
+        await choose(/^Payment account/, ALEMANIA);
+
+        expect(await (await pdfButton()).isDisabled()).toBe(true);
+      });
+    });
+
+    describe('copying', () => {
+      const source = (iban: string | null): Income => ({ ...saved, id: 'i9', invoice_number: '250031', payment_iban: iban });
+
+      it('keeps the source\'s account when it is one of the entity\'s, and sends it', async () => {
+        await open({ entityId: 'e1', copyOf: source('DE89370400440532013000') }, [], '260012', [principal, alemania]);
+
+        expect(await chosen()).toBe(ALEMANIA);
+        expect(hasChanges()).toBe(false);
+        await save();
+
+        const req = posted();
+        expect(req.request.body['payment_iban']).toBe('DE89370400440532013000');
+        req.flush(saved, { status: 201, statusText: 'Created' });
+        await settle();
+      });
+
+      it('keeps an IBAN that matches no account as its own option', async () => {
+        await open({ entityId: 'e1', copyOf: source('FR1420041010050500013M02606') }, [], '260012', [principal, alemania]);
+
+        expect(await chosen()).toBe('FR14 2004 1010 0505 0001 3M02 606');
+        await save();
+
+        const req = posted();
+        expect(req.request.body['payment_iban']).toBe('FR1420041010050500013M02606');
+        req.flush(saved, { status: 201, statusText: 'Created' });
+        await settle();
+      });
+
+      it('has no payment IBAN when the source had none, even with exactly one account', async () => {
+        await open({ entityId: 'e1', copyOf: source(null) }, [], '260012', [principal]);
+
+        expect(await chosen()).toBe(NONE);
+        await save();
+
+        const req = posted();
+        expect('payment_iban' in req.request.body).toBe(false);
+        req.flush(saved, { status: 201, statusText: 'Created' });
+        await settle();
+      });
+    });
+
+    describe('in Spanish', () => {
+      beforeEach(() => localStorage.removeItem(LOCALE_KEY));
+
+      it('words the field, the choice of none and the hint in Spanish, keeping the term IBAN', async () => {
+        await open({ entityId: 'e1' }, [], null, []);
+
+        const field = await formField(/^Cuenta de cobro \(opcional\)/);
+        expect(await field.getTextHints()).toEqual(['Añade tus cuentas en Cuentas bancarias.']);
+        expect(await ((await field.getControl()) as MatSelectHarness).getValueText()).toBe('Sin datos de pago');
+      });
+
+      it('lists the accounts with their grouped IBAN in Spanish', async () => {
+        await open({ entityId: 'e1' }, [], null, [principal]);
+
+        const control = (await (await formField(/^Cuenta de cobro/)).getControl()) as MatSelectHarness;
+        expect(await control.getValueText()).toBe(PRINCIPAL);
       });
     });
   });

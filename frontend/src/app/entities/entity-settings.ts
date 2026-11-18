@@ -25,7 +25,6 @@ function toModel(entity: LegalEntity | undefined) {
     address: entity?.address ?? '',
     email: entity?.email ?? '',
     phone: entity?.phone ?? '',
-    iban: entity?.iban ?? '',
   };
 }
 
@@ -125,7 +124,6 @@ export class EntitySettings {
       address: form.address.trim() || null,
       email: form.email.trim() || null,
       phone: form.phone.trim() || null,
-      iban: form.iban.trim() || null,
     };
   }
 }

@@ -2,7 +2,9 @@ import pytest
 from sqlalchemy import func, select
 
 from app.models.asset import Asset
+from app.models.bank_account import BankAccount
 from app.models.contact import Contact
+from app.models.entity import LegalEntity
 from app.models.expense import Expense
 from app.models.income import Income
 from tests.conftest import TestingSessionLocal
@@ -138,8 +140,10 @@ DETAILS = {
     "address": "Calle Mayor 1\n28013 Madrid",
     "email": "factura@example.com",
     "phone": "+34 600 000 000",
-    "iban": "ES9121000418450200051332",
 }
+
+
+ACCOUNT_IBANS = ["ES9121000418450200051332", "DE89370400440532013000", "GB82WEST12345698765432"]
 
 
 def _entity(client, headers, **extra):
@@ -200,9 +204,28 @@ def test_oversize_invoice_detail_is_rejected(client):
     headers = _auth_headers(client)
     entity_id = _entity(client, headers)
 
-    response = client.patch(f"/api/v1/entities/{entity_id}", json={"iban": "E" * 35}, headers=headers)
+    response = client.patch(f"/api/v1/entities/{entity_id}", json={"email": "e" * 256}, headers=headers)
 
     assert response.status_code == 422
+
+
+def test_an_iban_sent_on_create_or_update_is_neither_stored_nor_returned(client):
+    headers = _auth_headers(client)
+    created = client.post(
+        "/api/v1/entities",
+        json={"name": "Mi actividad", "nif": "12345678Z", "iban": "ES9121000418450200051332"},
+        headers=headers,
+    )
+    assert created.status_code == 201
+    assert "iban" not in created.json()
+    entity_id = created.json()["id"]
+
+    updated = client.patch(f"/api/v1/entities/{entity_id}", json={"iban": "ES9121000418450200051332"}, headers=headers)
+
+    assert updated.status_code == 200
+    assert "iban" not in updated.json()
+    assert "iban" not in client.get(f"/api/v1/entities/{entity_id}", headers=headers).json()
+    assert not hasattr(LegalEntity, "iban")
 
 
 def test_nif_can_be_corrected_without_touching_the_ledgers(client):
@@ -245,7 +268,7 @@ def test_required_identity_field_cannot_be_nulled(client, field):
     assert entity["nif"] == "12345678Z"
 
 
-def _fill(client, headers, entity_id, incomes=0, expenses=0, assets=0, contacts=0):
+def _fill(client, headers, entity_id, incomes=0, expenses=0, assets=0, contacts=0, accounts=0):
     for number in range(incomes):
         client.post(
             f"/api/v1/entities/{entity_id}/incomes", json={**INCOME, "invoice_number": f"2026-{number}"}, headers=headers
@@ -256,6 +279,8 @@ def _fill(client, headers, entity_id, incomes=0, expenses=0, assets=0, contacts=
         client.post(f"/api/v1/entities/{entity_id}/assets", json=ASSET, headers=headers)
     for number in range(contacts):
         client.post(f"/api/v1/entities/{entity_id}/contacts", json={"name": f"Contact {number}"}, headers=headers)
+    for iban in ACCOUNT_IBANS[:accounts]:
+        client.post(f"/api/v1/entities/{entity_id}/bank-accounts", json={"iban": iban}, headers=headers)
 
 
 def _summary(client, headers, entity_id):
@@ -267,13 +292,14 @@ def _summary(client, headers, entity_id):
 def test_summary_counts_what_the_entity_holds(client):
     headers = _auth_headers(client)
     entity_id = _entity(client, headers)
-    _fill(client, headers, entity_id, incomes=3, expenses=2, assets=1, contacts=4)
+    _fill(client, headers, entity_id, incomes=3, expenses=2, assets=1, contacts=4, accounts=2)
 
     assert _summary(client, headers, entity_id) == {
         "income_count": 3,
         "expense_count": 2,
         "asset_count": 1,
         "contact_count": 4,
+        "account_count": 2,
     }
 
 
@@ -286,6 +312,7 @@ def test_summary_of_an_empty_entity_is_all_zero(client):
         "expense_count": 0,
         "asset_count": 0,
         "contact_count": 0,
+        "account_count": 0,
     }
 
 
@@ -293,18 +320,20 @@ def test_summary_counts_only_its_own_entity(client):
     headers = _auth_headers(client)
     first = _entity(client, headers)
     second = _entity(client, headers, name="Otra", nif="87654321X")
-    _fill(client, headers, first, incomes=3)
-    _fill(client, headers, second, incomes=1, contacts=2)
+    _fill(client, headers, first, incomes=3, accounts=3)
+    _fill(client, headers, second, incomes=1, contacts=2, accounts=1)
 
     assert _summary(client, headers, first)["income_count"] == 3
+    assert _summary(client, headers, first)["account_count"] == 3
     assert _summary(client, headers, second)["income_count"] == 1
     assert _summary(client, headers, second)["contact_count"] == 2
+    assert _summary(client, headers, second)["account_count"] == 1
 
 
 def test_delete_removes_the_entity_and_everything_it_owns(client):
     headers = _auth_headers(client)
     entity_id = _entity(client, headers)
-    _fill(client, headers, entity_id, incomes=2, expenses=2, assets=1, contacts=2)
+    _fill(client, headers, entity_id, incomes=2, expenses=2, assets=1, contacts=2, accounts=2)
 
     assert client.delete(f"/api/v1/entities/{entity_id}", headers=headers).status_code == 204
 
@@ -315,11 +344,11 @@ def test_delete_removes_the_entity_and_everything_it_owns(client):
 def test_delete_leaves_no_orphan_rows_behind(client):
     headers = _auth_headers(client)
     entity_id = _entity(client, headers)
-    _fill(client, headers, entity_id, incomes=2, expenses=2, assets=1, contacts=2)
+    _fill(client, headers, entity_id, incomes=2, expenses=2, assets=1, contacts=2, accounts=2)
 
     client.delete(f"/api/v1/entities/{entity_id}", headers=headers)
 
-    for model in (Income, Expense, Asset, Contact):
+    for model in (Income, Expense, Asset, Contact, BankAccount):
         assert _count(model) == 0
 
 
@@ -342,8 +371,8 @@ def test_delete_spares_the_users_other_entity(client):
     headers = _auth_headers(client)
     doomed = _entity(client, headers)
     kept = _entity(client, headers, name="Otra", nif="87654321X")
-    _fill(client, headers, doomed, incomes=2, contacts=1)
-    _fill(client, headers, kept, incomes=1, expenses=1, assets=1, contacts=1)
+    _fill(client, headers, doomed, incomes=2, contacts=1, accounts=2)
+    _fill(client, headers, kept, incomes=1, expenses=1, assets=1, contacts=1, accounts=1)
 
     client.delete(f"/api/v1/entities/{doomed}", headers=headers)
 
@@ -353,7 +382,9 @@ def test_delete_spares_the_users_other_entity(client):
         "expense_count": 1,
         "asset_count": 1,
         "contact_count": 1,
+        "account_count": 1,
     }
+    assert _count(BankAccount) == 1
 
 
 # --- activity details ----------------------------------------------------------------------------

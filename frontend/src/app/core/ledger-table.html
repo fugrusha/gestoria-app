@@ -28,7 +28,7 @@
   @case ('empty') {
     <div class="state">
       <p>{{ 'ledger.empty' | t: { plural: plural() } }}</p>
-      <button mat-flat-button type="button" (click)="add.emit()">{{ 'ledger.addFirst' | t: { singular: singular() } }}</button>
+      <button mat-flat-button type="button" (click)="add.emit()">{{ (feminine() ? 'ledger.addFirst.feminine' : 'ledger.addFirst') | t: { singular: singular() } }}</button>
     </div>
   }
   @default {
@@ -42,7 +42,7 @@
     </div>
 
     @if (rows().length === 0) {
-      <p class="state no-match">{{ 'ledger.noMatch' | t: { singular: singular(), plural: plural() } }}</p>
+      <p class="state no-match">{{ (feminine() ? 'ledger.noMatch.feminine' : 'ledger.noMatch') | t: { singular: singular(), plural: plural() } }}</p>
     }
 
     <table

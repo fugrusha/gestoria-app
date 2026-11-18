@@ -1,0 +1,17 @@
+<app-ledger-table
+  [list]="list"
+  [columns]="columns"
+  [searchText]="searchText"
+  [defaultSort]="defaultSort"
+  [remove]="remove"
+  [title]="'bankAccounts.title' | t"
+  [singular]="'bankAccounts.singular' | t"
+  [plural]="'bankAccounts.plural' | t"
+  [filterPlaceholder]="'bankAccounts.filterPlaceholder' | t"
+  [lede]="'bankAccounts.lede' | t"
+  [feminine]="true"
+  [rowLabel]="rowLabel"
+  [deleteMessage]="deleteMessage"
+  (add)="edit()"
+  (edit)="edit($event)"
+/>

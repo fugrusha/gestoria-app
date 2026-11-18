@@ -9,8 +9,10 @@ import { MatButtonHarness } from '@angular/material/button/testing';
 import { MATERIAL_ANIMATIONS } from '@angular/material/core';
 import { MatFormFieldHarness } from '@angular/material/form-field/testing';
 import { MatInputHarness } from '@angular/material/input/testing';
+import { MatSelectHarness } from '@angular/material/select/testing';
 import { Router, provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
+import { BankAccount } from '../bank-accounts/bank-accounts-data';
 import { Contact } from '../contacts/contacts-data';
 import { todayIso } from '../core/dates';
 import { EntityContext, LegalEntity } from '../core/entity-context';
@@ -103,17 +105,20 @@ describe('IncomeFormPage', () => {
     await settle();
   }
 
-  /** The create page asks for the entity's contacts (the picker) and the suggested number. */
-  async function answerCreate(contacts: Contact[] = [], suggestion = '260005'): Promise<void> {
+  /** The create page asks for the entity's contacts (the picker), the suggested number and the bank accounts. */
+  async function answerCreate(contacts: Contact[] = [], suggestion = '260005', accounts: BankAccount[] = []): Promise<void> {
     backend.expectOne('/api/v1/entities/a/contacts').flush(contacts);
     backend.expectOne(NEXT_NUMBER).flush({ invoice_number: suggestion });
+    backend.expectOne('/api/v1/entities/a/bank-accounts').flush(accounts);
     await settle();
     await fixture.whenStable();
   }
 
-  /** The edit page asks for the income itself. */
-  async function answerItem(income: Income = stored): Promise<void> {
+  /** The edit page asks for the income itself, and once its form is made, for the bank accounts. */
+  async function answerItem(income: Income = stored, accounts: BankAccount[] = []): Promise<void> {
     backend.expectOne('/api/v1/entities/a/incomes/i1').flush(income);
+    await settle();
+    backend.expectOne('/api/v1/entities/a/bank-accounts').flush(accounts);
     await settle();
     await fixture.whenStable();
   }
@@ -420,6 +425,52 @@ describe('IncomeFormPage', () => {
     });
   });
 
+  describe('the payment account', () => {
+    const principal: BankAccount = { id: 'b1', entity_id: 'a', iban: 'ES9121000418450200051332', label: 'Principal' };
+    const alemania: BankAccount = { id: 'b2', entity_id: 'a', iban: 'DE89370400440532013000', label: 'Alemania' };
+    const paymentField = async () =>
+      (await (await loader.getHarness(MatFormFieldHarness.with({ floatingLabelText: /^Payment account/ }))).getControl()) as MatSelectHarness;
+
+    it('is preselected on a new income with a single account, and leaving without typing asks nothing', async () => {
+      await visit('/ingresos/nuevo');
+      await answerCreate([], '260005', [principal]);
+      expect(await (await paymentField()).getValueText()).toBe('Principal · ES91 2100 0418 4502 0005 1332');
+
+      await press(button('Cancel'));
+
+      expect(await hasDialog()).toBe(false);
+      expect(router().url).toBe('/ingresos');
+      backend.expectOne('/api/v1/entities/a/incomes').flush([]);
+    });
+
+    it('counts as an unsaved change once the user picks an account, so leaving asks first', async () => {
+      await visit('/ingresos/nuevo');
+      await answerCreate([], '260005', [principal, alemania]);
+      const payment = await paymentField();
+      await payment.open();
+      await payment.clickOptions({ text: 'Alemania · DE89 3704 0044 0532 0130 00' });
+
+      await press(button('Cancel'));
+
+      expect(await dialogText()).toContain('Leave without saving?');
+      await pressDialog('Cancel');
+      expect(router().url).toBe('/ingresos/nuevo');
+    });
+
+    it('shows the stored account on the edit page and keeps it when saved', async () => {
+      await visit('/ingresos/i1');
+      await answerItem({ ...stored, payment_iban: 'DE89370400440532013000' }, [principal, alemania]);
+      expect(await (await paymentField()).getValueText()).toBe('Alemania · DE89 3704 0044 0532 0130 00');
+
+      await press(button('Save'));
+      const patch = backend.expectOne({ method: 'PATCH', url: '/api/v1/entities/a/incomes/i1' });
+      expect(patch.request.body.payment_iban).toBe('DE89370400440532013000');
+      patch.flush({ ...stored, payment_iban: 'DE89370400440532013000' });
+      await settle();
+      backend.expectOne('/api/v1/entities/a/incomes').flush([]);
+    });
+  });
+
   describe('copying an income', () => {
     /**
      * The source of a copy, answered like an edit page's row. Not `answerItem`: that waits for pending requests,
@@ -451,13 +502,14 @@ describe('IncomeFormPage', () => {
       expect(await (await field(/^Invoice number/)).getValue()).toBe('260005');
     });
 
-    it('shows a loading state and neither a form nor a request for contacts until the source arrives', async () => {
+    it('shows a loading state and neither a form nor a request for contacts or accounts until the source arrives', async () => {
       await visit('/ingresos/nuevo?copy=i1');
 
       expect(fixture.nativeElement.querySelector('mat-spinner')).not.toBeNull();
       expect(fixture.nativeElement.querySelector('form')).toBeNull();
       expect(text()).toContain('Copy income');
       backend.expectNone('/api/v1/entities/a/contacts');
+      backend.expectNone('/api/v1/entities/a/bank-accounts');
       await answerSource();
       await answerCreate();
       expect(fixture.nativeElement.querySelector('mat-spinner')).toBeNull();
@@ -505,6 +557,28 @@ describe('IncomeFormPage', () => {
 
       expect(text()).toContain('Edit income');
       expect(await (await field(/^Invoice number/)).getValue()).toBe('2026-001');
+    });
+
+    it('keeps the source\'s payment IBAN, and sends it with the new income', async () => {
+      await visit('/ingresos/nuevo?copy=i1');
+      await answerSource({ ...stored, payment_iban: 'DE89370400440532013000' });
+      await answerCreate(
+        [],
+        '260005',
+        [
+          { id: 'b1', entity_id: 'a', iban: 'ES9121000418450200051332', label: 'Principal' },
+          { id: 'b2', entity_id: 'a', iban: 'DE89370400440532013000', label: 'Alemania' },
+        ],
+      );
+      const payment = (await (await loader.getHarness(MatFormFieldHarness.with({ floatingLabelText: /^Payment account/ }))).getControl()) as MatSelectHarness;
+      expect(await payment.getValueText()).toBe('Alemania · DE89 3704 0044 0532 0130 00');
+
+      await press(button('Save'));
+      const post = backend.expectOne({ method: 'POST', url: '/api/v1/entities/a/incomes' });
+      expect(post.request.body.payment_iban).toBe('DE89370400440532013000');
+      post.flush({ ...stored, id: 'i2' }, { status: 201, statusText: 'Created' });
+      await settle();
+      await answerList([stored]);
     });
 
     it('has a way back to the list that keeps its query and drops copy', async () => {

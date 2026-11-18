@@ -1,0 +1,33 @@
+<h2 mat-dialog-title>{{ (editing ? 'bankAccounts.dialog.edit' : 'bankAccounts.dialog.new') | t }}</h2>
+
+<form (submit)="onSubmit($event)" novalidate>
+  <mat-dialog-content>
+    <div class="field-grid">
+    <mat-form-field appearance="outline" class="wide">
+      <mat-label>{{ 'bankAccounts.field.iban' | t }}</mat-label>
+      <mat-hint>{{ 'bankAccounts.field.iban.hint' | t }}</mat-hint>
+      <input matInput class="mono" autocomplete="off" autocapitalize="characters" spellcheck="false" [formField]="accountForm.iban" />
+      @if (accountForm.iban().touched() && accountForm.iban().errors().length) {
+        <mat-error>{{ accountForm.iban().errors()[0].message | t }}</mat-error>
+      }
+    </mat-form-field>
+
+    <mat-form-field appearance="outline" class="wide">
+      <mat-label>{{ 'bankAccounts.field.label' | t }}</mat-label>
+      <input matInput autocomplete="off" [formField]="accountForm.label" />
+      @if (accountForm.label().touched() && accountForm.label().errors().length) {
+        <mat-error>{{ accountForm.label().errors()[0].message | t }}</mat-error>
+      }
+    </mat-form-field>
+    </div>
+
+    @if (error()) {
+      <p class="form-error" role="alert">{{ error() }}</p>
+    }
+  </mat-dialog-content>
+
+  <mat-dialog-actions align="end">
+    <button mat-button type="button" [mat-dialog-close]="undefined">{{ 'common.cancel' | t }}</button>
+    <button mat-flat-button type="submit" [disabled]="submitting()">{{ 'common.save' | t }}</button>
+  </mat-dialog-actions>
+</form>

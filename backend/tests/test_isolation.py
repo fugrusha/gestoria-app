@@ -22,12 +22,14 @@ PAYLOADS = {
         "annual_amortization_amount": "200.00",
     },
     "contacts": {"name": "Acme GmbH", "tax_id": "DE123456789", "country": "DE"},
+    "bank-accounts": {"iban": "ES9121000418450200051332", "label": "Principal"},
 }
 PATCHES = {
     "incomes": {"client_name": "Hijacked"},
     "expenses": {"provider_name": "Hijacked"},
     "assets": {"description": "Hijacked"},
     "contacts": {"name": "Hijacked"},
+    "bank-accounts": {"label": "Hijacked"},
 }
 REPORTS = ["modelo-130", "modelo-303", "modelo-390"]
 

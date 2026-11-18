@@ -269,6 +269,47 @@ export interface paths {
         patch: operations["update_contact_api_v1_entities__entity_id__contacts__contact_id__patch"];
         trace?: never;
     };
+    "/api/v1/entities/{entity_id}/bank-accounts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Bank Accounts
+         * @description Labelled accounts first, alphabetically, then the unlabelled by IBAN. Not by creation time, which cannot
+         *     give a stable order and is no use to the dropdown that lists them.
+         */
+        get: operations["list_bank_accounts_api_v1_entities__entity_id__bank_accounts_get"];
+        put?: never;
+        /** Create Bank Account */
+        post: operations["create_bank_account_api_v1_entities__entity_id__bank_accounts_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/entities/{entity_id}/bank-accounts/{account_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Bank Account */
+        get: operations["get_bank_account_api_v1_entities__entity_id__bank_accounts__account_id__get"];
+        put?: never;
+        post?: never;
+        /** Delete Bank Account */
+        delete: operations["delete_bank_account_api_v1_entities__entity_id__bank_accounts__account_id__delete"];
+        options?: never;
+        head?: never;
+        /** Update Bank Account */
+        patch: operations["update_bank_account_api_v1_entities__entity_id__bank_accounts__account_id__patch"];
+        trace?: never;
+    };
     "/api/v1/entities/{entity_id}/assets": {
         parameters: {
             query?: never;
@@ -535,6 +576,37 @@ export interface components {
             amortization_method?: components["schemas"]["AmortizationMethod"] | null;
             /** Expense Id */
             expense_id?: string | null;
+        };
+        /** BankAccountCreate */
+        BankAccountCreate: {
+            /** Iban */
+            iban: string;
+            /** Label */
+            label?: string | null;
+        };
+        /** BankAccountRead */
+        BankAccountRead: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Entity Id
+             * Format: uuid
+             */
+            entity_id: string;
+            /** Iban */
+            iban: string;
+            /** Label */
+            label?: string | null;
+        };
+        /** BankAccountUpdate */
+        BankAccountUpdate: {
+            /** Iban */
+            iban?: string | null;
+            /** Label */
+            label?: string | null;
         };
         /** Body_import_libro_registro_api_v1_entities__entity_id__libro_registro_import_post */
         Body_import_libro_registro_api_v1_entities__entity_id__libro_registro_import_post: {
@@ -897,6 +969,8 @@ export interface components {
             category?: components["schemas"]["IncomeCategory"];
             /** Notes */
             notes?: string | null;
+            /** Payment Iban */
+            payment_iban?: string | null;
         };
         /** IncomeRead */
         IncomeRead: {
@@ -937,6 +1011,8 @@ export interface components {
             category?: components["schemas"]["IncomeCategory"];
             /** Notes */
             notes?: string | null;
+            /** Payment Iban */
+            payment_iban?: string | null;
             /**
              * Id
              * Format: uuid
@@ -984,6 +1060,8 @@ export interface components {
             category?: components["schemas"]["IncomeCategory"] | null;
             /** Notes */
             notes?: string | null;
+            /** Payment Iban */
+            payment_iban?: string | null;
         };
         /**
          * InvoiceType
@@ -1023,8 +1101,6 @@ export interface components {
             email?: string | null;
             /** Phone */
             phone?: string | null;
-            /** Iban */
-            iban?: string | null;
             /**
              * Iva Regime
              * @default general
@@ -1056,8 +1132,6 @@ export interface components {
             email?: string | null;
             /** Phone */
             phone?: string | null;
-            /** Iban */
-            iban?: string | null;
             /**
              * Iva Regime
              * @default general
@@ -1089,6 +1163,8 @@ export interface components {
             asset_count: number;
             /** Contact Count */
             contact_count: number;
+            /** Account Count */
+            account_count: number;
         };
         /** LegalEntityUpdate */
         LegalEntityUpdate: {
@@ -1110,8 +1186,6 @@ export interface components {
             email?: string | null;
             /** Phone */
             phone?: string | null;
-            /** Iban */
-            iban?: string | null;
             /** Iva Regime */
             iva_regime?: string | null;
             /** Irpf Regime */
@@ -2311,6 +2385,170 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ContactRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_bank_accounts_api_v1_entities__entity_id__bank_accounts_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                entity_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BankAccountRead"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_bank_account_api_v1_entities__entity_id__bank_accounts_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                entity_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BankAccountCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BankAccountRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_bank_account_api_v1_entities__entity_id__bank_accounts__account_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                account_id: string;
+                entity_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BankAccountRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_bank_account_api_v1_entities__entity_id__bank_accounts__account_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                account_id: string;
+                entity_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_bank_account_api_v1_entities__entity_id__bank_accounts__account_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                account_id: string;
+                entity_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BankAccountUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BankAccountRead"];
                 };
             };
             /** @description Validation Error */

@@ -10,7 +10,6 @@ from app.schemas.types import ActivityField
 Address = Annotated[str, StringConstraints(strip_whitespace=True)]
 Email = Annotated[str, StringConstraints(strip_whitespace=True, max_length=255)]
 Phone = Annotated[str, StringConstraints(strip_whitespace=True, max_length=32)]
-Iban = Annotated[str, StringConstraints(strip_whitespace=True, max_length=34)]
 
 
 class LegalEntityBase(BaseModel):
@@ -23,7 +22,6 @@ class LegalEntityBase(BaseModel):
     address: Address | None = None
     email: Email | None = None
     phone: Phone | None = None
-    iban: Iban | None = None
     iva_regime: str = "general"
     irpf_regime: str = "estimacion_directa_simplificada"
 
@@ -42,7 +40,6 @@ class LegalEntityUpdate(BaseModel):
     address: Address | None = None
     email: Email | None = None
     phone: Phone | None = None
-    iban: Iban | None = None
     iva_regime: str | None = None
     irpf_regime: str | None = None
 
@@ -68,3 +65,4 @@ class LegalEntitySummary(BaseModel):
     expense_count: int
     asset_count: int
     contact_count: int
+    account_count: int

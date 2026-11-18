@@ -37,6 +37,7 @@ export interface DeleteEntityDialogData {
             <li>{{ 'entityDelete.expenses' | t: { count: counts.expense_count } }}</li>
             <li>{{ 'entityDelete.assets' | t: { count: counts.asset_count } }}</li>
             <li>{{ 'entityDelete.contacts' | t: { count: counts.contact_count } }}</li>
+            <li>{{ 'entityDelete.bankAccounts' | t: { count: counts.account_count } }}</li>
           </ul>
           <p class="irreversible">{{ 'entityDelete.irreversible' | t }}</p>
         } @else if (loadFailed()) {

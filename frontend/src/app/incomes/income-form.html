@@ -122,6 +122,19 @@
     </mat-form-field>
 
     <mat-form-field appearance="outline" class="wide">
+      <mat-label>{{ 'incomes.field.paymentAccount' | t }}</mat-label>
+      @if (noAccounts()) {
+        <mat-hint>{{ 'incomes.field.paymentAccount.noAccounts' | t }}</mat-hint>
+      }
+      <mat-select [value]="paymentIban()" (selectionChange)="choosePayment($event.value)">
+        <mat-option value="">{{ 'incomes.field.paymentAccount.none' | t }}</mat-option>
+        @for (option of paymentOptions(); track option.iban) {
+          <mat-option [value]="option.iban">{{ option.text }}</mat-option>
+        }
+      </mat-select>
+    </mat-form-field>
+
+    <mat-form-field appearance="outline" class="wide">
       <mat-label>{{ 'incomes.field.notes' | t }}</mat-label>
       <mat-hint>{{ 'incomes.field.notes.hint' | t }}</mat-hint>
       <textarea matInput rows="4" [formField]="incomeForm.notes"></textarea>

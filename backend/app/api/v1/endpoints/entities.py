@@ -5,6 +5,7 @@ from sqlalchemy.orm import Session
 from app.api.deps import get_current_user, get_owned_entity
 from app.database import get_db
 from app.models.asset import Asset
+from app.models.bank_account import BankAccount
 from app.models.contact import Contact
 from app.models.entity import LegalEntity
 from app.models.expense import Expense
@@ -55,6 +56,7 @@ def get_entity_summary(
         expense_count=count(Expense),
         asset_count=count(Asset),
         contact_count=count(Contact),
+        account_count=count(BankAccount),
     )
 
 

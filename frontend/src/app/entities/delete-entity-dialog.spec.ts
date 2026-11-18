@@ -17,7 +17,7 @@ const alpha: LegalEntity = {
   irpf_regime: 'estimacion_directa_simplificada',
 };
 const beta: LegalEntity = { ...alpha, id: 'b', name: 'Beta', nif: 'X7654321L' };
-const COUNTS = { income_count: 3, expense_count: 2, asset_count: 1, contact_count: 4 };
+const COUNTS = { income_count: 3, expense_count: 2, asset_count: 1, contact_count: 4, account_count: 2 };
 const SUMMARY_URL = '/api/v1/entities/a/summary';
 
 async function settle(): Promise<void> {
@@ -87,7 +87,7 @@ describe('DeleteEntityDialog', () => {
       await open();
 
       const items = [...root.querySelectorAll('li')].map((item) => item.textContent?.trim());
-      expect(items).toEqual(['3 incomes', '2 expenses', '1 investment asset', '4 contacts']);
+      expect(items).toEqual(['3 incomes', '2 expenses', '1 investment asset', '4 contacts', '2 bank accounts']);
       expect(root.textContent).toContain('This cannot be undone.');
       expect(root.querySelector('h2')?.textContent).toContain('Delete "Alpha SL"');
     });
@@ -106,10 +106,10 @@ describe('DeleteEntityDialog', () => {
     });
 
     it('uses the singular for one of something', async () => {
-      await open({ income_count: 1, expense_count: 0, asset_count: 1, contact_count: 1 });
+      await open({ income_count: 1, expense_count: 0, asset_count: 1, contact_count: 1, account_count: 1 });
 
       const items = [...root.querySelectorAll('li')].map((item) => item.textContent?.trim());
-      expect(items).toEqual(['1 income', '0 expenses', '1 investment asset', '1 contact']);
+      expect(items).toEqual(['1 income', '0 expenses', '1 investment asset', '1 contact', '1 bank account']);
     });
 
     it.each([
@@ -228,7 +228,7 @@ describe('DeleteEntityDialog', () => {
 
       expect(root.querySelector('h2')?.textContent).toContain('Eliminar «Alpha SL»');
       const items = [...root.querySelectorAll('li')].map((item) => item.textContent?.trim());
-      expect(items).toEqual(['3 ingresos', '2 gastos', '1 bien de inversión', '4 contactos']);
+      expect(items).toEqual(['3 ingresos', '2 gastos', '1 bien de inversión', '4 contactos', '2 cuentas bancarias']);
       expect(root.textContent).toContain('Esta acción no se puede deshacer.');
       expect(root.querySelector('mat-label')?.textContent).toContain('Escribe «Alpha SL» para confirmar');
       expect(deleteButton().textContent?.trim()).toBe('Eliminar entidad');

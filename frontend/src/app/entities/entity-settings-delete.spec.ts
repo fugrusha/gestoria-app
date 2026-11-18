@@ -24,7 +24,7 @@ const entity = (id: string, name: string): LegalEntity => ({
 });
 const alpha = entity('a', 'Alpha SL');
 const beta = entity('b', 'Beta');
-const COUNTS = { income_count: 3, expense_count: 2, asset_count: 1, contact_count: 4 };
+const COUNTS = { income_count: 3, expense_count: 2, asset_count: 1, contact_count: 4, account_count: 2 };
 
 async function settle(): Promise<void> {
   await new Promise((resolve) => setTimeout(resolve));
@@ -100,6 +100,13 @@ describe('EntitySettings delete action', () => {
     await settle();
 
     expect(dialog()?.textContent).toContain('Delete "Alpha SL"');
+    expect([...dialog()!.querySelectorAll('li')].map((item) => item.textContent?.trim())).toEqual([
+      '3 incomes',
+      '2 expenses',
+      '1 investment asset',
+      '4 contacts',
+      '2 bank accounts',
+    ]);
     expect(TestBed.inject(Router).url).toBe('/ajustes');
     expect(TestBed.inject(EntityContext).entities()).toEqual([alpha, beta]);
   });

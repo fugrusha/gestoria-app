@@ -726,3 +726,160 @@ def test_marking_as_issued_changes_no_report_figure(client):
     _issue(client, headers, entity_id, income_id)
 
     assert _all_reports(client, headers, entity_id) == before
+
+
+# --- payment IBAN (ledger-entries: an income records an optional payment IBAN) ---
+
+ES = "ES9121000418450200051332"
+DE = "DE89370400440532013000"
+
+
+def _account(client, headers, entity_id, iban=ES, **fields):
+    response = client.post(
+        f"/api/v1/entities/{entity_id}/bank-accounts", json={"iban": iban, **fields}, headers=headers
+    )
+    assert response.status_code == 201, response.text
+    return response.json()
+
+
+def _insert_income_with_iban(entity_id, iban):
+    """A row as the migration leaves it: the old entity IBAN copied as it was, checksum not checked."""
+    import uuid
+    from datetime import date
+    from decimal import Decimal
+
+    from app.models.income import Income
+    from tests.conftest import TestingSessionLocal
+
+    with TestingSessionLocal() as session:
+        income = Income(
+            entity_id=uuid.UUID(entity_id),
+            invoice_number="OLD-1",
+            issue_date=date(2026, 2, 1),
+            client_name="Acme",
+            base_amount=Decimal("100.00"),
+            payment_iban=iban,
+        )
+        session.add(income)
+        session.commit()
+        return str(income.id)
+
+
+def test_an_income_is_created_without_a_payment_iban_by_default(client):
+    headers = auth_headers(client)
+    entity_id = create_entity(client, headers)
+
+    body = _create(client, headers, entity_id).json()
+
+    assert body["payment_iban"] is None
+
+
+def test_payment_iban_is_stored_normalised(client):
+    headers = auth_headers(client)
+    entity_id = create_entity(client, headers)
+
+    response = _create(client, headers, entity_id, payment_iban="es91 2100 0418 4502 0005 1332")
+
+    assert response.status_code == 201
+    assert _stored(client, headers, entity_id, response.json()["id"])["payment_iban"] == ES
+
+
+@pytest.mark.parametrize("cleared", [None, "", "   "])
+def test_payment_iban_is_cleared_by_null_or_spaces(client, cleared):
+    headers = auth_headers(client)
+    entity_id = create_entity(client, headers)
+    income_id = _create(client, headers, entity_id, payment_iban=ES).json()["id"]
+
+    response = client.patch(_income_url(entity_id, income_id), json={"payment_iban": cleared}, headers=headers)
+
+    assert response.status_code == 200
+    assert response.json()["payment_iban"] is None
+    assert response.json()["client_name"] == "Acme Corp"
+    assert response.json()["base_amount"] == "1000.00"
+
+
+def test_a_patch_that_leaves_the_payment_iban_out_keeps_it(client):
+    headers = auth_headers(client)
+    entity_id = create_entity(client, headers)
+    income_id = _create(client, headers, entity_id, payment_iban=ES).json()["id"]
+
+    client.patch(_income_url(entity_id, income_id), json={"base_amount": "5.00"}, headers=headers)
+
+    assert _stored(client, headers, entity_id, income_id)["payment_iban"] == ES
+
+
+def test_payment_iban_of_more_than_34_characters_is_rejected(client):
+    headers = auth_headers(client)
+    entity_id = create_entity(client, headers)
+    income_id = _create(client, headers, entity_id).json()["id"]
+
+    created = _create(client, headers, entity_id, invoice_number="2026-002", payment_iban="E" * 35)
+    spaced = _create(client, headers, entity_id, invoice_number="2026-003", payment_iban="E" * 30 + " EEEEE")
+    patched = client.patch(_income_url(entity_id, income_id), json={"payment_iban": "E" * 35}, headers=headers)
+
+    assert (created.status_code, spaced.status_code, patched.status_code) == (422, 422, 422)
+    assert len(client.get(_url(entity_id), headers=headers).json()) == 1
+    assert _stored(client, headers, entity_id, income_id)["payment_iban"] is None
+
+
+def test_payment_iban_changes_no_report_figure(client):
+    headers = auth_headers(client)
+    entity_id = create_entity(client, headers)
+    income_id = _create(client, headers, entity_id, client_country="DE", client_tax_id="DE123456789").json()["id"]
+    before = _all_reports(client, headers, entity_id)
+    libro_before = client.get(
+        f"/api/v1/entities/{entity_id}/libro-registro", params={"year": 2026, "quarter": 1}, headers=headers
+    ).json()
+
+    client.patch(_income_url(entity_id, income_id), json={"payment_iban": ES}, headers=headers)
+    client.patch(_income_url(entity_id, income_id), json={"payment_iban": DE}, headers=headers)
+
+    assert _all_reports(client, headers, entity_id) == before
+    assert (
+        client.get(
+            f"/api/v1/entities/{entity_id}/libro-registro", params={"year": 2026, "quarter": 1}, headers=headers
+        ).json()
+        == libro_before
+    )
+
+
+def test_a_payment_iban_that_matches_no_account_is_stored_as_given(client):
+    headers = auth_headers(client)
+    entity_id = create_entity(client, headers)
+    _account(client, headers, entity_id, iban=ES)
+
+    response = _create(client, headers, entity_id, payment_iban=DE.lower())
+
+    assert response.status_code == 201
+    assert response.json()["payment_iban"] == DE
+
+
+def test_editing_or_deleting_an_account_leaves_an_income_payment_iban_unchanged(client):
+    headers = auth_headers(client)
+    entity_id = create_entity(client, headers)
+    account = _account(client, headers, entity_id, label="Principal")
+    income_id = _create(client, headers, entity_id, payment_iban=ES).json()["id"]
+    account_url = f"/api/v1/entities/{entity_id}/bank-accounts/{account['id']}"
+
+    client.patch(account_url, json={"iban": DE, "label": "Renamed"}, headers=headers)
+    assert _stored(client, headers, entity_id, income_id)["payment_iban"] == ES
+
+    client.delete(account_url, headers=headers)
+    assert _stored(client, headers, entity_id, income_id)["payment_iban"] == ES
+
+
+def test_an_income_with_a_legacy_invalid_payment_iban_can_be_patched_for_another_field(client):
+    headers = auth_headers(client)
+    entity_id = create_entity(client, headers)
+    legacy = "ES0000000000000000000000"
+    income_id = _insert_income_with_iban(entity_id, legacy)
+
+    response = client.patch(
+        _income_url(entity_id, income_id),
+        json={"client_name": "Renamed", "payment_iban": legacy},
+        headers=headers,
+    )
+
+    assert response.status_code == 200
+    assert response.json()["client_name"] == "Renamed"
+    assert response.json()["payment_iban"] == legacy

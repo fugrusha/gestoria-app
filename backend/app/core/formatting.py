@@ -11,6 +11,11 @@ def format_amount(value: Decimal | str) -> str:
     return grouped.translate({ord(","): ".", ord("."): ","})
 
 
+def format_iban(value: str) -> str:
+    """An IBAN in groups of four characters, the way it is read aloud and printed on paper."""
+    return " ".join(value[i : i + 4] for i in range(0, len(value), 4))
+
+
 def format_date(value: date) -> str:
     """DD.MM.YYYY, the template's date format."""
     return f"{value.day:02d}.{value.month:02d}.{value.year:04d}"

@@ -23,7 +23,6 @@ class LegalEntity(Base, TimestampMixin):
     address: Mapped[str | None] = mapped_column(Text, default=None)
     email: Mapped[str | None] = mapped_column(String(255), default=None)
     phone: Mapped[str | None] = mapped_column(String(32), default=None)
-    iban: Mapped[str | None] = mapped_column(String(34), default=None)
     iva_regime: Mapped[str] = mapped_column(String(50), default="general")
     irpf_regime: Mapped[str] = mapped_column(String(50), default="estimacion_directa_simplificada")
 
@@ -32,3 +31,4 @@ class LegalEntity(Base, TimestampMixin):
     expenses: Mapped[list["Expense"]] = relationship(back_populates="entity", cascade="all, delete-orphan")
     assets: Mapped[list["Asset"]] = relationship(back_populates="entity", cascade="all, delete-orphan")
     contacts: Mapped[list["Contact"]] = relationship(back_populates="entity", cascade="all, delete-orphan")
+    bank_accounts: Mapped[list["BankAccount"]] = relationship(back_populates="entity", cascade="all, delete-orphan")

@@ -105,6 +105,12 @@ export class LedgerTable<T extends { id: string }> {
    */
   readonly urlState = input(false);
 
+  /**
+   * The ledger's noun is feminine in Spanish ("cuenta bancaria"), so the two messages that agree with it
+   * ("primer" / "Ningún") use their feminine wording. English is the same either way.
+   */
+  readonly feminine = input(false);
+
   /** Offer a Copy button on each row (between edit and delete). Only ingresos and gastos use it. */
   readonly copyable = input(false);
 
