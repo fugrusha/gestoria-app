@@ -25,7 +25,7 @@ returns today.
 - Modelo 390: casillas 47 (total cuotas) and 86 (resultado) with a note on 85, 658 and 659. The 390's own rate and
   soportado casillas are not verified and stay unlabelled; the 390 must not show the 303's numbers.
 - The 303's hard-coded `[71]` gets a source and moves into the same casilla mapping.
-- `CLAUDE.md` and the roadmap: record that the 303 base of casilla 28 is the full base (AEAT: "sin prorratear").
+- `AGENTS.md` and the roadmap: record that the 303 base of casilla 28 is the full base (AEAT: "sin prorratear").
 
 Out of scope: tooltips (decided: a visible column), casillas 13, 15, 16, 18 of the 130, the 303's 10/11, 12/13, 30/31,
 59, 60, 120, a self-assessed IVA for reverse-charge purchases, the 390's rate rows and by-quarter table, any Modelo 349
@@ -52,5 +52,5 @@ None.
 - Frontend: regenerated `src/app/api/schema.ts`; the 130, 303 and 390 views and the shared `IvaSummary`
   (which today serves both 303 and 390 and needs a per-model casilla map); a small casilla mapping module in
   `reports/`; styles in the existing `.casilla` pattern; both i18n catalogues (new notes); Spanish and English specs.
-- Docs: `ai-docs/casilla-research.md` (new), `CLAUDE.md` and `ai-docs/roadmap.md` (the follow-up is done; the 28 base).
+- Docs: `ai-docs/casilla-research.md` (new), `AGENTS.md` and `ai-docs/roadmap.md` (the follow-up is done; the 28 base).
 - No migration, no new dependency, no change to any existing figure or to Modelo 349 or the libro registro export.

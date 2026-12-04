@@ -22,7 +22,7 @@
 
 ## 4. Docs
 
-- [x] 4.1 Update `CLAUDE.md` (the Reports paragraph: the 130's two new figures and what 02 and 03 are, the soportado base of 28 being the full base, the views' casilla column and the mapping module, the reverse-charge gap), `frontend/DESIGN.md` (the "Tax report" component line and a casilla rule), `ai-docs/roadmap.md` (remove the casilla follow-up) and the open item in `ai-docs/asset-iva-research.md` about the base of casillas 28 / 30 (answered for prorrata, still open for afectación). Verify: a grep for "casilla" in those files finds no statement that contradicts the code or `ai-docs/casilla-research.md`.
+- [x] 4.1 Update `AGENTS.md` (the Reports paragraph: the 130's two new figures and what 02 and 03 are, the soportado base of 28 being the full base, the views' casilla column and the mapping module, the reverse-charge gap), `frontend/DESIGN.md` (the "Tax report" component line and a casilla rule), `ai-docs/roadmap.md` (remove the casilla follow-up) and the open item in `ai-docs/asset-iva-research.md` about the base of casillas 28 / 30 (answered for prorrata, still open for afectación). Verify: a grep for "casilla" in those files finds no statement that contradicts the code or `ai-docs/casilla-research.md`.
 
 ## 5. Integration
 
