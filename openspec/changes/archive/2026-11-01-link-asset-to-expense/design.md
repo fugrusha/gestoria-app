@@ -43,7 +43,7 @@ A gasto can have an asset only if it is `taxable`, at 100 % deductible and not i
 Alternative: two requests from the browser, gasto first (rejected: a failure between them leaves a gasto that Modelo 130 deducts in full, which is the double-counting this change removes).
 
 ### `acquisition_date` is reused as the start of depreciation
-The research confirms depreciation starts when the asset is ready for use, not at the invoice date. The existing column already does that job, so it stays on the asset, is prefilled from the invoice date only at creation, and is never changed by an edit of the gasto's date. A separate `in_service_date` would add a column and a migration for the same meaning. The cost is a misleading name, noted in `CLAUDE.md`.
+The research confirms depreciation starts when the asset is ready for use, not at the invoice date. The existing column already does that job, so it stays on the asset, is prefilled from the invoice date only at creation, and is never changed by an edit of the gasto's date. A separate `in_service_date` would add a column and a migration for the same meaning. The cost is a misleading name, noted in `AGENTS.md`.
 
 ### Linking and unlinking go through the asset
 `expense_id` is accepted on asset create and patch. It is the one field of `AssetUpdate` that may be null, which unlinks and freezes the last cost. Linking a standalone asset overwrites its cost with the gasto's base. A second asset for the same gasto is 409; a link to a gasto of another entity, or to one that does not exist, is 422, like `contact_id`.
@@ -59,7 +59,7 @@ Deleting a gasto that has an asset is refused with 409 in the endpoint, and the 
 
 ## Risks / Trade-offs
 
-- [Editing a linked asset's start date or amortization rewrites past quarters of Modelo 130] → already true for assets; the existing delete warning is kept and extended, and `CLAUDE.md` keeps the note.
+- [Editing a linked asset's start date or amortization rewrites past quarters of Modelo 130] → already true for assets; the existing delete warning is kept and extended, and `AGENTS.md` keeps the note.
 - [Deleting an asset flips its gasto back into Modelo 130 as a full gasto] → the confirmation warns; the gasto stays visible so the user can re-add an asset.
 - [A purchase above EUR 3,005.06 is a bien de inversión for IVA and belongs in casillas 30/31] → the amount to pay is the same and the 303 view reports one soportado pair already; recorded as a non-goal and a candidate follow-up with a dialog hint.
 - [A mixed-use laptop is tempting to enter with a 50 % deductible gasto] → the toggle is unavailable below 100 % and the note explains the standalone-asset route; the research marks tolerance of trivial private use as UNVERIFIED, so the copy does not promise it.

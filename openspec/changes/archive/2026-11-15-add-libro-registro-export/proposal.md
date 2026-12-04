@@ -62,7 +62,7 @@ computation, and the 303's treatment of a simplified invoice (see design.md, whi
 - Frontend: a new `libro-registro/` feature folder (view, data service with a file-saving helper beside
   `open-blob.ts`), a route and a nav entry, regenerated `src/app/api/schema.ts`, both i18n catalogues, and
   English and Spanish specs.
-- Docs: CLAUDE.md (a paragraph on the export), the roadmap (the "N2 or S2" doubt is closed; the export moves from
+- Docs: AGENTS.md (a paragraph on the export), the roadmap (the "N2 or S2" doubt is closed; the export moves from
   "follows" to done), and `ai-docs/libro-registro-research.md`, whose section 7 is now answerable (see design.md,
   decision 3).
 - No migration, no change to any existing endpoint or figure.

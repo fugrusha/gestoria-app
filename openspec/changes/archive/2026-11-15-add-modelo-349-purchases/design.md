@@ -34,8 +34,8 @@ Everything a purchase needs is stored: `Expense.provider_country`, `provider_tax
 
 ## Risks / Trade-offs
 
-- [Key I conditions not read in primary sources] → The first task researches them into `ai-docs/modelo-349-research.md` before the code is written, and the design is revised if the research contradicts the mirror rule. Anything still open stays marked UNVERIFIED in the view's notes and `CLAUDE.md`.
-- [A goods purchase is reported as services] → Stated in the view and in `CLAUDE.md`; the user can leave the gasto out of reverse charge or ignore the row.
+- [Key I conditions not read in primary sources] → The first task researches them into `ai-docs/modelo-349-research.md` before the code is written, and the design is revised if the research contradicts the mirror rule. Anything still open stays marked UNVERIFIED in the view's notes and `AGENTS.md`.
+- [A goods purchase is reported as services] → Stated in the view and in `AGENTS.md`; the user can leave the gasto out of reverse charge or ignore the row.
 - [Period by expense date, not accrual] → Same stated assumption as for incomes. A purchase invoice is often dated after the service, so the quarter boundary is where it can be wrong.
 - [Breaking response shape] → One consumer, changed in the same commit; backend tests assert the new shape and the frontend spec is updated.
 - [The 349 and the libro registro disagree on which gastos are EU acquisitions] → A reconciliation test over the same fixtures, and the difference (a prefix mismatch goes to review in both, but for different reasons) is documented rather than hidden.

@@ -26,7 +26,7 @@
 
 ## 5. Docs and integration
 
-- [x] 5.1 Update `CLAUDE.md`: the "Ledger form pages" paragraph gains the copy route, `sourceId`, `copyOf`, the removal of `copy` from the URL on the way out and the guard behaviour; the list paragraph gains the opt-in `copyable`. Verify by reading the changed paragraphs against the code.
+- [x] 5.1 Update `AGENTS.md`: the "Ledger form pages" paragraph gains the copy route, `sourceId`, `copyOf`, the removal of `copy` from the URL on the way out and the guard behaviour; the list paragraph gains the opt-in `copyable`. Verify by reading the changed paragraphs against the code.
 - [x] 5.2 Update `frontend/DESIGN.md`: the ledger list's row actions (edit, copy, delete) and the edit page's Copy button. Read it back against the browser check of tasks 3.3 and 4.3.
 - [x] 5.3 Remove "Copy a gasto and copy an ingreso" from "Next up" in `ai-docs/roadmap.md` (restore the "Nothing is queued here at the moment." line if it is then the only item) and record the feature in the Phase 1 status paragraph; read it back for consistency with the code.
 - [x] 5.4 Run `make test` (backend and frontend) and `openspec validate copy-ledger-entry --strict`; both pass. Against the running app (`make api`, `make web`) click through copying an ingreso and a gasto from the row and from the edit page, saving, cancelling untouched and after typing, the back button, a filter and sort round trip, an entity switch and a reload on a `?copy=` URL, and note any gap.

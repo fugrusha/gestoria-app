@@ -27,7 +27,7 @@ PDF and issue); their specs are about 2,400 lines. Constraints that shape the ap
 **Non-Goals:**
 - `beforeunload`, drafts, autosave, staying on the page after a save, next/previous entry.
 - Moving contactos or bienes, or abstracting the forms into a shared form component (the dialogs stay
-  deliberately unabstracted, see `CLAUDE.md`).
+  deliberately unabstracted, see `AGENTS.md`).
 - Any backend or generated-type change.
 
 ## Decisions
@@ -124,5 +124,5 @@ catalogues. `i18n-keys.spec.ts` fails on unused keys, so dialog keys must go wit
 ## Migration Plan
 
 No data or API migration. Ship as one frontend change; roll back by reverting it. Existing bookmarks do not
-exist for these forms, so no redirects are needed. `ai-docs/roadmap.md` and `CLAUDE.md` drop the "next up"
+exist for these forms, so no redirects are needed. `ai-docs/roadmap.md` and `AGENTS.md` drop the "next up"
 item and describe the pages.

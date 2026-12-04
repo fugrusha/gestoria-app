@@ -42,7 +42,7 @@ All commands run from `backend/` using `.venv/bin/python -m pytest` unless noted
 
 ## 8. Docs and integration
 
-- [x] 8.1 Update `ai-docs/roadmap.md` Phase 1 status and the Reports section of `CLAUDE.md` for cumulative 130, the 303 breakdown, and 390. Verify no stale statement ("No Modelo 390 yet", "simplified calculation per quarter") remains via grep.
+- [x] 8.1 Update `ai-docs/roadmap.md` Phase 1 status and the Reports section of `AGENTS.md` for cumulative 130, the 303 breakdown, and 390. Verify no stale statement ("No Modelo 390 yet", "simplified calculation per quarter") remains via grep.
 - [x] 8.2 Run the full suite and start the API against the migrated Postgres; call the 130, 303 and 390 endpoints through `/docs` with sample data. Verify `pytest` is green and the three reports return the expected figures.
 
 ## Workflow follow-up

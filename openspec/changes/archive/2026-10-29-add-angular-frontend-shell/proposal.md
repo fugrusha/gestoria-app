@@ -32,6 +32,6 @@ Out of scope: incomes and assets screens, Modelo 303/390 screens, deployment to 
 
 - **New code**: `frontend/` (Angular app, `proxy.conf.json`, generated API types file, a script/npm task to regenerate it).
 - **Backend**: no source changes. Depends on the existing `/api/v1/auth`, `/entities`, `/entities/{id}/expenses` and `/entities/{id}/reports/modelo-130` routes and on the shape of `/openapi.json`. Note that `/auth/login` is form-encoded (`username` carries the email), not JSON.
-- **Docs**: `CLAUDE.md` and `ai-docs/roadmap.md` currently say no frontend exists; both need updating once the slice lands, with frontend commands added to `CLAUDE.md`.
+- **Docs**: `AGENTS.md` and `ai-docs/roadmap.md` currently say no frontend exists; both need updating once the slice lands, with frontend commands added to `AGENTS.md`.
 - **Tooling**: requires Node and a current Angular CLI via `npx`; adds `openapi-typescript` and Angular Material as dependencies.
 - **Security**: the `localStorage` token is readable by any XSS; accepted for an invite-only tool with Angular's default template escaping. Tenant isolation remains enforced server-side by `get_owned_entity`; the UI never relies on hiding entities.

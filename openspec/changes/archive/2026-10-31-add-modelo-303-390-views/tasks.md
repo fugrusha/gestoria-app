@@ -32,6 +32,6 @@
 
 ## 6. Docs and final checks
 
-- [x] 6.1 Update `CLAUDE.md` (the frontend screens list and the Reports paragraph, which should mention `total_soportado_base`) and `ai-docs/roadmap.md` (Phase 1 status: Modelo 303/390 views done) and verify no remaining text says those views are missing
+- [x] 6.1 Update `AGENTS.md` (the frontend screens list and the Reports paragraph, which should mention `total_soportado_base`) and `ai-docs/roadmap.md` (Phase 1 status: Modelo 303/390 views done) and verify no remaining text says those views are missing
 - [x] 6.2 Run `npm run build` and `npm test -- --watch=false` in `frontend/` and `pytest` in `backend/`, and verify all pass
 - [x] 6.3 With the backend and frontend running, open both views against an entity with entries in several quarters and verify the figures match the API responses

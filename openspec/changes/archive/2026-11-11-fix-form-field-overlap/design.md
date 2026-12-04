@@ -16,7 +16,7 @@ Unit tests run in jsdom and cannot detect any of this. This repo has no `.mcp.js
 
 **Non-Goals:**
 - A committed Playwright test suite or CI job. The MCP server is for interactive verification.
-- Per-dialog layout rewrites, new components, or abstracting the dialogs (CLAUDE.md says they are deliberately not abstracted).
+- Per-dialog layout rewrites, new components, or abstracting the dialogs (AGENTS.md says they are deliberately not abstracted).
 - Changing translations, field order or the Material version.
 
 ## Decisions
@@ -27,7 +27,7 @@ Unit tests run in jsdom and cannot detect any of this. This repo has no `.mcp.js
 
 **3. Playwright MCP is project-scoped in `.mcp.json`.** `{"mcpServers": {"playwright": {"command": "npx", "args": ["@playwright/mcp@<pinned version>"]}}}`, version pinned like the rest of the repo rather than `@latest`. It is not added to `package.json`: it is a developer tool, and the repo's frontend dependencies are pinned and audited. Browser binaries are installed on first use by the MCP server. *Alternative:* the existing local-scope `@latest` entry in `~/.claude.json` — rejected as the long-term setup, it is not shared with the repo and is unpinned. Claude Code resolves a same-named server local > project > user, so the local entry would shadow `.mcp.json` and the pinned version would never be used; applying this change therefore removes it (`claude mcp remove playwright -s local`) once `.mcp.json` is in place.
 
-**4. Document the verification recipe once**, in `frontend/DESIGN.md` (what "no overlap" means and which widths / schemes / languages to check) and a short pointer in `CLAUDE.md` (the MCP exists; needs `make api` + `make web`; sign-in needs a registered user, so create one through the register screen on the dev database).
+**4. Document the verification recipe once**, in `frontend/DESIGN.md` (what "no overlap" means and which widths / schemes / languages to check) and a short pointer in `AGENTS.md` (the MCP exists; needs `make api` + `make web`; sign-in needs a registered user, so create one through the register screen on the dev database).
 
 **5. Regression protection stays at the level jsdom allows.** One Vitest spec (`core/form-field-defaults.spec.ts`) asserts the setting is in effect: every field of the create gasto dialog (contact picker included) and of the sign-in form renders with dynamic subscript sizing. Layout itself is verified by the browser tool, and the spec/tasks say so rather than pretending jsdom proves it.
 

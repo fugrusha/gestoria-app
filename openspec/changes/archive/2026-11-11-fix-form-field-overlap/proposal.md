@@ -9,7 +9,7 @@ In the create / edit dialogs, a form field that becomes active (focused, touched
 - Find the exact cause by reproducing it in a real browser (leading hypothesis: Material's outline form field reserves a single line of space under the control for the hint or error, so a hint or error that wraps, or a label that floats, spills onto the next row of the two-column `.field-grid`).
 - Fix the layout once, globally, in the shared dialog grid and form-field styling (`frontend/src/styles.scss`), so every create / edit dialog benefits without per-dialog patches. No template or behaviour change per dialog unless the cause turns out to be local to one of them.
 - Add the Playwright MCP server to the project (`.mcp.json`, version pinned, replacing the unpinned local-scope install already on the author's machine) so Claude Code can drive the running app, reproduce the overlap and verify the fix at desktop and phone widths, in both colour schemes and both languages.
-- Document how to use it in `frontend/DESIGN.md` / `CLAUDE.md` (run `make api` and `make web`, then drive `http://localhost:4200`), including that the browser tool checks layout and is not a replacement for the Vitest suite.
+- Document how to use it in `frontend/DESIGN.md` / `AGENTS.md` (run `make api` and `make web`, then drive `http://localhost:4200`), including that the browser tool checks layout and is not a replacement for the Vitest suite.
 
 ## Capabilities
 
@@ -23,6 +23,6 @@ In the create / edit dialogs, a form field that becomes active (focused, touched
 ## Impact
 
 - `frontend/src/styles.scss` (and possibly a dialog's own `.scss`): field-grid and Material form-field spacing.
-- New `.mcp.json` at the repo root; short doc additions in `frontend/DESIGN.md` and `CLAUDE.md`.
+- New `.mcp.json` at the repo root; short doc additions in `frontend/DESIGN.md` and `AGENTS.md`.
 - No backend, API, schema, translation key or dependency change in `package.json`. Playwright runs through `npx @playwright/mcp` and is not a project dependency.
 - Out of scope: a committed Playwright test suite / CI e2e job (a possible follow-up), redesigning the dialogs, changing field order or copy.

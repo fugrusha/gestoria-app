@@ -47,7 +47,7 @@
 
 ## 9. Docs and integration
 
-- [x] 9.1 Update `CLAUDE.md` (the frontend now includes the assets screen, remaining screens are Modelo 303/390; the Reports paragraph notes Modelo 130 includes asset amortization by per-asset method, capped at cost, and that the frontend checks amortization against cost by comparison only) and `ai-docs/roadmap.md` (assets screen no longer missing; amortization now feeds Modelo 130 with the three methods; coefficient tables still deferred). Verify no remaining text calls the assets screen or amortization missing.
+- [x] 9.1 Update `AGENTS.md` (the frontend now includes the assets screen, remaining screens are Modelo 303/390; the Reports paragraph notes Modelo 130 includes asset amortization by per-asset method, capped at cost, and that the frontend checks amortization against cost by comparison only) and `ai-docs/roadmap.md` (assets screen no longer missing; amortization now feeds Modelo 130 with the three methods; coefficient tables still deferred). Verify no remaining text calls the assets screen or amortization missing.
 - [x] 9.2 Run the full backend (`pytest`) and frontend (`npm test -- --watch=false`, `npm run build`) suites and verify they pass.
 - [x] 9.3 Run the app end to end (backend with Postgres, `npm start`): create an asset acquired mid-year with each method, check the Bienes list, then verify the Modelo 130 view's amortizaciones line and gastos deducibles change with the method as the `tax-reports` spec scenarios predict, and that deleting the asset returns the figures to their former values.
 

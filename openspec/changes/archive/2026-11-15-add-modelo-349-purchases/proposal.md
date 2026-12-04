@@ -16,7 +16,7 @@ The data to place a purchase already exists: a gasto has `provider_country`, `pr
 - **BREAKING (API, one client)**: the report's totals become per key (`totales`), because adding purchases to the services total would be meaningless and would break the 303 consistency rule; and a review item stops being income-only (its `income_id`, `invoice_number` and `client_name` become entry-neutral fields plus the key and the source). `schema.ts` is regenerated and the one consumer, the 349 view, is updated in the same change.
 - The 349 view shows a key column that already exists in the table, subtotals per key, review rows for gastos (pointing the user to Gastos or Ingresos), and the scope note now says that goods and rectifications are not included but purchases of services are.
 - Modelo 303 and 390 are untouched. A consistency rule ties the key I total to the 303's reverse-charge gastos figure.
-- Docs: `roadmap.md`, `CLAUDE.md` (the 349 paragraph) and `ai-docs/modelo-349-research.md` (a section for key I with what is and is not verified).
+- Docs: `roadmap.md`, `AGENTS.md` (the 349 paragraph) and `ai-docs/modelo-349-research.md` (a section for key I with what is and is not verified).
 
 ## Capabilities
 

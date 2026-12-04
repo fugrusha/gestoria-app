@@ -34,7 +34,7 @@
 
 ## 6. Docs
 
-- [x] 6.1 Update `CLAUDE.md` (a paragraph beside the libro registro export: the import endpoint, the error/warning split, the matching of rows already present, no undo and what is never read), `frontend/DESIGN.md` if the view adds a component or rule, `ai-docs/libro-registro-research.md` (the reverse mapping, the sample's findings: cents, deductible differences, the serie literal, duplicate receipt number) and `ai-docs/roadmap.md` (move the import out of "Next up" and list "undo an import" and the bienes sheet under Deferred). Verify: a grep for "import" in those files finds no statement that contradicts the code or the specs.
+- [x] 6.1 Update `AGENTS.md` (a paragraph beside the libro registro export: the import endpoint, the error/warning split, the matching of rows already present, no undo and what is never read), `frontend/DESIGN.md` if the view adds a component or rule, `ai-docs/libro-registro-research.md` (the reverse mapping, the sample's findings: cents, deductible differences, the serie literal, duplicate receipt number) and `ai-docs/roadmap.md` (move the import out of "Next up" and list "undo an import" and the bienes sheet under Deferred). Verify: a grep for "import" in those files finds no statement that contradicts the code or the specs.
 
 ## 7. Integration
 

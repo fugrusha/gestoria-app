@@ -21,7 +21,7 @@ list now costs a schema tweak and no data conversion.
 - The dropdowns show the accounts grouped under ContaSimple's headings (60 Compras, 62 Servicios exteriores, ...); the
   headings are not selectable. The gastos and ingresos lists show the code followed by the name, so they sort by code.
 - Spanish and English names for every account and group; the code is always shown.
-- Documentation (`CLAUDE.md`, roadmap) describes the accounts and drops the "ContaSimple codes as list columns" item.
+- Documentation (`AGENTS.md`, roadmap) describes the accounts and drops the "ContaSimple codes as list columns" item.
 
 Out of scope: the account-to-AEAT concept-code table (belongs to the Libro Registro export), importing ContaSimple's
 data, relaxing the required invoice number for incomes that are not invoices (subvenciones, financial income), checks
@@ -56,4 +56,4 @@ None.
   language), the expense, income and contact dialogs and lists, a shared grouped account select.
 - Tests: backend and frontend specs that use the old category values, plus new ones for the income field, the contact
   default and the 68x rule.
-- Docs: `CLAUDE.md`, `ai-docs/roadmap.md`.
+- Docs: `AGENTS.md`, `ai-docs/roadmap.md`.

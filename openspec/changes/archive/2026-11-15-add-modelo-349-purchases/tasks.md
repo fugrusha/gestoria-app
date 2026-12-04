@@ -25,7 +25,7 @@
 
 ## 4. Docs
 
-- [x] 4.1 Update `CLAUDE.md` (the Modelo 349 paragraph: key I rule, per-key totals, neutral review item, services-only assumption, the period by `expense_date`, what is still unverified), `ai-docs/roadmap.md` (remove purchases of services from the 349 follow-ups and the sentence at the Phase 1 status) and the 349 mention in `ai-docs/mission.md` if it says services provided only. Verify: a grep for "key I" and "purchases of services" finds no statement that contradicts the code.
+- [x] 4.1 Update `AGENTS.md` (the Modelo 349 paragraph: key I rule, per-key totals, neutral review item, services-only assumption, the period by `expense_date`, what is still unverified), `ai-docs/roadmap.md` (remove purchases of services from the 349 follow-ups and the sentence at the Phase 1 status) and the 349 mention in `ai-docs/mission.md` if it says services provided only. Verify: a grep for "key I" and "purchases of services" finds no statement that contradicts the code.
 
 ## 5. Integration
 

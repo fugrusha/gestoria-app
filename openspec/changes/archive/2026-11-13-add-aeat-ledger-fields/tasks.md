@@ -34,7 +34,7 @@
 
 ## 7. Documentation and final checks
 
-- [x] 7.1 Update `CLAUDE.md` (the Legal entity paragraph for the two activity fields; a short note on the gasto's invoice number, provider country with the same VAT-prefix rule, and invoice type `F1`/`F2`; the Testing section if a spec now needs another request answered) and `ai-docs/roadmap.md` (record this change and that `add-libro-registro-export` follows); verify by re-reading each paragraph against the code
+- [x] 7.1 Update `AGENTS.md` (the Legal entity paragraph for the two activity fields; a short note on the gasto's invoice number, provider country with the same VAT-prefix rule, and invoice type `F1`/`F2`; the Testing section if a spec now needs another request answered) and `ai-docs/roadmap.md` (record this change and that `add-libro-registro-export` follows); verify by re-reading each paragraph against the code
 - [x] 7.2 Run `make test` and `openspec validate add-aeat-ledger-fields --strict`; verify both succeed
 - [x] 7.3 With `make db`, `make api` and `make web` running on the Postgres container, create a gasto with a number, country IE, type F2 and an EU tax id, edit it to clear the number, set activity code and type on the entity settings page, and reload; verify every value persists or clears as expected and a mismatching VAT prefix is rejected with the message shown
 - [x] 7.4 Check the gasto dialog and the settings page in a browser as `frontend/DESIGN.md` describes (narrow and wide widths, light and dark, Spanish and English); verify the new fields align with the existing grid, nothing overlaps, and the country select and invoice type are keyboard-reachable

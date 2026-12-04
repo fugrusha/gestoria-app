@@ -16,4 +16,4 @@
 
 ## 3. Documentation
 
-- [x] 3.1 Update the Commands section of `CLAUDE.md` and the setup steps of `backend/README.md` and `frontend/README.md` to point to `make help` and the main targets, keeping the manual commands as reference; verify every `make` command written in the docs runs as written
+- [x] 3.1 Update the Commands section of `AGENTS.md` and the setup steps of `backend/README.md` and `frontend/README.md` to point to `make help` and the main targets, keeping the manual commands as reference; verify every `make` command written in the docs runs as written

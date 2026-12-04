@@ -31,5 +31,5 @@ Not changed: the amortization method options and their first-year proration (the
 
 - Backend: `models/asset.py` (new column, unique, with an Alembic migration), `schemas/asset.py` and `schemas/expense.py`, `api/v1/endpoints/assets.py` and `expenses.py`, `services/reports.py` (the 130 gastos query). The 303 and 390 code is untouched.
 - Frontend: the expense dialog and its spec, the asset dialog, list and specs, `assets-data` and `expenses-data`, the regenerated `src/app/api/schema.ts`, and the i18n catalogues (Spanish and English).
-- Docs: the `CLAUDE.md` paragraphs on reports and the `amortizaciones` overlap, and the roadmap status.
+- Docs: the `AGENTS.md` paragraphs on reports and the `amortizaciones` overlap, and the roadmap status.
 - Fiscal basis: `ai-docs/asset-iva-research.md`. Its UNVERIFIED items (private-use tolerance, first-year proration, base in casillas 28/30 for partial deductibility) are not relied on.

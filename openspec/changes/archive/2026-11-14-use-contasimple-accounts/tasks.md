@@ -34,7 +34,7 @@
 ## 7. Documentation and notes
 
 - [x] 7.1 Reword the bienes note (`assets` i18n keys in both catalogues) to name the amortization accounts 680, 681 and 682, and the expense dialog's `expenses.amortize.unavailableCategory` text the same way. Verify the asset and expense specs that read these strings pass.
-- [x] 7.2 Update `CLAUDE.md` (the "Expense categories" and Contacts paragraphs: accounts replace the picklist, income accounts, the 68x rule, no AEAT mapping yet) and `ai-docs/roadmap.md` (drop the "ContaSimple codes as list columns" item, note the accounts and that the AEAT code table belongs to the export). Verify no remaining text in either file refers to the 13 old category names or to the `amortizaciones` category.
+- [x] 7.2 Update `AGENTS.md` (the "Expense categories" and Contacts paragraphs: accounts replace the picklist, income accounts, the 68x rule, no AEAT mapping yet) and `ai-docs/roadmap.md` (drop the "ContaSimple codes as list columns" item, note the accounts and that the AEAT code table belongs to the export). Verify no remaining text in either file refers to the 13 old category names or to the `amortizaciones` category.
 
 ## 8. Integration checks
 

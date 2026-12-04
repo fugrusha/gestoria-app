@@ -11,7 +11,7 @@ The author invoices companies in other EU countries without Spanish IVA. Those s
 - An income belongs to the report when it is non-subject, its client country is an EU member other than Spain, and it has a VAT number with the matching prefix. Incomes that look like they belong but cannot be classified (no country, no VAT number, prefix mismatch) are listed for review instead of being dropped, and an operator whose net total is not positive is flagged.
 - Add a Modelo 349 view to the web app: period selector (year and quarter), the operators table with copy buttons for the values typed into the Sede Electrónica, a review list, and scope and draft notices.
 - Add a client-country input to the income dialog.
-- Add the `/modelo-349` route and navigation link; update `roadmap.md`, `mission.md` and `CLAUDE.md`.
+- Add the `/modelo-349` route and navigation link; update `roadmap.md`, `mission.md` and `AGENTS.md`.
 - Regenerate `frontend/src/app/api/schema.ts`.
 
 ## Capabilities

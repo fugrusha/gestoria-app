@@ -55,5 +55,5 @@ None.
   beside `app/core/categories.py`, and tests.
 - Frontend: regenerated `src/app/api/schema.ts`, `expenses/expense-dialog.*`, `entities/entity-settings.*`, the entity
   and expense types, `core/i18n-es.ts` and `core/i18n-en.ts`, and their specs.
-- Docs: `CLAUDE.md` (expense and entity descriptions) and `ai-docs/roadmap.md`.
+- Docs: `AGENTS.md` (expense and entity descriptions) and `ai-docs/roadmap.md`.
 - No new dependency and no change to the public shape of existing fields.

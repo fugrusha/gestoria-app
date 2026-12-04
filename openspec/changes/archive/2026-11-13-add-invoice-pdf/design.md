@@ -2,7 +2,7 @@
 
 ## Context
 
-`Income.invoice_number` is a `String(50)` with no uniqueness; the income dialog requires it and prefills nothing. `Income` has one `base_amount`, one `description` and computed IVA, IRPF and total; there is no client address or notes. Contacts are copied into a new income, never joined (see CLAUDE.md), and `contact_id` is only a pointer. Entity-scoped routes sit under `/entities/{entity_id}/...` behind `get_owned_entity`. The bearer token is in `localStorage` and added by an interceptor, so the browser cannot fetch a protected PDF with a plain link. Tests run on SQLite without FK enforcement. See proposal.md for scope and `ai-docs/invoice-examples/` for the layouts.
+`Income.invoice_number` is a `String(50)` with no uniqueness; the income dialog requires it and prefills nothing. `Income` has one `base_amount`, one `description` and computed IVA, IRPF and total; there is no client address or notes. Contacts are copied into a new income, never joined (see AGENTS.md), and `contact_id` is only a pointer. Entity-scoped routes sit under `/entities/{entity_id}/...` behind `get_owned_entity`. The bearer token is in `localStorage` and added by an interceptor, so the browser cannot fetch a protected PDF with a plain link. Tests run on SQLite without FK enforcement. See proposal.md for scope and `ai-docs/invoice-examples/` for the layouts.
 
 ## Goals / Non-Goals
 

@@ -30,5 +30,5 @@ Out of scope: the assets screen and the Modelo 303 / 390 views (separate changes
 - **New code** in `frontend/src/app/`: an `incomes/` feature folder (list, dialog, data service), a shared ledger table component and a generic CRUD data service under `core/`, and an `/ingresos` route plus navigation link in `app.routes.ts` and `app.html`.
 - **Refactored code**: `expenses/expense-list.*` and `expenses/expenses-data.ts` are rebuilt on the shared pieces; `humanize` and `OPERATION_LABELS` move to `core/` and the gastos imports follow.
 - **No API or backend changes.** The generated types for incomes (`IncomeRead`, `IncomeCreate`, `IncomeUpdate`) already exist in `src/app/api/schema.ts`.
-- **Docs**: `ai-docs/roadmap.md` Phase 1 status and the frontend paragraph in `CLAUDE.md` are updated to say incomes is in place.
+- **Docs**: `ai-docs/roadmap.md` Phase 1 status and the frontend paragraph in `AGENTS.md` are updated to say incomes is in place.
 - **Risk to existing behavior**: the gastos list is the only existing screen touched. Its 306-line list spec and 137-line data spec are the regression net.

@@ -50,7 +50,7 @@ UI labels assume English with Spanish tax terms kept as-is (Gastos, NIF, Modelo 
 ## 8. Integration and docs
 
 - [x] 8.1 Add a navigation shell linking Gastos and Modelo 130 with guarded routes, and verify a full manual pass: register, create entity, add gastos, view Modelo 130, switch entity, reload, sign out
-- [x] 8.2 Update `CLAUDE.md` (project description, frontend commands, proxy and generated-types notes in Architecture) and `ai-docs/roadmap.md` (Phase 1 status: frontend slice done, remaining screens listed); verify the documented commands run as written
+- [x] 8.2 Update `AGENTS.md` (project description, frontend commands, proxy and generated-types notes in Architecture) and `ai-docs/roadmap.md` (Phase 1 status: frontend slice done, remaining screens listed); verify the documented commands run as written
 - [x] 8.3 Run `openspec validate add-angular-frontend-shell --strict` and the full frontend test suite plus `backend` `pytest`; verify all pass and no backend source files changed (`git diff --stat -- backend/app`)
 
 ## Workflow follow-up

@@ -27,5 +27,5 @@ Run frontend commands from `frontend/`. UI labels follow the gastos screen: Engl
 
 ## 4. Docs and final checks
 
-- [x] 4.1 Update `ai-docs/roadmap.md` Phase 1 status (incomes screen in place; remaining: assets, Modelo 303/390, deployment) and the frontend paragraph in `CLAUDE.md` (incomes feature folder, the shared `LedgerTable` and `CrudData` in `core/`, and the rule that new ledgers are a column config plus a dialog); verify the text matches the code
+- [x] 4.1 Update `ai-docs/roadmap.md` Phase 1 status (incomes screen in place; remaining: assets, Modelo 303/390, deployment) and the frontend paragraph in `AGENTS.md` (incomes feature folder, the shared `LedgerTable` and `CrudData` in `core/`, and the rule that new ledgers are a column config plus a dialog); verify the text matches the code
 - [x] 4.2 Run the full `npm test -- --watch=false` and `npm run build`, confirm no gastos spec was edited (`git diff --stat -- frontend/src/app/expenses/*.spec.ts` shows none, apart from import paths if any), and run `openspec validate add-income-ledger --strict`; verify all pass

@@ -73,7 +73,7 @@ All forms (sign-in, register, create-entity, gasto) use Signal Forms (`form()` a
 
 ## Migration Plan
 
-Additive: a new directory and new docs. No data or backend migration. Rollback is deleting `frontend/` and reverting the doc edits. After the slice lands, update `CLAUDE.md` (project description, frontend commands, architecture note on the proxy and generated types) and `ai-docs/roadmap.md` (Phase 1 status).
+Additive: a new directory and new docs. No data or backend migration. Rollback is deleting `frontend/` and reverting the doc edits. After the slice lands, update `AGENTS.md` (project description, frontend commands, architecture note on the proxy and generated types) and `ai-docs/roadmap.md` (Phase 1 status).
 
 ## Open Questions
 

@@ -42,4 +42,4 @@ See proposal.md for the motivation. Current state that shapes the approach:
 - [`make` on macOS is GNU Make 3.81, older than most documentation] → use only portable syntax: no `.ONESHELL`, no `$(file ...)`, no grouped targets.
 - [Stamp files can say "installed" when they are not, e.g. after deleting `node_modules` partially] → `make clean-deps` (removes `backend/.venv` and `frontend/node_modules`) is provided, and deleting the directory removes its stamp, which forces a reinstall.
 - [Port 5432 already used by another local Postgres] → `make db` fails with Docker's own error; documented in the help text, not worked around.
-- [Docs list the same commands in three places] → the READMEs and `CLAUDE.md` point to `make help` and keep the manual commands as the reference, so a Makefile change does not silently outdate them.
+- [Docs list the same commands in three places] → the READMEs and `AGENTS.md` point to `make help` and keep the manual commands as the reference, so a Makefile change does not silently outdate them.

@@ -3,7 +3,7 @@
 ## 1. Browser tooling
 
 - [x] 1.1 Look up the current `@playwright/mcp` release, add a repo-root `.mcp.json` registering a `playwright` stdio server with that version pinned, then remove the unpinned local-scope entry added on 2026-11-11 (`claude mcp remove playwright -s local`) so it does not shadow the project one. Verify with `claude mcp list` (after approving the project server and restarting or `/mcp`) that `playwright` connects from `.mcp.json`, and that it can open `http://localhost:4200`.
-- [x] 1.2 Add a short "Checking the UI in a browser" note to `frontend/DESIGN.md` (what to run, widths 1280 and 390, both colour schemes, both languages, that it complements and does not replace `make test`) and a one-paragraph pointer in `CLAUDE.md`; verify the commands in the note work as written.
+- [x] 1.2 Add a short "Checking the UI in a browser" note to `frontend/DESIGN.md` (what to run, widths 1280 and 390, both colour schemes, both languages, that it complements and does not replace `make test`) and a one-paragraph pointer in `AGENTS.md`; verify the commands in the note work as written.
 
 ## 2. Reproduce and diagnose
 

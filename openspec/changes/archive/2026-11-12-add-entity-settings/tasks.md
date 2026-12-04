@@ -29,7 +29,7 @@
 
 ## 6. Documentation and final checks
 
-- [x] 6.1 Update `CLAUDE.md` (the multi-tenant paragraph for the new entity fields and the summary and delete behaviour, the frontend feature folders and the `EntityContext` description, the testing note about the dialog's summary request if a spec needs it) and move the entity items out of the "Next up" list in `ai-docs/roadmap.md`; verify by re-reading each paragraph against the code
+- [x] 6.1 Update `AGENTS.md` (the multi-tenant paragraph for the new entity fields and the summary and delete behaviour, the frontend feature folders and the `EntityContext` description, the testing note about the dialog's summary request if a spec needs it) and move the entity items out of the "Next up" list in `ai-docs/roadmap.md`; verify by re-reading each paragraph against the code
 - [x] 6.2 Run `make test` and `openspec validate add-entity-settings --strict`; verify both succeed
 - [x] 6.3 With `make db`, `make api` and `make web` running, delete an entity that has a gasto, an asset linked to it, an income and a contact, on the real Postgres container; verify the delete succeeds, the counts shown in the confirmation matched, and the user lands on the other entity's gastos (SQLite tests cannot show an FK-order failure)
 - [x] 6.4 Check the settings page in a browser as `frontend/DESIGN.md` describes (narrow and wide widths, light and dark, Spanish and English); verify the multi-line address field, the delete dialog and the buttons look right and are keyboard-reachable

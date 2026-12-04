@@ -51,5 +51,5 @@ None.
   forms (`incomes/`, `expenses/`: a seed input beside `income` / `expense`), a date helper for today's local
   date in `core/dates.ts`, both i18n catalogues, and the specs of each.
 - No backend, migration or generated API type changes.
-- Docs: the roadmap item moves out of "Next up" and the CLAUDE.md notes on the ledger form pages gain a
+- Docs: the roadmap item moves out of "Next up" and the AGENTS.md notes on the ledger form pages gain a
   paragraph when the change is archived.

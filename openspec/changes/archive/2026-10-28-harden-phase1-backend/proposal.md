@@ -30,7 +30,7 @@ None. `openspec/specs/` is empty, so both capabilities are new and describe the 
 - **Code**: `app/models/income.py`, `app/models/expense.py` (new classification column), `app/schemas/{income,expense,report}.py`, `app/services/reports.py`, `app/api/v1/endpoints/reports.py` (390 route), `alembic/versions/` (first migration), `tests/`.
 - **API**: breaking changes to the `modelo-130` and `modelo-303` responses; new `modelo-390` route; new optional field on income/expense create and update. No frontend exists, so no consumer breaks.
 - **Data**: none to migrate; no deployed database exists. The initial migration is generated after the model change so there is one migration, not two.
-- **Docs**: update `ai-docs/roadmap.md` status and `CLAUDE.md` Reports notes.
+- **Docs**: update `ai-docs/roadmap.md` status and `AGENTS.md` Reports notes.
 - **Out of scope**: the Angular frontend, the AEAT Libro Registro Excel export, automated amortization coefficient tables, and a stored record of filed 130 payments (prior quarters are computed, not recorded).
 
 ## Assumptions

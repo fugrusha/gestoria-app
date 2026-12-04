@@ -34,7 +34,7 @@
 
 ## 7. Documentation and final checks
 
-- [x] 7.1 Update `CLAUDE.md` (the Reports paragraph, the `amortizaciones` overlap paragraph, the `acquisition_date` meaning and the ledger screens), the roadmap status in `ai-docs/roadmap.md` and the backend README if it lists assets; verify by re-reading each paragraph against the code and that no statement says 303 ignores assets without the link exception
+- [x] 7.1 Update `AGENTS.md` (the Reports paragraph, the `amortizaciones` overlap paragraph, the `acquisition_date` meaning and the ledger screens), the roadmap status in `ai-docs/roadmap.md` and the backend README if it lists assets; verify by re-reading each paragraph against the code and that no statement says 303 ignores assets without the link exception
 - [x] 7.2 Run `make test` and `openspec validate link-asset-to-expense --strict`; verify both succeed
 - [x] 7.3 Start `make api` and `make web` and enter a EUR 1,500 laptop with the toggle: verify Modelo 303 shows base 1500.00 and cuota 315.00 in the invoice quarter, Modelo 130 deducts only the amortization, deleting the gasto is refused, and deleting the asset returns the 1500.00 to Modelo 130 gastos
 

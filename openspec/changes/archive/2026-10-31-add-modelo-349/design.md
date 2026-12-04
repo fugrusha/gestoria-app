@@ -85,7 +85,7 @@ The income dialog gets a select for the country. Its options are a static list o
 - `schema.ts` is regenerated; the request type then carries `client_country` and the dialog sends it only when set, and sends `null` to clear it.
 
 ### D11. Docs
-`roadmap.md` (Phase 1 status and the Modelo 100 / filings-record deferral), `mission.md` (core capabilities), and the Reports and Frontend paragraphs of `CLAUDE.md`. `DESIGN.md` is unchanged unless the operators table needs a new pattern.
+`roadmap.md` (Phase 1 status and the Modelo 100 / filings-record deferral), `mission.md` (core capabilities), and the Reports and Frontend paragraphs of `AGENTS.md`. `DESIGN.md` is unchanged unless the operators table needs a new pattern.
 
 ## Risks / Trade-offs
 

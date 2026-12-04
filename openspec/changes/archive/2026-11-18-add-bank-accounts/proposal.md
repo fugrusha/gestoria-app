@@ -34,5 +34,5 @@ Out of scope: an account balance, the tax reserve flag, currencies, BIC/SWIFT, a
 
 - Backend: new model, schemas and `bank_accounts` endpoint module; `LegalEntity` (column removed, relationship added), `Income` (`payment_iban`), `app/services/invoice_pdf.py`, `app/core/formatting.py`, entity schemas and summary; one Alembic migration with a data step (checked on the Postgres container, since the SQLite tests do not enforce FKs). Tests of entities, invoice PDF and incomes change.
 - Frontend: new `bank-accounts/` feature (data service, list, dialog), route and nav entry, the income form and its i18n keys (both catalogues), entity settings (field and keys removed), the delete-entity dialog and `EntityContext` summary type, regenerated `src/app/api/schema.ts`.
-- Docs: `CLAUDE.md` (legal entity, invoices, ledger screens paragraphs) and the roadmap status.
+- Docs: `AGENTS.md` (legal entity, invoices, ledger screens paragraphs) and the roadmap status.
 - No new dependencies.

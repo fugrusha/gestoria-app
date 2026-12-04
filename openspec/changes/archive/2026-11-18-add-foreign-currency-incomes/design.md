@@ -75,7 +75,7 @@ The answer is `{currency, requested_date, rate_date, rate, source}` with `rate` 
 
 ### 5. Preview endpoint instead of arithmetic in the browser
 
-`GET /exchange-rates/convert?amount=&rate=` returns `{base_amount}` from `convert_to_euros`. It exists only because `CLAUDE.md` forbids arithmetic on money in the browser and a read-only euro base next to the original amount is the information the user needs to check the rate. Amount: at most two decimals; rate: above zero, at most eight. The form debounces and drops stale answers by using an `httpResource` keyed on the typed values. If it turns out to be too much surface, the fallback is to show the euro base only after saving; nothing else depends on it.
+`GET /exchange-rates/convert?amount=&rate=` returns `{base_amount}` from `convert_to_euros`. It exists only because `AGENTS.md` forbids arithmetic on money in the browser and a read-only euro base next to the original amount is the information the user needs to check the rate. Amount: at most two decimals; rate: above zero, at most eight. The form debounces and drops stale answers by using an `httpResource` keyed on the typed values. If it turns out to be too much surface, the fallback is to show the euro base only after saving; nothing else depends on it.
 
 ### 6. The PDF prints the invoice currency, the cuota in euros and the rate
 

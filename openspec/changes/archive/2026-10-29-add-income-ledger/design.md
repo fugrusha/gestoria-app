@@ -70,4 +70,4 @@ Confirm, `remove`, reload and the snackbar on failure are identical across ledge
 
 ## Migration Plan
 
-Additive for incomes; the gastos refactor changes no URLs, data or behavior. Order: extract the shared pieces and move gastos onto them with the gastos specs green, then add incomes, then update `ai-docs/roadmap.md` and `CLAUDE.md`. Rollback is reverting the change; there is no data or backend migration.
+Additive for incomes; the gastos refactor changes no URLs, data or behavior. Order: extract the shared pieces and move gastos onto them with the gastos specs green, then add incomes, then update `ai-docs/roadmap.md` and `AGENTS.md`. Rollback is reverting the change; there is no data or backend migration.

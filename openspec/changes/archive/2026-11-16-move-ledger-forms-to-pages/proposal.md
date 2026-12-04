@@ -54,7 +54,7 @@ protection that a dialog cannot offer.
   `core/crud-data.ts` (`get`); `core/ledger-table.ts` (filter and sort in query params);
   an unsaved-changes guard in `core/`; nav highlighting for `/ingresos/...` and `/gastos/...`; both i18n
   catalogues (page titles; dialog titles go if unused, and `i18n-keys.spec.ts` fails on unused keys);
-  `frontend/DESIGN.md`; `CLAUDE.md` and `ai-docs/roadmap.md` lose the "next up" item.
+  `frontend/DESIGN.md`; `AGENTS.md` and `ai-docs/roadmap.md` lose the "next up" item.
 - Backend: none. Generated API types: none.
 - Not changed: contactos and bienes dialogs, `ConfirmDialog`, the money and date handling, the AEAT and PDF
   outputs.

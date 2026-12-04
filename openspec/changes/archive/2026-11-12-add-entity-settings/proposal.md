@@ -30,6 +30,6 @@ Not changed: the create-entity screen and its fields, the regime fields, NIF for
 
 - Backend: `models/entity.py` (four columns, Alembic migration), `schemas/entity.py`, `api/v1/endpoints/entities.py` (update, summary), tests for entity update, null rejection, summary, and delete with ledger rows present.
 - Frontend: a new `entities/entity-settings` page and its spec, the switcher menu item, `core/entity-context.ts` (update, delete), `app.routes.ts`, the regenerated `src/app/api/schema.ts`, both i18n catalogues, and a Spanish-language spec as the project requires.
-- Docs: the CLAUDE.md frontend and multi-tenant paragraphs, and the roadmap's "Next up" list.
+- Docs: the AGENTS.md frontend and multi-tenant paragraphs, and the roadmap's "Next up" list.
 - Verification the tests cannot give: the test engine is SQLite without FK enforcement, so one delete of an entity that has an asset linked to a gasto must be tried against the Postgres container.
 - Depends on nothing; `add-invoice-pdf` depends on this change for the issuer's address, email, phone and IBAN.
