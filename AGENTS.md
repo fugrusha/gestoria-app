@@ -42,7 +42,10 @@ Run from the repo root; `make help` lists every target.
 - `make clean-deps` removes `backend/.venv` and `frontend/node_modules`
 
 Never prefix commands with `cd`. Use paths relative to the repo root (e.g.
-`frontend/src/...`). The two folders' own commands (Alembic, `npm run gen:api`) are in their `AGENTS.md`.
+`frontend/src/...`). A `cd` followed by relative paths cannot be checked against
+`permissions.blockReadsOutsideWorkingDirectories`, so it triggers a permission prompt;
+a `PreToolUse` hook (`.claude/hooks/block-cd.sh`) rejects it. To read a file use the
+Read tool, not `cat`/`sed`/`head`; for git on a subfolder use `git -C <path>`. The two folders' own commands (Alembic, `npm run gen:api`) are in their `AGENTS.md`.
 
 A Playwright MCP server (`.mcp.json`, version pinned) lets an agent drive the running app in a
 real browser to check layout, which the jsdom tests cannot. It needs `make db`, `make api` and
