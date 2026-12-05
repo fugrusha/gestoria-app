@@ -10,6 +10,7 @@ from app.api.deps import (
     ensure_expense_can_have_asset,
     get_owned_entity,
 )
+from app.core.currencies import Currency, apply_currency_patch, convert_to_euros
 from app.core.eu import vat_matches_country
 from app.database import get_db
 from app.models.asset import Asset
@@ -27,11 +28,15 @@ def create_expense(
     db: Session = Depends(get_db),
 ) -> Expense:
     ensure_contact_in_entity(db, entity, payload.contact_id)
+    values = payload.model_dump(exclude={"asset"})
+    values["currency"] = payload.currency.value
+    if payload.currency is not Currency.EUR:
+        values["base_amount"] = convert_to_euros(payload.original_amount, payload.exchange_rate)
     if payload.asset is not None:
         # Both rows are validated before either is added, so a rejection stores neither.
         ensure_expense_can_have_asset(payload.category, payload.operation_type, payload.deductible_percentage)
-        ensure_asset_cost_valid(payload.base_amount, payload.asset.annual_amortization_amount)
-    expense = Expense(entity_id=entity.id, **payload.model_dump(exclude={"asset"}))
+        ensure_asset_cost_valid(values["base_amount"], payload.asset.annual_amortization_amount)
+    expense = Expense(entity_id=entity.id, **values)
     db.add(expense)
     if payload.asset is not None:
         db.add(
@@ -89,6 +94,11 @@ def update_expense(
             raise HTTPException(
                 status.HTTP_422_UNPROCESSABLE_CONTENT, "provider_tax_id must start with the VAT prefix of provider_country"
             )
+
+    try:
+        apply_currency_patch(expense, changes, resource="expense")
+    except ValueError as error:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(error)) from None
 
     asset = expense.asset
     if asset is not None:

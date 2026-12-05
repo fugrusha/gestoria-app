@@ -75,8 +75,8 @@ user has one number to copy for 02 and 03, and no other figure changed. Not mode
 reduction (casilla 13), negative-result carry-forward (casilla 15), and
 reduced rates for Ceuta/Melilla/La Palma. It is built for a single-activity
 autónomo in estimación directa simplificada; treat output as a draft to check
-before filing. Every report reads an income's euro `base_amount`, so an income in a foreign currency counts by its
-converted base like any other (see **Foreign-currency incomes**); nothing here reads the currency, original amount or rate.
+before filing. Every report reads the income/expense euro `base_amount`, so a foreign-currency entry counts by its
+converted base like any other (see the currency notes below); nothing here reads the currency, original amount or rate.
 
 **Modelo 349** (`compute_modelo_349` in the same module; recapitulative
 statement of intra-EU operations) covers services the entity *provides*
@@ -232,11 +232,36 @@ from the live ECB as 200 with an empty body (checked 2026-11-18, `openspec/chang
 Risks), which is read as "no observations", not as an error. The PDF prints a foreign income in its currency (`Price, USD`,
 `TOTAL, USD`); a taxable one also prints `VAT amount, EUR` (the stored euro cuota, which can differ by a cent from the VAT
 line above it) and `Exchange rate: 1 EUR = 1,0840 USD (ECB reference rate, 14.11.2026)` (`rate entered manually` for a manual
-one, never "Banco de España"); exempt, non-subject and reverse-charge ones print neither line. Not modelled: gastos in a
-foreign currency, a payment date or exchange difference, bank account currency, currency columns in the libro registro;
+one, never "Banco de España"); exempt, non-subject and reverse-charge ones print neither line. Not modelled:
+a payment date or exchange difference, bank account currency, currency columns in the libro registro;
 which ECB day applies before its 16:00 publication, whether the AEAT must be told the ECB rate is used and the quarter-end
 revaluation are open (design Open Questions). See `openspec/changes/add-foreign-currency-incomes/` and
 `ai-docs/foreign-currency-research.md`.
+
+**Expense currency storage** (`Expense`, revision `390acb047696`): the same five snapshot fields and
+precision as incomes: `currency` is a non-null `String(3)` with application/server default EUR;
+`original_amount` is `Numeric(12,2)`, `exchange_rate` `Numeric(18,8)`, plus observation date and
+`ecb`/`manual` source. The four foreign fields are null for EUR, required for USD, the only foreign
+currency. `original_amount` is a **pre-tax service invoice base**, not foreign tax or the bank debit;
+`base_amount` and all existing amount properties remain EUR. The migration changes no amount column.
+Supported scope is initial valuation under ordinary accrual, not goods/customs, foreign-tax accounting,
+payments/spreads, exchange differences or revaluation. Invoice date is only a conversion-date default;
+the applicable devengo needs review (`ai-docs/foreign-currency-research.md`, section 2.4).
+Deploy the additive migration/backend before the matching frontend. Downgrade takes a table lock and
+refuses any non-EUR expense rather than silently dropping provenance. Roll back entry through the
+frontend while retaining the currency-aware backend/columns; do not restore an older backend that can
+edit USD euro bases independently. See `README.md`, **Expense currency migration and rollback**.
+The expense create API accepts either EUR + base or a complete USD snapshot without `base_amount`
+(explicit null currency/base is also 422). `validate_currency_snapshot` and `apply_currency_patch`
+in `core/currencies.py` share income rules without importing endpoints: a numeric amount/rate/currency
+PATCH derives the euro base; description/expense-date/rate-date/source-only PATCH preserves it.
+Switching to EUR clears foreign fields and retains the converted base unless a new one is supplied.
+Conversion and merged validation precede any mutation or nested asset checks; save never asks the
+rate provider. An eligible linked asset's cost follows every derived euro-base change, while annual
+amortization and its start date remain EUR/independent. For example, USD 1000 / 1.0840 gives cost
+922.51 EUR; rate 1.1000 changes it to 909.09 EUR, but rate 4.0000 is rejected atomically when annual
+amortization is 300.00 EUR. Existing taxable/full-deductibility/category restrictions and same-entity
+contact/asset checks still apply; USD changes no authentication or 404 tenancy behavior.
 
 **Libro registro export** (`app/services/libro_registro.py`, `libro_registro_workbook.py`, `app/core/libro_registro.py`,
 `endpoints/libro_registro.py`): the unified libro (AEAT type `T`, IRPF and IVA) of one entity as the Excel file Pre130
@@ -294,3 +319,64 @@ the rows that explain a difference; the cents of a cuota and the deductible amou
 There is no undo and no batch id, hence the screen's advice to import a first migration into a new entity. Read for
 checks only and never stored: Número recepción, activity columns, Bien de inversión. See
 `openspec/changes/add-libro-registro-import/` and section 10 of `ai-docs/libro-registro-research.md`.
+
+**Expense PDF import** (`app/services/expense_pdf/`, `endpoints/expense_import.py`, `schemas/expense_import.py`,
+`app/core/expense_pdf.py`): `POST /entities/{id}/expenses/import-pdf` (multipart `file`, `get_owned_entity`, a plain
+`def`) reads one provider PDF into an **unsaved draft** gasto and stores nothing, not even the file; the
+response is `ExpenseDraft` (`recognized`, `document_kind`, `values`, `fields`, `warnings`). It is pure text, local and
+offline: no OCR, no LLM, no outbound call (a test makes every transport fail), and nothing the document says reaches a
+log. `reader.extract_text` is the only code that touches a PDF (`pypdf`, default mode, a runtime dependency since this
+change, floor `>=6.0` for the FlateDecode decompression limits added after CVE-2025-55197): 5 MiB
+(read as `MAX_BYTES + 1`, 413 above it), 10 pages, about 100,000 characters (read no further, not an error), control
+characters stripped, runs of 5 or more blanks cut to 4 and runs of blank lines to 2 (`parsing.cap_runs`, applied in
+`sanitise` and again at the top of `recognize`, so a layout may rely on at most 4 blanks in a row); errors are `HTTPException(detail={code, message})` with `not_a_pdf`, `too_many_pages`, `no_text`,
+`unreadable` (422) and `too_large` (413), typed in `openapi.json` as `ExpenseImportRejected`. **An encrypted file is
+`unreadable` even with an empty password**, which a real TGSS advice has (open decision, `ai-docs/expense-pdf-research.md`
+section 6). `values` holds the `ExpenseCreate` fields, all optional, money as strings, no `asset`, no `exchange_rate*`;
+`fields` has **every** field name with a state (`found`, `suggested`, `missing`, `warning`) and an optional warning code
+(a `missing` field can still carry one: `unsupported_currency`, `total_only`); `warnings` carry a stable `code`, the
+English `message` is only a fallback because the client translates by code, and `total` (a two-decimal string) with
+`currency` (`EUR` or `USD`) are optional and set only on `total_only`, `amounts_do_not_add_up` and a notice's
+`not_an_invoice` when a total was read, so the screen can show the amount the message mentions. Precedence per field (`draft.py`): the
+document, then the matched contacto's default, then the recognizer's constant, then `missing`; **category and deductible
+percentage come from a contacto only**, never from a recognizer. A provider recognizer returns the printed legal name as a
+`found` `provider_name` (`LayoutRecognizer.name_pattern`) and keeps the same fixed name in `constants` for contacto
+matching; the country stays `suggested` (design decision 4; the delta spec's scenario says `found`, which the code does not
+do). After the precedence, a `provider_country` that fails `vat_matches_country` against the draft's tax id (an `EU` OSS
+number with the `IE` constant, a marketplace address country) is dropped to `missing` and the tax id kept, so a completed
+draft always passes `ExpenseCreate` (a round-trip test over every recognizer fixture pins it). The contacto is matched only inside the entity (query by
+`entity_id`), by normalised tax id (`normalise_tax_id`: case, spaces, hyphens, dots, EU VAT prefix, `EL` included) or, for
+a document with no provider tax id, by the recognizer's fixed provider name, case-insensitive; zero or several matches
+link nothing. A recognizer's `constants` may carry any draft field (Sanitas's CIF): it shows as `suggested`, and a
+`provider_tax_id` constant is not read as printed, so a name match still applies. The entity's own tax id is never the
+provider's, and an issued invoice (`issued_invoice_own_layout`, `issued_invoice_template`, matched only when the entity's
+id follows the issuer label) returns the `issued_invoice` warning with every field `missing` and no contacto match.
+Amounts go through `amounts.amount_fields`: base + IVA against the total within ±0.02 (printed values kept, a larger gap is
+`amounts_do_not_add_up`), a total with no split is `total_only` and never a derived base, USD returns `currency` and the
+pre-tax `original_amount` with no euro figure, any other currency is `unsupported_currency`, a lone `1,234` is read as
+thousands with `ambiguous_amount`, an amount over 10 integer digits (the `Numeric(12,2)` columns) is refused as missing and
+never raises. A printed 0 % rate counts as a zero IVA amount so the check runs. `registry.recognize` never raises: a
+recognizer that fails is skipped, and if the generic reader fails too the answer is an empty `unknown` document. Reverse charge is read
+from either wording (`Reverse charge applies`, `Tax to be paid on reverse charge basis`). A **notice** is a payment notice
+or a bank advice (Sanitas, TGSS in the CaixaBank and Santander layouts): no base, no invoice number, `iva_rate` suggested 0,
+warnings `not_an_invoice` and `total_only`, a suggested operation type (TGSS `non_subject`, Sanitas `exempt`: the owner's
+accounting judgement, not in the delta spec, which leaves it to the contacto or `missing`; a contacto's default and a
+printed value still win), and a bank's name or tax id is never the provider.
+**Adding a recognizer**: a module in `app/services/expense_pdf/` with a `LayoutRecognizer` subclass (`id`, `constants`, a
+`fingerprint` regex, `read`), built with `invoice_document` (or `not_an_invoice`), then one instance appended to
+`ISSUED_INVOICE_DETECTORS`, `PROVIDER_RECOGNIZERS` or `NOTICE_RECOGNIZERS` in `registry.py` (tried in that order, then
+`generic`); the endpoint and the form do not change. The fingerprint is the provider's own legal name anchored at the start
+of a line (the marketplace layout is the one layout fingerprint and is last), never a phrase a customer's data could
+contain; write the labels to tolerate amount-before-label and label-row-then-value-row; a recognizer that raises is skipped
+and logged by id and exception class only, falling to the next and then `generic`. Regexes need no adjacent optional blank
+runs and no lazy amount patterns (a long run of spaces after a label took minutes before the rewrite), and the issued
+detectors find the closing label once and slice. `tests/test_expense_pdf_hostile.py` parametrizes over
+`ordered_recognizers()` with 100,000-character hostile shapes and a 2 s bound, so a new recognizer needs a `HEADERS`
+entry there and a round-trip fixture in `tests/test_expense_pdf_roundtrip.py`. **Fixtures are synthetic**
+(invented names, tax ids and amounts that copy a real layout): the real samples in `ai-docs/invoice-examples/` hold the
+owner's identifiers and are never copied into tests, docs or the repo. **Known gap**: an issued invoice in a layout
+neither detector knows is not detected, and the generic reader then takes the client's tax id (the only other one on the
+page) as the provider's and can link the client's contacto (the design says the provider tax id would be missing; it is
+not). Not modelled: scans and OCR, any AI step,
+storing the PDF as a justificante, issued invoices as ingresos, bulk upload, duplicate detection. See
+`openspec/changes/add-expense-pdf-import/` and `ai-docs/expense-pdf-research.md`.

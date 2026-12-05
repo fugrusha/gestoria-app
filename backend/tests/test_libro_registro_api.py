@@ -461,3 +461,52 @@ def test_a_foreign_currency_income_is_a_row_in_euros_and_the_file_has_no_currenc
     headers_text = " ".join(str(cell.value or "") for row in sheet.iter_rows(min_row=1, max_row=2) for cell in row)
     assert "USD" not in headers_text and "divisa" not in headers_text.lower() and "cambio" not in headers_text.lower()
     assert sheet.max_row == 3
+
+
+def test_usd_expenses_and_capitalized_services_reconcile_in_euros_and_ignore_later_lookups(setup):
+    from app.api.deps import get_rate_provider
+    from app.main import app
+    from app.services.libro_registro_workbook import EXPENSE_COLUMNS
+    from tests.test_exchange_rates_api import FakeProvider
+    from tests.test_expense_currencies import USD_EXPENSE
+
+    client, headers, entity = setup
+    for number, extra in (
+        ("USD-current", {"deductible_percentage": "50"}),
+        ("USD-capital", {"asset": {"annual_amortization_amount": "300.00", "acquisition_date": "2026-01-01"}}),
+    ):
+        response = client.post(
+            f"/api/v1/entities/{entity}/expenses",
+            headers=headers,
+            json={
+                **USD_EXPENSE, "expense_date": "2026-02-10", "invoice_number": number,
+                "provider_country": "ES", "provider_tax_id": "A58818501", **extra,
+            },
+        )
+        assert response.status_code == 201, response.text
+    _expense(client, headers, entity, base="9.09")
+    _reconciles(client, headers, entity)
+    sheet = _workbook(_file(client, headers, entity))["RECIBIDAS_GASTOS"]
+    columns = {column.field: index for index, column in enumerate(EXPENSE_COLUMNS, 1) if isinstance(column.field, str)}
+    for field, expected in (("base_imponible", 922.51), ("cuota_soportada", 193.73), ("cuota_deducible", 96.87), ("gasto_deducible", 461.26)):
+        cell = sheet.cell(3, columns[field])
+        assert cell.data_type == "n" and cell.value == expected
+    assert sheet.max_column == len(EXPENSE_COLUMNS)
+    headers_text = " ".join(str(cell.value or "") for row in sheet.iter_rows(min_row=1, max_row=2) for cell in row)
+    assert all(word not in headers_text.lower() for word in ("usd", "divisa", "cambio"))
+    assert _preview(client, headers, entity)["gastos_deducibles"] == "545.35"
+
+    before = _snapshot(client, headers, entity)
+    before_preview = _preview(client, headers, entity)
+    before_cells = _cells(_file(client, headers, entity))
+    fake = FakeProvider()
+    app.dependency_overrides[get_rate_provider] = lambda: fake
+    other = auth_headers(client, email="cache-user@example.com")
+    lookup = client.get(
+        "/api/v1/exchange-rates", headers=other, params={"currency": "USD", "date": "2026-11-13"}
+    )
+    assert lookup.status_code == 200 and fake.calls == 1
+    assert lookup.json()["rate"] != "1.0840"
+    assert _snapshot(client, headers, entity) == before
+    assert _preview(client, headers, entity) == before_preview
+    assert _cells(_file(client, headers, entity)) == before_cells

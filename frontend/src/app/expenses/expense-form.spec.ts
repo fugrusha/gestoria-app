@@ -19,6 +19,11 @@ import { LOCALE_KEY } from '../core/storage-keys';
 beforeEach(() => localStorage.setItem(LOCALE_KEY, 'en'));
 
 const saved: Expense = {
+  currency: 'EUR',
+  original_amount: null,
+  exchange_rate: null,
+  exchange_rate_date: null,
+  exchange_rate_source: null,
   id: 'x1',
   entity_id: 'e1',
   category: '621',

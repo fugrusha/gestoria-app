@@ -31,7 +31,9 @@ is strictly isolated — no cross-user sharing, no shared "team" views.
    Libro Registro Excel template for the Pre303/Pre130 import assistant.
 3. **Frictionless capture** — send a photo or PDF of an invoice/receipt via
    Telegram; the data is extracted automatically and turned into a draft
-   ledger entry for confirmation.
+   ledger entry for confirmation. A first step already exists in the web app:
+   uploading a provider's PDF prefills a new gasto from its text layer, locally,
+   for the user to review.
 4. **AI assistant** — a RAG-based assistant, grounded in official AEAT and
    TGSS documentation, that answers questions about the user's own data and
    general tax/social-security topics. Strictly informational and

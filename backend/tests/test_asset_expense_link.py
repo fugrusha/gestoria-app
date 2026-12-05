@@ -1,6 +1,7 @@
 import pytest
 
 from tests.helpers import auth_headers, create_entity
+from tests.test_expense_currencies import USD_EXPENSE
 
 LAPTOP = {
     "category": "6293",
@@ -611,3 +612,100 @@ def test_gasto_created_with_its_asset_keeps_the_new_fields(ctx):
     assert expense["invoice_type"] == "F2"
     assert expense["asset_id"] is not None
     assert len(_get(ctx, _assets(entity_id))) == 1
+
+
+# --- USD capitalized services: every asset amount remains EUR ---
+
+
+def _usd_service(ctx, **overrides):
+    client, headers, entity = ctx
+    response = client.post(_expenses(entity), json={**USD_EXPENSE, **overrides}, headers=headers)
+    assert response.status_code == 201, response.text
+    return response.json()
+
+
+def test_usd_service_and_asset_are_created_with_converted_cost(ctx):
+    expense = _usd_service(ctx, asset={"annual_amortization_amount": "300.00", "acquisition_date": "2026-11-20"})
+    asset = _get(ctx, _assets(ctx[2]))[0]
+    assert asset["id"] == expense["asset_id"]
+    assert expense["base_amount"] == asset["acquisition_cost"] == "922.51"
+    assert asset["annual_amortization_amount"] == "300.00"
+    assert asset["acquisition_date"] == "2026-11-20"
+
+
+@pytest.mark.parametrize(
+    "overrides",
+    [
+        {"asset": {"annual_amortization_amount": "950.00"}},
+        {"asset": {"annual_amortization_amount": "300.00"}, "exchange_rate": None},
+        {"asset": {"annual_amortization_amount": "300.00"}, "operation_type": "reverse_charge"},
+        {"asset": {"annual_amortization_amount": "300.00"}, "category": "681"},
+        {"asset": {"annual_amortization_amount": "300.00"}, "deductible_percentage": "50"},
+    ],
+)
+def test_invalid_combined_usd_create_stores_neither_row(ctx, overrides):
+    client, headers, entity = ctx
+    response = client.post(_expenses(entity), json={**USD_EXPENSE, **overrides}, headers=headers)
+    assert response.status_code == 422
+    assert _get(ctx, _expenses(entity)) == _get(ctx, _assets(entity)) == []
+
+
+def test_existing_asset_can_link_to_usd_service_using_its_euro_base(ctx):
+    client, headers, entity = ctx
+    expense = _usd_service(ctx)
+    asset = client.post(_assets(entity), json={**ASSET, "acquisition_cost": "1500.00"}, headers=headers).json()
+    linked = client.patch(_assets(entity, f"/{asset['id']}"), json={"expense_id": expense["id"]}, headers=headers)
+    assert linked.status_code == 200
+    assert linked.json()["acquisition_cost"] == "922.51"
+    assert linked.json()["annual_amortization_amount"] == "300.00"
+    assert linked.json()["acquisition_date"] == ASSET["acquisition_date"]
+
+
+@pytest.mark.parametrize(
+    ("changes", "cost"),
+    [
+        ({"exchange_rate": "1.1000"}, "909.09"),
+        ({"original_amount": "2000.00"}, "1845.02"),
+        ({"currency": "EUR"}, "922.51"),
+        ({"currency": "EUR", "base_amount": "900.00"}, "900.00"),
+        ({"expense_date": "2026-12-01"}, "922.51"),
+        ({"exchange_rate_date": "2026-11-12"}, "922.51"),
+        ({"exchange_rate_source": "manual"}, "922.51"),
+        ({"description": "Revised service"}, "922.51"),
+    ],
+)
+def test_usd_asset_cost_follows_numeric_edits_only_and_keeps_annual_and_start_date(ctx, changes, cost):
+    client, headers, entity = ctx
+    expense = _usd_service(ctx, asset={"annual_amortization_amount": "300.00", "acquisition_date": "2026-11-20"})
+    response = client.patch(_expenses(entity, f"/{expense['id']}"), json=changes, headers=headers)
+    assert response.status_code == 200
+    asset = _get(ctx, _assets(entity, f"/{expense['asset_id']}"))
+    assert response.json()["base_amount"] == asset["acquisition_cost"] == cost
+    assert asset["annual_amortization_amount"] == "300.00"
+    assert asset["acquisition_date"] == "2026-11-20"
+
+
+def test_eur_linked_expense_can_be_switched_to_usd(ctx):
+    client, headers, entity = ctx
+    expense = _expense(ctx)
+    asset = _link(ctx, expense["id"]).json()
+    snapshot = {key: value for key, value in USD_EXPENSE.items() if key.startswith("exchange_") or key in ("currency", "original_amount")}
+    response = client.patch(_expenses(entity, f"/{expense['id']}"), json=snapshot, headers=headers)
+    assert response.status_code == 200
+    assert response.json()["base_amount"] == "922.51"
+    assert _get(ctx, _assets(entity, f"/{asset['id']}"))["acquisition_cost"] == "922.51"
+
+
+@pytest.mark.parametrize("changes", [{"exchange_rate": "4.0000"}, {"original_amount": "200.00"}, {"currency": "EUR", "base_amount": "200.00"}])
+def test_usd_edit_rejected_below_annual_amortization_rolls_back_both_complete_rows(ctx, changes):
+    client, headers, entity = ctx
+    expense = _usd_service(ctx, asset={"annual_amortization_amount": "300.00"})
+    asset = _get(ctx, _assets(entity, f"/{expense['asset_id']}"))
+    response = client.patch(
+        _expenses(entity, f"/{expense['id']}"),
+        json={**changes, "description": "Must not persist", "expense_date": "2026-12-01"},
+        headers=headers,
+    )
+    assert response.status_code == 422
+    assert _get(ctx, _expenses(entity, f"/{expense['id']}")) == expense
+    assert _get(ctx, _assets(entity, f"/{asset['id']}")) == asset

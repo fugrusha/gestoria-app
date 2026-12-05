@@ -26,18 +26,18 @@ The system SHALL show the selected entity's gastos in a list with date, provider
 - **THEN** the screen shows an error and does not present an empty list as if there were no data
 
 ### Requirement: Gastos can be created
-The system SHALL let the user create a gasto with category, provider name, optional provider tax id and description, date, base amount, IVA rate, deductible percentage and operation type, and SHALL show the stored result in the list.
+The system SHALL let the user create a gasto with category, provider name, optional provider tax id and description, date, currency, a euro base or a complete foreign-currency amount and rate snapshot, IVA rate, deductible percentage and operation type, and SHALL show the stored result in the list.
 
 #### Scenario: Create with required fields
-- **WHEN** the user fills category, provider, date and base amount and submits
-- **THEN** the gasto is created with the backend's defaults for IVA rate, deductible percentage and operation type, and appears in the list with computed amounts
+- **WHEN** the user fills category, provider, date and euro base amount and submits
+- **THEN** the gasto is created in EUR with the backend's defaults for IVA rate, deductible percentage and operation type, and appears in the list with computed amounts
 
 #### Scenario: Create with all fields
 - **WHEN** the user also sets IVA rate 10, deductible percentage 50 and operation type taxable
 - **THEN** the created gasto is stored with those values and the list shows the backend's computed amounts
 
 #### Scenario: Missing required input
-- **WHEN** the user submits without a category, provider, date or base amount
+- **WHEN** the user submits without a category, provider, date or the amount fields required for the selected currency
 - **THEN** the form is not submitted and indicates which fields are missing
 
 #### Scenario: Backend rejects the data
@@ -307,7 +307,7 @@ The system SHALL show every gasto account and every group heading with its Conta
 - **THEN** every account and heading shows an English name after its code, and no raw translation key appears
 
 ### Requirement: A copied gasto starts with the source's values, today's date and no invoice number
-The system SHALL prefill a copied gasto with the source's provider name, tax id and country, invoice type, description, category, base amount, IVA rate, deductible percentage and operation type, with the date set to today's local date, and SHALL leave the provider's invoice number empty.
+The system SHALL prefill a copied gasto with the source's provider name, tax id and country, invoice type, description, category, euro base or foreign currency and original amount, IVA rate, deductible percentage and operation type. The date SHALL be today's local date and the provider invoice number SHALL be empty. A foreign copy SHALL obtain a fresh rate rather than copying the old rate, its date or converted base.
 
 #### Scenario: Values copied
 - **WHEN** the user copies a gasto from provider Telefónica with base 60.00, IVA 21 %, category 629 and invoice type F1
@@ -324,6 +324,14 @@ The system SHALL prefill a copied gasto with the source's provider name, tax id 
 #### Scenario: Partly deductible source
 - **WHEN** the user copies a gasto with a deductible percentage of 50
 - **THEN** the copy shows 50 and its IVA soportado is computed by the backend as for any gasto
+
+#### Scenario: USD source
+- **WHEN** the user copies a USD gasto with original amount 1000.00 and rate 1.0840
+- **THEN** the copy shows USD and original amount 1000.00, requests a rate for today's date and does not reuse the source's rate or converted base
+
+#### Scenario: Manual source does not make the copy manual
+- **WHEN** the source of a USD copy had a manually entered rate
+- **THEN** the copy requests an ECB rate for its new date and has source ecb unless the user types a new rate
 
 ### Requirement: A copied gasto starts without amortization
 The system SHALL start a copied gasto with the amortized choice off, whatever the source had, SHALL offer the choice on the same terms as on any create page (only while the gasto is taxable, fully deductible and outside the amortization accounts), and SHALL NOT copy the source's asset or its amortization figures.
@@ -361,3 +369,258 @@ The system SHALL check a copied gasto as it checks a new one, blocking the save 
 #### Scenario: Country and tax id disagree
 - **WHEN** the user changes the copied country to an EU country whose VAT prefix the tax id does not start with, and saves
 - **THEN** the backend rejects it, the page stays with the input intact and the rejection is shown
+
+### Requirement: A gasto can be entered in USD
+The system SHALL offer EUR and USD on create and edit, defaulting to EUR. For USD it SHALL replace the editable euro base with an original pre-tax base in USD, an exchange rate, rate date, read-only source and read-only euro base. It SHALL send a complete currency snapshot and no base amount for USD, and a base amount for EUR. Lists SHALL continue to show euro amounts.
+
+#### Scenario: Euro form unchanged
+- **WHEN** a new gasto form opens
+- **THEN** currency is EUR, the euro base field is shown and the foreign-currency fields are hidden
+
+#### Scenario: USD fields and units
+- **WHEN** the user chooses USD
+- **THEN** the original amount is labelled as the base before tax in USD, the rate direction is shown as USD per 1 EUR, and the converted base is explicitly labelled EUR
+
+#### Scenario: Save USD
+- **WHEN** a USD gasto with original amount 1000.00 and rate 1.0840 is saved
+- **THEN** the request sends those values as decimal strings with currency USD, observation date and source, sends no base amount, and the list shows the saved euro figures
+
+#### Scenario: Missing or invalid original base
+- **WHEN** a USD form has an empty, zero, negative or malformed original amount, or one with more than two decimals
+- **THEN** the form indicates the error and submits nothing
+
+#### Scenario: Switch an existing USD gasto to EUR
+- **WHEN** the user chooses EUR on an existing USD gasto, supplies a valid euro base and saves
+- **THEN** the request explicitly sends currency EUR and that base, without non-null foreign-currency fields
+
+#### Scenario: Currency does not decide tax treatment
+- **WHEN** the user changes between EUR and USD
+- **THEN** the provider country, IVA operation type, IVA rate and deductible percentage are not automatically replaced
+
+### Requirement: The gasto rate can be looked up and overridden
+For a new USD gasto the system SHALL look up the rate for an editable rate date that follows the expense date until edited. It SHALL show the observation date, including previous-working-day fallback. A typed rate SHALL have source manual and SHALL NOT be overwritten by lookups. A USD expense opened for editing SHALL retain its snapshot until the user changes currency, rate or rate date.
+
+#### Scenario: Initial lookup
+- **WHEN** the user chooses USD with an expense date selected and has not typed a rate or rate date
+- **THEN** the rate date follows the expense date and the ECB lookup fills the rate and source
+
+#### Scenario: Expense date follows until overridden
+- **WHEN** the user changes the expense date on a new USD gasto
+- **THEN** the rate date follows unless the rate date itself was edited, and a new lookup runs only if the resulting lookup date changes and the rate has not been entered manually
+
+#### Scenario: Separate rate date
+- **WHEN** the user sets a separate rate date and later changes the expense date
+- **THEN** the rate date stays as entered
+
+#### Scenario: Observation differs from requested date
+- **WHEN** the lookup for a Saturday returns Friday's rate
+- **THEN** the form explains the fallback and sends Friday as the stored exchange rate date
+
+#### Scenario: Stored snapshot
+- **WHEN** a stored USD gasto is opened for editing, or its description or expense date alone is changed
+- **THEN** its stored rate, observation date and source stay unchanged and no ECB lookup runs
+
+#### Scenario: Stored ECB rate explicitly refreshed
+- **WHEN** the user changes the rate date of a stored USD gasto whose rate has not been manually entered
+- **THEN** the form looks up the rate for that date and uses the returned observation date
+
+#### Scenario: Manual override and precision
+- **WHEN** the user types rate 1,08475 or 1.08475
+- **THEN** it is sent as "1.08475" with source manual, all significant digits are kept, and a later date change does not overwrite it
+
+#### Scenario: Manual rate must be valid
+- **WHEN** the typed rate is empty, zero, negative, malformed or has more than eight decimals
+- **THEN** the form shows the field error and submits nothing
+
+#### Scenario: Late lookup cannot overwrite a manual rate
+- **WHEN** the user types a rate while an earlier lookup is pending
+- **THEN** the eventual lookup answer does not replace the typed rate, source or manually chosen date
+
+### Requirement: Lookup failures allow a manual rate on a gasto
+The system SHALL distinguish no available rate from an unavailable lookup service, clear a superseded automatic rate while loading or after failure, and leave the rate editable. Saving a valid manual snapshot SHALL NOT require a successful ECB lookup.
+
+#### Scenario: No rate
+- **WHEN** the lookup answers 404
+- **THEN** the form says no rate was found and asks for a manual rate
+
+#### Scenario: Lookup unavailable
+- **WHEN** the lookup fails with 502
+- **THEN** the form says the rate could not be fetched and leaves the automatic rate empty
+
+#### Scenario: Previous rate cannot linger
+- **WHEN** the user changes a lookup date and the new request is pending or fails
+- **THEN** the old automatic rate and its euro preview are not shown as valid for the new date
+
+#### Scenario: Save after failure
+- **WHEN** the user enters a valid manual rate and completes the form after a failed lookup
+- **THEN** the gasto can be saved with source manual
+
+#### Scenario: Retry by date change
+- **WHEN** the user changes the rate date after a failed automatic lookup without typing a rate
+- **THEN** the form attempts the lookup for the new date
+
+### Requirement: A USD gasto previews the backend's euro base
+The system SHALL display the backend conversion of the current original amount and rate, without arithmetic on money in the browser. It SHALL show no current preview while the inputs are invalid or the current conversion is pending or failed, and SHALL NOT use a stale conversion for display or validation.
+
+#### Scenario: Exact preview
+- **WHEN** the current amount is 1000.00 and rate is 1.0840 and the backend conversion answers
+- **THEN** the euro base displays 922.51 using the selected locale
+
+#### Scenario: Invalid or incomplete input
+- **WHEN** the amount or rate is missing or invalid
+- **THEN** no euro preview is shown and no conversion is requested
+
+#### Scenario: Latest input only
+- **WHEN** the amount or rate changes while an earlier conversion is pending
+- **THEN** only the answer for the current inputs is displayed or used for amortization validation
+
+#### Scenario: Conversion failure without amortization
+- **WHEN** a preview fails but the USD snapshot is valid and no new asset is requested
+- **THEN** no euro preview is shown and the form can still submit the snapshot for authoritative conversion on save
+
+### Requirement: USD amortization is compared against the converted euro base
+The system SHALL keep the existing asset eligibility rules for USD gastos and SHALL label annual amortization in EUR. It SHALL compare annual amortization with the current converted euro base, never with the USD amount. When creating an amortized USD gasto it SHALL block submission until a current conversion is available and the annual amount does not exceed it.
+
+#### Scenario: Annual amount above converted cost
+- **WHEN** an eligible amortized USD gasto has original amount 1000.00, converted base 922.51 and annual amortization 950.00 EUR
+- **THEN** the form shows that amortization exceeds cost and submits nothing
+
+#### Scenario: Annual amount within converted cost
+- **WHEN** that gasto has annual amortization 300.00 EUR
+- **THEN** the form sends the USD snapshot with annual amortization "300.00", not converted from USD
+
+#### Scenario: Conversion not available
+- **WHEN** an amortized USD gasto has a conversion pending, failed or invalidated by an input change
+- **THEN** the form explains that the euro cost must be available to validate amortization and does not submit
+
+#### Scenario: Existing linked asset
+- **WHEN** a linked USD gasto is edited and the backend rejects a new rate because the resulting euro cost is below its annual amortization
+- **THEN** the form keeps the input, shows the rejection and does not report a successful save
+
+### Requirement: USD gasto guidance states the supported scope
+For USD gastos the system SHALL state that conversion is for service invoice bases at the applicable devengo date, not the bank debit date; the invoice date is only a default. It SHALL show the source and user-review caveat, and explain that foreign taxes, goods/customs and payment exchange differences are not handled. Wording SHALL NOT present the existing reverse-charge figures as a complete self-assessment.
+
+#### Scenario: ECB source guidance
+- **WHEN** a USD gasto uses an ECB rate
+- **THEN** the form identifies it as an ECB reference rate published for information purposes only and labels the figures as drafts to check
+
+#### Scenario: Manual source guidance
+- **WHEN** a rate is typed
+- **THEN** the source says manual and the form states that the user is responsible for the chosen rate
+
+#### Scenario: Service scope visible
+- **WHEN** USD is selected
+- **THEN** visible guidance distinguishes the original service base from tax and the payment amount, and states the unsupported foreign-tax, goods/customs and exchange-difference cases
+
+### Requirement: USD gasto fields participate in unsaved changes and localization
+The system SHALL count user changes to currency, original amount, rate and rate date as unsaved changes, but SHALL NOT count automatic lookup or preview results as user changes. All added labels, errors and guidance SHALL be available in Spanish and English, with locale-aware display and decimal strings in requests.
+
+#### Scenario: User changes a USD field
+- **WHEN** the user changes a currency field and attempts to leave without saving
+- **THEN** the existing unsaved-changes confirmation is shown
+
+#### Scenario: Untouched USD copy
+- **WHEN** the user opens a USD copy and leaves after automatic lookup and conversion without changing anything
+- **THEN** leaving does not require confirmation
+
+#### Scenario: Spanish and English
+- **WHEN** the form is used in either supported language
+- **THEN** all new wording is translated, amounts and rates follow that locale for display, and requests keep dot-decimal strings
+
+### Requirement: A gasto can be prefilled from a provider's PDF on the create page
+The system SHALL offer, on the create gasto page only, an action to choose a PDF, SHALL send it to the selected entity's PDF import and SHALL fill the form from the draft it receives, and SHALL NOT save anything until the user submits the form.
+
+#### Scenario: Import fills the form
+- **WHEN** the user chooses a PDF and the backend answers a draft with a provider, a date, a base amount and an IVA rate
+- **THEN** the form shows those values, editable, and no gasto has been created
+
+#### Scenario: Saved through the ordinary flow
+- **WHEN** the user reviews an imported draft, corrects a field and saves
+- **THEN** the gasto is created by the same request and validation as one typed by hand, with the corrected value
+
+#### Scenario: Not offered when editing
+- **WHEN** the user opens an existing gasto for editing
+- **THEN** no PDF import action is shown
+
+#### Scenario: Entity switched
+- **WHEN** the user switches the selected entity while an import is in progress
+- **THEN** the draft is not applied to the form of the other entity
+
+### Requirement: Each imported field shows how it was obtained
+The system SHALL mark every field of an imported draft as read from the document, suggested, to be filled in, or to be checked with the reason, in a way that does not depend on colour alone, SHALL list the draft's warnings above the form, and SHALL clear a field's mark when the user edits it.
+
+#### Scenario: Missing field marked
+- **WHEN** the draft has no category
+- **THEN** the category field is marked as to be filled in and the form cannot be submitted until it is chosen, as for any gasto
+
+#### Scenario: Warning shown with its reason
+- **WHEN** the draft marks the amounts `warning` because base and IVA do not add up to the total
+- **THEN** the amount fields are marked and the reason is shown next to them
+
+#### Scenario: Warning states the total
+- **WHEN** the draft warns that the document only states a total and the warning carries that total and its currency
+- **THEN** the warning text, in the selected language, shows that amount formatted for it (88,56 € in Spanish, €88.56 in English)
+
+#### Scenario: Mark cleared on edit
+- **WHEN** the user edits a field marked as suggested
+- **THEN** the mark on that field disappears
+
+#### Scenario: Provider recognised
+- **WHEN** the draft names a recognised provider
+- **THEN** the page tells the user which provider's layout was read, and for an unrecognised one says that only the unambiguous fields were filled
+
+### Requirement: An import keeps what the user already typed unless they agree
+The system SHALL ask for confirmation before an import replaces fields the user has already changed, SHALL fill only the fields the draft has a value for, and SHALL leave the others as they were.
+
+#### Scenario: Form untouched
+- **WHEN** the user imports a PDF into an untouched form
+- **THEN** the draft's fields are filled without a question
+
+#### Scenario: Typed input present
+- **WHEN** the user has typed a description and then imports a PDF
+- **THEN** the page asks before replacing, and cancelling leaves every field as it was
+
+#### Scenario: Missing fields keep their value
+- **WHEN** the draft has no description and the user had typed one and agreed to the import
+- **THEN** the typed description is kept
+
+#### Scenario: Import leaves unsaved changes
+- **WHEN** a draft has been applied and the user navigates away without saving
+- **THEN** the page asks "Leave without saving?" as for any other unsaved input
+
+### Requirement: An imported foreign-currency draft goes through the rate lookup
+The system SHALL, for a draft in USD, select that currency and show the original amount, SHALL request the euro reference rate for the draft's date as for a gasto typed in USD, and SHALL NOT show or send a euro base typed from the document.
+
+#### Scenario: USD invoice imported
+- **WHEN** the draft has currency USD, original amount 20.00 and a date
+- **THEN** the form is in USD with 20.00 as the original amount, the rate lookup runs for that date and the euro amount is the backend's preview
+
+#### Scenario: No rate available
+- **WHEN** the lookup finds no rate for the date
+- **THEN** the form behaves as for a USD gasto typed by hand, with the existing manual-rate option
+
+### Requirement: A rejected or empty import changes nothing
+The system SHALL show the backend's reason when it rejects a file, SHALL show a warning, and no filled field, when the draft says the document is an issued invoice, and SHALL leave the form exactly as it was in both cases.
+
+#### Scenario: Rejected file
+- **WHEN** the backend answers 422 because the PDF has no readable text
+- **THEN** the page shows that reason and the form is unchanged
+
+#### Scenario: File too large
+- **WHEN** the backend answers 413
+- **THEN** the page says the file is too large and the form is unchanged
+
+#### Scenario: Issued invoice
+- **WHEN** the draft says the document is an invoice the entity issued
+- **THEN** the page warns that it looks like an issued invoice and fills no field
+
+#### Scenario: Request fails
+- **WHEN** the import request fails for a network or server reason
+- **THEN** the page shows an error with a way to try again and the form is unchanged
+
+### Requirement: The import is available in both languages
+The system SHALL show the import action, field marks, warnings and errors in Spanish and English according to the selected language, and the warnings the backend sends SHALL be shown through message codes the page translates, not as backend text.
+
+#### Scenario: Spanish warning
+- **WHEN** the language is Spanish and the draft warns that the amounts do not add up
+- **THEN** the page shows the Spanish wording for that warning

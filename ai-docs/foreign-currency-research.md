@@ -1,7 +1,8 @@
 # Foreign-currency invoices research (income and gastos in USD, later PLN and GBP)
 
-Used by: `openspec/changes/add-foreign-currency-incomes/` (ingresos in USD: the ECB reference rate at the devengo
-date, the euro base derived on save). Foreign-currency gastos, payments and exchange differences are not built yet.
+Used by: `openspec/changes/add-foreign-currency-incomes/` (USD ingresos, already implemented) and
+`openspec/changes/add-foreign-currency-expenses/` (USD service gastos, implemented). Both use a stored conversion
+snapshot and a backend-derived euro base. Payments and exchange differences are not built yet.
 
 Scope: an autónomo in estimación directa (normal or simplificada) and IVA régimen general (CNAE 6210) who issues
 invoices in a currency other than the euro, today USD, possibly PLN and GBP later, and who may also receive
@@ -11,9 +12,11 @@ rate exists for a day, and how to fetch the ECB rates.
 Out of scope: the Modelo 100 itself, customs/importation IVA, crypto, hedging instruments, accounting for a
 non-euro functional currency.
 
-Researched 2026-11-18 from primary sources only (BOE, AEAT sede, DGT consultas vinculantes through PETETE, ECB, Banco de
-España, EU Publications Office). Statements that no primary source confirms are marked **UNVERIFIED** and listed again
-at the end.
+Originally researched 2026-11-18 from primary sources only (BOE, AEAT sede, DGT consultas vinculantes through PETETE,
+ECB, Banco de España, EU Publications Office). **Service-expense review checked 2026-12-04**; section 2.4 records
+the provisions and pages re-read, the strength of the evidence and its limits. Earlier live-data observations and
+consulta readings retain their original date; they were not all repeated. Statements that no primary source confirms
+are marked **UNVERIFIED** and listed again at the end.
 
 ## Sources used
 
@@ -25,7 +28,7 @@ at the end.
 | LIRPF | Ley 35/2006 del IRPF, BOE consolidated | https://www.boe.es/buscar/act.php?id=BOE-A-2006-20764 |
 | RIRPF | Real Decreto 439/2007, Reglamento del IRPF, BOE consolidated (last update shown 18/11/2026) | https://www.boe.es/buscar/act.php?id=BOE-A-2007-6820 |
 | LIS | Ley 27/2014 del Impuesto sobre Sociedades, BOE consolidated | https://www.boe.es/buscar/act.php?id=BOE-A-2014-12328 |
-| PGC | Real Decreto 1514/2007, Plan General de Contabilidad, BOE consolidated (last update shown 21/12/2024); norma de registro y valoración (NRV) 11.ª "Moneda extranjera" | https://www.boe.es/buscar/act.php?id=BOE-A-2007-19884 |
+| PGC | Real Decreto 1514/2007, Plan General de Contabilidad, BOE consolidated (last update shown 21/12/2024); NRV 11.ª "Moneda extranjera" and NRV 12.ª on IVA/other indirect taxes, checked 2026-12-04 | https://www.boe.es/buscar/act.php?id=BOE-A-2007-19884 |
 | DIR | Directive 2006/112/EC, consolidated text 02006L0112-20250101 (EN), read from the EU Publications Office copy (the EUR-Lex page returns an empty challenge to non-browser fetches) | https://publications.europa.eu/resource/cellar/9257fb07-bcb0-11ef-91ed-01aa75ed71a1.0006.02/DOC_1 |
 | PETETE | DGT "Doctrina Tributaria - Consultas Tributarias 1997-2026" (consultas vinculantes updated to 30/09/2026). The document endpoint refuses plain HTTP clients (401), so the full texts below were read through a browser session of `?num_consulta=` and the numbers, dates and quotes are from that text. | https://petete.tributos.hacienda.gob.es/consultas/ |
 | AEAT-BI | AEAT sede, IVA "Cálculo de la base imponible de una factura" (page shows "Página actualizada: 13/octubre/2026") | https://sede.agenciatributaria.gob.es/Sede/iva/calculo-iva-repercutido-clientes/calculo-base-imponible.html |
@@ -34,6 +37,10 @@ at the end.
 | ECB-API | ECB Data Portal, API help "Data", "Status codes", "Useful tips" | https://data.ecb.europa.eu/help/api/data |
 | ECB-DISC | ECB website "Disclaimer & Copyright" | https://www.ecb.europa.eu/services/disclaimer/html/index.en.html |
 | BDE | Banco de España, "Estadísticas de tipos de cambio" | https://www.bde.es/webbe/en/estadisticas/temas/tipos-cambio.html |
+| AEAT-SERV | AEAT, "Prestaciones de servicios": received cross-border B2B services and Spanish reverse charge; checked 2026-12-04 | https://sede.agenciatributaria.gob.es/Sede/iva/iva-operaciones-comercio-exterior/prestaciones-servicios.html |
+| AEAT-TRIB | AEAT Manual práctico Renta 2025, "6. Tributos fiscalmente deducibles"; checked 2026-12-04 | https://sede.agenciatributaria.gob.es/Sede/ayuda/manuales-videos-folletos/manuales-practicos/irpf-2025/c07-rendimientos-actividades-economicas-estimacion-directa/fase-1-determinacion-rendimiento-neto/gastos-fiscalmente-deducibles/tributos-fiscalmente-deducibles.html |
+| AEAT-360 | AEAT, Modelo 360/361: separate refund procedure, including VAT borne in other Member States; checked 2026-12-04 | https://sede.agenciatributaria.gob.es/Sede/procedimientoini/GZ09.shtml |
+| AEAT-CASH | AEAT libros registro FAQ, IRPF cobros y pagos versus IVA criterio de caja; checked 2026-12-04 | https://sede.agenciatributaria.gob.es/Sede/iva/facturacion-registro/preguntas-frecuentes/cuestiones-especificas-criterio-cobros-pagos.html |
 
 DGT consultas read in full on PETETE: V0933-17, V0992-16, V2630-17, V2026-20, V1615-25 (V3173-17 only opened to check
 it does not discuss the rate). V0234-07 and V2466-08 are known only through the passage V2026-20 and V1615-25 quote from
@@ -171,7 +178,9 @@ primary statement, not a general rule. Two points the sources do not settle:
   impositivo en que se produzca su devengo, con arreglo a la normativa contable, con independencia de la fecha de su pago
   o de su cobro, respetando la debida correlación entre unos y otros."
 
-So IRPF follows the accounting date (devengo), not the cobro, and the euro amount follows the PGC.
+So, under the ordinary accrual criterion, IRPF follows the accounting date (devengo), not the cobro or pago,
+and the euro amount follows the PGC. This is not a denial of the elective IRPF cobros y pagos exception in
+RIRPF art. 7.2; see the scope qualification in section 2.4.
 
 PGC, NRV 11.ª "Moneda extranjera" (verbatim extracts):
 - 1: "Una transacción en moneda extranjera es aquélla cuyo importe se denomina o exige su liquidación en una moneda distinta
@@ -207,7 +216,7 @@ devengo la que deberá tenerse en cuenta para realizar el cambio de dólares a e
 the application of LIRPF art. 28.1 and the LIS, that it applies to an activity in estimación directa "(cualquiera que sea
 su modalidad: normal o simplificada)" (said in its gasto-deductibility part).
 
-**V0933-17** (DGT, 12/04/2017, LIRPF art. 28). The facts match this app: a self-employed person "emite facturas en moneda
+**V0933-17** (DGT, 12/04/2017, LIRPF art. 28). The facts match the app's income use case: a self-employed person "emite facturas en moneda
 extranjera por encontrarse sus clientes fuera de la Unión Europea", receives the amounts in an euro account "al tipo de
 cambio del día de cobro", and may be paid in a different quarter from the invoice. Asked "a qué tipo de cambio debe indicar
 las cantidades facturadas en moneda extranjera" for the modelo 130 and the annual return, the DGT answered through the
@@ -237,9 +246,11 @@ consulta read applies art. 14.2.e) to the autónomo's own USD balance. A USD bal
 (for example a USD account used for the business, converted to EUR later): treated as part of the activity or as
 patrimonial: **UNVERIFIED**.
 
-**Gastos.** Neither consulta deals with a gasto in foreign currency. NRV 11.ª covers "toda transacción", and V0933-17
-speaks of "ingreso o un gasto", so the same rule (spot rate of the transaction date, difference to the rendimiento) is the
-natural reading for a USD provider invoice. No consulta read says it in terms: **UNVERIFIED** for gastos.
+**Gastos.** Neither consulta deals with a provider's foreign-currency expense invoice. The phrase "ingreso o un gasto"
+in V0933-17 describes the exchange difference on the income-side facts; it is **not** expense-specific conversion
+evidence. The general statutory/accounting rules themselves cover expenses (LIS art. 11.1 expressly says
+"ingresos y gastos"; PGC NRV 11.ª says "toda transacción"). Their application and the absence of a directly
+verified service-expense currency consulta are separated in section 2.4.
 
 **Source(s).** PETETE V0992-16, V0933-17, V2026-20, V1615-25 (the last two for the contrast); LIRPF art. 14.2.e).
 
@@ -256,6 +267,88 @@ for an autónomo is the calendar year; whether a quarterly 130 must include a cl
 30 September is not said: **UNVERIFIED** (see open questions).
 
 **Source(s).** LIRPF art. 30.1; RIRPF arts. 30 and 110.1.a); PETETE V0992-16, V0933-17.
+
+### 2.4 USD service expenses: initial valuation and foreign-tax boundary
+
+**Checked 2026-12-04 for `add-foreign-currency-expenses`, tasks 1.1–1.2.** This review concerns the initial
+recognition of a service invoice base under ordinary accrual, not a payment-reconciliation or complete
+foreign-tax accounting feature.
+
+#### Confirmed general provisions that include expenses
+
+- **Initial valuation:** PGC NRV 11.ª 1.1, re-read at the [BOE PGC source](https://www.boe.es/buscar/act.php?id=BOE-A-2007-19884),
+  says "**Toda transacción en moneda extranjera**" is converted at the spot rate on the transaction date,
+  defined as the date the recognition requirements are met (full extract in 2.1). This is a general rule,
+  not restricted to sales. A USD service expense initially recognized on one date therefore uses that
+  transaction-date conversion, rather than automatically taking the later EUR card/bank debit.
+- **IRPF bridge and timing:** [LIRPF arts. 28.1 and 14.1.b](https://www.boe.es/buscar/act.php?id=BOE-A-2006-20764)
+  and [LIS arts. 10.3 and 11.1](https://www.boe.es/buscar/act.php?id=BOE-A-2014-12328), re-read, provide the
+  accounting bridge and expressly require accrual of "**ingresos y gastos**", independently of payment/collection.
+  The law supports the general expense rule directly; an income consulta is not needed to turn "gastos" into law.
+- **Invoice date is not a universal recognition date.** Service performance/consumption and any required
+  period allocation must be assessed from the facts. An invoice issued on 5 April for a service accrued on
+  31 March does not, just by being issued later, make 5 April the accounting transaction date. An editable
+  lookup date can accommodate a different conversion date; it cannot itself allocate expense across periods.
+- **IVA has its own devengo:** [LIVA arts. 79.Once and 75.Uno.2.º, Uno.7.º and Dos](https://www.boe.es/buscar/act.php?id=BOE-A-1992-28740),
+  re-read, require the rate in force at IVA devengo: ordinarily service performance, with distinct rules
+  for recurring/exigible amounts, advances and certain long-running reverse-charge services (section 1.2).
+  A later settlement is not the ordinary IVA conversion event. Accounting recognition and IVA devengo
+  must not be declared identical for every service merely because the app stores one rate.
+- **Later FX is real, but separate:** PGC NRV 11.ª 1 includes payables among monetary items; 1.2.1 requires
+  closing/settlement exchange differences in profit or loss. The initial snapshot does not abolish those
+  obligations or prove a complete Modelo 130/annual calculation. Payments, spreads, FX entries and revaluation
+  remain later scope; the quarterly handling remains unresolved.
+- **Accrual assumption:** [RIRPF art. 7.2](https://www.boe.es/buscar/act.php?id=BOE-A-2007-6820), re-read,
+  allows eligible taxpayers to elect cobros y pagos. AEAT-CASH also distinguishes that election from ordinary
+  IVA and IVA criterio de caja. This review does not verify currency conversion for that election, advances
+  or a mixed cash/accrual regime. "Not the payment date" here is qualified by ordinary accrual, not a rule
+  for every autónomo.
+
+#### Expense-specific evidence, and what was not verified
+
+AEAT-SERV explicitly addresses a Spanish-TAI business **receiving** a service from a business in another country:
+under the general B2B rule it is subject to Spanish IVA, normally settled by the recipient through reverse charge,
+with deduction only when arts. 92 et seq. are satisfied. It also describes service-location exceptions. This
+is direct received-service evidence for **IVA classification**, not an express ruling on the IRPF USD rate.
+USD currency alone establishes neither the supplier's country nor the tax treatment.
+
+No expense-specific DGT consulta on initial conversion of these USD service invoices was read in full in this
+review. Searches for provider/received invoices and foreign-currency expenses did not yield a verified primary
+answer for this scope. The [V0933-17](https://petete.tributos.hacienda.gob.es/consultas/?num_consulta=V0933-17)
+endpoint returned the JavaScript search shell on 2026-12-04, not the ruling text; the full-text readings in
+2.2 remain dated 2026-11-18. V0933-17 and V0992-16 are **income-side corroboration only**. Absence of a verified
+expense consulta is an evidence limit, not a finding that the general provisions exclude expenses.
+
+#### Foreign taxes: exclusion from this feature, not a blanket IRPF prohibition
+
+- [LIVA art. 92.Uno](https://www.boe.es/buscar/act.php?id=BOE-A-1992-28740#a92), re-read, limits the Spanish
+  deduction to relevant IVA quotas "**devengadas en el mismo territorio**". A foreign VAT/sales-tax line
+  is not converted into deductible **Spanish IVA** by converting its currency. A provider established
+  abroad may, however, charge Spanish IVA in a qualifying case; currency or foreign address alone is not the test.
+- LIVA art. 117 bis and AEAT-360 provide a separate route for eligible VAT refunds from other Member States.
+  They do not establish that every foreign tax is recoverable, that a wrongly charged tax should be
+  expensed, or that a third-country sales tax follows the same refund route.
+- PGC **NRV 12**, re-read at the PGC URL above, says non-deductible input IVA forms part of the acquisition
+  price of assets **and services**, and extends those rules, where applicable, to other indirect taxes
+  not directly recoverable from the tax authority. AEAT-TRIB likewise distinguishes deductible input IVA
+  (not an IRPF expense) from non-deductible input IVA (expense, or asset cost recovered through depreciation).
+  These are **general provisions**, not a foreign-tax-specific deductibility ruling. Consequently, it
+  would be wrong to say that foreign taxes can **never** contribute to an IRPF expense/cost; recoverability,
+  correct charging, business connection and the applicable deduction rules need separate checking.
+- **Product boundary:** `original_amount` is the provider's **pre-tax service base**, not invoice total,
+  foreign-tax-inclusive cost or bank debit. This change has no field/workflow to classify or recover foreign
+  taxes or increase cost by them. Do not enter foreign VAT/sales tax as Spanish IVA or silently fold it into
+  that pre-tax field. An invoice requiring such treatment needs separate review outside this slice.
+  The existing reverse-charge self-assessment gap and lack of supplier euro-cuota overrides remain unchanged.
+
+**Reconciliation / stop check.** The sources support preserving an initial valuation snapshot for a single
+recognized service base; none read requires a live-rate refresh on later edits or reports. This supports
+the bounded product convention in design decision 6, **not** an unconditional legal safe harbour for every
+service invoice. A case needing multiple devengos, separate IVA/accounting rates or period allocations
+cannot be made correct merely by changing the one lookup date. Those cases and cash-regime conversion
+remain unverified/unsupported here; if they are intended to be handled by this single record, pause and
+revise the design before implementation. No newly verified source forces a change to the bounded initial-snapshot
+contract; the date, intraday/weekend and foreign-tax qualifications must remain visible.
 
 ---
 
@@ -374,10 +467,13 @@ queries on 2026-11-18.
 | AEAT or DGT general statement accepting ECB rates for any taxpayer | **UNVERIFIED** (only one binding consulta, on another source) | V2630-17 |
 | Banco de España publishes a "tipo de cambio vendedor" today | **UNVERIFIED** (page mentions none) | BDE |
 | IRPF activity income converts on the devengo / transaction date, not on cobro | **VERIFIED** (one consulta states it; the PGC states the transaction date) | V0992-16, LIS art. 11.1, PGC NRV 11.ª 1.1 |
-| Exchange difference invoice vs payment (and year-end revaluation) is part of the rendimiento | **VERIFIED** | V0933-17 |
+| Exchange difference invoice vs payment (and year-end revaluation) is part of the rendimiento | **VERIFIED** general accounting rule; cited DGT facts are income-side | PGC NRV 11.ª 1.2.1; V0933-17 |
 | Private foreign-currency differences are ganancias/pérdidas patrimoniales | **VERIFIED** (outside an activity) | LIRPF art. 14.2.e), V2466-08 quoted in V2026-20 |
 | Estimación directa simplificada adds no currency rule | **VERIFIED** (nothing in art. 30 RIRPF) | RIRPF art. 30, V0992-16 |
-| Same treatment for a foreign-currency gasto | **UNVERIFIED** (reading of NRV 11.ª) | none in terms |
+| Initial foreign-currency expense valuation at recognition-date spot rate, ordinary accrual | **VERIFIED general provisions**, re-read 2026-12-04; not an expense-specific DGT ruling | PGC NRV 11.ª 1.1; LIRPF arts. 28.1/14.1.b; LIS arts. 10.3/11.1 |
+| DGT ruling specifically deciding conversion of USD service expenses | **UNVERIFIED**; income consultas do not decide it directly | section 2.4 |
+| Foreign VAT/sales tax is not deductible Spanish input IVA merely because converted to EUR | **VERIFIED general territorial boundary**, checked 2026-12-04 | LIVA art. 92.Uno; art. 117 bis / AEAT-360 distinguish refunds |
+| Non-recoverable indirect tax may contribute to service/asset cost, subject to tax rules | **VERIFIED general accounting rule**; no blanket foreign-tax IRPF decision | PGC NRV 12; AEAT-TRIB; section 2.4 |
 | Year-end (31 December) revaluation applies to an autónomo's USD receivables | **UNVERIFIED** in practice for a quarterly 130 | V0933-17 states the principle |
 | Official rule when no rate exists (weekend, holiday) | **UNVERIFIED** (no source found); "latest published" is an inference | DIR art. 91(2) wording |
 | ECB EXR endpoint, key, CSV/JSON/XML formats, USD/PLN/GBP coverage, history from 1999-01-04 | **VERIFIED** | fetched 2026-11-18 |
@@ -399,7 +495,13 @@ queries on 2026-11-18.
       the 31 December closing, and does the autónomo in simplificada do it at all in practice?
 - [ ] USD money kept in a foreign-currency account after collection: rendimiento of the activity or ganancia patrimonial (LIRPF
       art. 14.2.e)?
-- [ ] Gastos in foreign currency: the same rule? No consulta read says it in terms.
+- [ ] Find a directly verified DGT ruling on initial USD service-expense conversion, including the ECB reference-rate
+      convention for IRPF. The general recognition-date rule already covers expenses (section 2.4); this is a narrower
+      evidence gap, not a claim that expense valuation has no legal basis.
+- [ ] Determine foreign-tax recoverability/cost/deductibility case by case before adding foreign-tax support; no foreign-tax
+      refund, correction or IRPF deduction workflow is verified by this feature.
+- [ ] Verify currency treatment for the RIRPF art. 7.2 cash election and for service invoices needing separate IVA/accounting
+      rates, multiple accruals or period allocations. A single stored snapshot does not resolve those cases.
 - [ ] A credit note or a price reduction on a USD invoice: which rate (the original's, or the new devengo's)? Not researched.
 - [ ] How the 303 treats the euro base of non-subject USD services (which casilla and any conversion rule); not researched.
 - [ ] ECB: documented API limits, data-specific licence and terms, and the behaviour of an empty range (documented 404, observed
@@ -408,36 +510,50 @@ queries on 2026-11-18.
 
 ## What this means for the app
 
-The app today has no currency on an income or a gasto; amounts are euros as typed. The findings point to the following
-design, in the order the sources support it. This section is a recommendation, not a verified rule.
+**Status checked against the change's observed implementation, 2026-12-04:** USD incomes already have currency,
+original amount, rate/date/source snapshots, ECB lookup/manual override and backend-derived euro bases.
+`add-foreign-currency-expenses` now implements the corresponding USD **service-base** slice, including
+euro-cost asset validation and euro-only reporting/export/import compatibility.
+Payments, bank/card spreads, FX gains/losses and revaluation remain unimplemented. The following reconciles the
+research with that bounded design; it is a product convention, not a verified universal tax rule.
 
-1. **One conversion date per record: the devengo (transaction) date.** It is the date for IVA (art. 79.Once with art. 75) and
-   the date for IRPF (V0992-16, LIS art. 11.1, NRV 11.ª 1.1), so one stored rate serves 303, 130 and the libro registro.
-   An income already has an issue date; the devengo date for a service is the date performed, and for a prepayment the
-   collection date, so a separate editable "date of the rate" is needed, defaulting to the invoice date as the 349 research
-   already proposes for the quarter. The payment date is *not* the conversion date.
-2. **Snapshot on the income (and the gasto), never recompute from a live table:** currency (ISO 4217), original amount as
-   a decimal string, the rate as an exact decimal string (as the ECB returns it, USD per 1 EUR), the rate date (the ECB
-   observation date actually used, which may differ from the devengo date on a non-working day), the source (`ECB` and the
-   key, for example `EXR D.USD.EUR.SP00.A`), and the resulting euro base, rounded once to the cent by the backend. The
-   euro figures remain what 130, 303, 349 and the libro registro read, so no report needs to know about currencies.
-   The rate must be stored as a decimal string with at least the five decimals GBP showed.
-3. **Rate lookup:** fetch `EXR/D.<CCY>.EUR.SP00.A` for `startPeriod=endPeriod=<devengo date>`; when the answer is empty
-   (200 with no rows or 404), take the latest earlier observation (look back some days, `endPeriod=<date>` with
-   `lastNObservations=1`) and store the date of the observation used next to the devengo date. This is the "latest published"
-   reading, flagged UNVERIFIED as a convention, so show it to the user and let them override the rate and its source
-   (V2630-17 lets a taxpayer use another representative source used consistently).
-4. **IVA cuota in euros on the PDF, only when there is a cuota.** For a taxable foreign-currency invoice the PDF must show the
-   cuota in euros (RFACT art. 12.1), with the rate and its date as the justification; for non-subject services to non-EU or
-   EU business customers there is no cuota and the euro base is shown for the books only if wanted. The PDF text for the rate
-   source should say "ECB reference rate" and not claim "Banco de España".
-5. **Exchange differences are a separate, later figure.** The difference between the devengo-date euros and the euros that
-   arrive (or the year-end revaluation) is an ingreso or gasto of the activity (V0933-17), not an IVA adjustment. If the
-   app is to compute it, it needs the payment date and the euros received, which the app does not store today. Until
-   then the safest scope is: convert at devengo, say so on screen, and treat differences as a manual entry; the revaluation
-   at 31 December and the quarterly question are open.
-6. **Keep the ECB caveat visible** in the app help ("published for information purposes only", ECB-REF): the DGT accepts
-   the ECB rate as a benchmark and the Directive obliges Spain to accept it, but the user answers for the conversion they use.
-7. **Cache the daily rates per currency and date** (the data are immutable once published, `OBS_STATUS=A`), fetch only missing days,
-   attribute the source as ECB, and keep a fallback when `data-api.ecb.europa.eu` is unavailable (503 is a documented status):
-   the user can type the rate. Adding PLN or GBP is a new currency code, not new logic.
+1. **Separate three meanings of date.** Legal transaction/IVA devengo comes from the facts and the relevant rules.
+   The form's **editable lookup date** defaults to the invoice/expense date for convenience, not because invoice
+   date always equals legal accrual. The stored `exchange_rate_date` is the **observation date actually used**
+   (or the declared date for a manual rate), which can differ from both. The five-field snapshot does not separately
+   persist the originally requested lookup date or introduce a new accrual-period field. Reporting still follows
+   the existing expense date; changing only the lookup date cannot repair a wrong reporting quarter.
+2. **One initial snapshot, not one legal rule for all taxes.** For the supported single-base case, store `currency`,
+   `original_amount` (pre-tax base), `exchange_rate` (USD per EUR), `exchange_rate_date` and
+   `exchange_rate_source` (`ecb` or `manual`), and derive the euro `base_amount` by division, rounding once to cents
+   on the backend. General accounting rules support the initial snapshot; the cited income DGT consultas do not
+   directly decide the expense case. The ECB-as-IRPF-spot-rate convention remains less directly evidenced than the
+   general recognition-date rule. Do not claim that IVA and IRPF dates/rates always coincide (section 2.4).
+3. **Lookup and publication caveats.** Reuse the income lookup/cache: choose the observation on the requested date,
+   or the latest earlier available observation when none exists; display the returned date and allow manual override.
+   Prior-working-day fallback is the product reading of "latest published", **not** a directly verified AEAT/DGT
+   weekend rule. ECB-REF, re-read 2026-12-04, still says publication is usually around 16:00 CET, excluding TARGET
+   closing days. A same-date observation fetched after publication does not prove that rate was published at an
+   earlier intraday devengo. Date-only storage/lookup cannot settle that question; neither automatic fallback nor a
+   manual source label attests legal correctness.
+4. **Saved means saved.** Save performs local decimal conversion, never a rate fetch; later lookups/cache updates do
+   not revalue records or reports. Stored USD edits retain their rate when only the expense date changes.
+   Provenance/date-only API edits do not revalue; a user must deliberately correct the numeric rate if needed.
+   Copies keep the currency and original base but look up a fresh rate for the new date rather than reusing the old
+   snapshot. Euro report/book amounts remain the downstream contract.
+   **Libro registro is a euro-only round trip:** exports have no currency/provenance columns. Importing into a
+   fresh entity creates EUR expenses and cannot reconstruct USD amounts/rates/dates/sources. Re-importing over an
+   existing USD expense matches the euro fields and skips it without overwriting its saved snapshot.
+5. **Retain the tax and document boundaries.** Currency does not choose IVA treatment or provider country. Foreign
+   taxes, tax recovery and supplier euro-cuota overrides are not handled; the base is pre-tax, not the total paid.
+   Do not present a foreign-tax exclusion as "never deductible for IRPF" (section 2.4). The existing reverse-charge
+   self-assessment gap is unchanged. The issued-invoice euro-cuota rule in section 1.1 remains relevant to income
+   PDFs; this expense change does not generate provider invoice PDFs.
+6. **Later obligations remain later scope, not legally optional.** PGC NRV 11.ª 1.2.1 requires monetary-item
+   closing/settlement FX differences; this slice records only initial valuation. Payments, spreads, advances,
+   cash-regime conversion, revaluation and service cases requiring multiple rates/allocations need separate work
+   or review. No blanket "FX can never affect IVA" claim is established by this research (section 1.2).
+7. **Keep visible limits and provenance.** Attribute lookup data to the ECB and retain its informational-use caveat.
+   Manual input is a user-provided choice, not server verification. Physical goods/customs, foreign-tax accounting,
+   bank-account currencies, contact defaults, credit notes and additional currencies remain outside this change;
+   the PLN/GBP API observations above do not mean the app supports them.

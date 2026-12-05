@@ -15,6 +15,9 @@
           </mat-optgroup>
         }
       </mat-select>
+      @if (marks().category; as mark) {
+        <mat-hint align="end"><app-draft-mark [mark]="mark" /></mat-hint>
+      }
       @if (expenseForm.category().touched() && expenseForm.category().errors().length) {
         <mat-error>{{ expenseForm.category().errors()[0].message | t }}</mat-error>
       }
@@ -23,6 +26,9 @@
     <mat-form-field appearance="outline">
       <mat-label>{{ 'field.date' | t }}</mat-label>
       <input matInput type="date" [formField]="expenseForm.expenseDate" />
+      @if (marks().expenseDate; as mark) {
+        <mat-hint align="end"><app-draft-mark [mark]="mark" /></mat-hint>
+      }
       @if (expenseForm.expenseDate().touched() && expenseForm.expenseDate().errors().length) {
         <mat-error>{{ expenseForm.expenseDate().errors()[0].message | t }}</mat-error>
       }
@@ -31,6 +37,9 @@
     <mat-form-field appearance="outline">
       <mat-label>{{ 'expenses.field.provider' | t }}</mat-label>
       <input matInput [formField]="expenseForm.providerName" />
+      @if (marks().providerName; as mark) {
+        <mat-hint align="end"><app-draft-mark [mark]="mark" /></mat-hint>
+      }
       @if (expenseForm.providerName().touched() && expenseForm.providerName().errors().length) {
         <mat-error>{{ expenseForm.providerName().errors()[0].message | t }}</mat-error>
       }
@@ -51,6 +60,9 @@
           }
         </mat-optgroup>
       </mat-select>
+      @if (marks().providerCountry; as mark) {
+        <mat-hint align="end"><app-draft-mark [mark]="mark" /></mat-hint>
+      }
     </mat-form-field>
 
     <mat-form-field appearance="outline">
@@ -59,16 +71,25 @@
         <mat-hint>{{ 'expenses.field.providerTaxId.prefix' | t: { prefix } }}</mat-hint>
       }
       <input matInput [formField]="expenseForm.providerTaxId" />
+      @if (marks().providerTaxId; as mark) {
+        <mat-hint align="end"><app-draft-mark [mark]="mark" /></mat-hint>
+      }
     </mat-form-field>
 
     <mat-form-field appearance="outline">
       <mat-label>{{ 'expenses.field.invoiceNumber' | t }}</mat-label>
       <input matInput [formField]="expenseForm.invoiceNumber" />
+      @if (marks().invoiceNumber; as mark) {
+        <mat-hint align="end"><app-draft-mark [mark]="mark" /></mat-hint>
+      }
     </mat-form-field>
 
     <mat-form-field appearance="outline" class="wide">
       <mat-label>{{ 'field.descriptionOptional' | t }}</mat-label>
       <input matInput [formField]="expenseForm.description" />
+      @if (marks().description; as mark) {
+        <mat-hint align="end"><app-draft-mark [mark]="mark" /></mat-hint>
+      }
     </mat-form-field>
 
     <mat-form-field appearance="outline">
@@ -78,15 +99,80 @@
           <mat-option [value]="type">{{ invoiceTypeLabels[type] | t }}</mat-option>
         }
       </mat-select>
+      @if (marks().invoiceType; as mark) {
+        <mat-hint align="end"><app-draft-mark [mark]="mark" /></mat-hint>
+      }
     </mat-form-field>
 
     <mat-form-field appearance="outline">
-      <mat-label>{{ 'field.baseAmount' | t }}</mat-label>
-      <input matInput inputmode="decimal" [formField]="expenseForm.baseAmount" />
-      @if (expenseForm.baseAmount().touched() && expenseForm.baseAmount().errors().length) {
-        <mat-error>{{ expenseForm.baseAmount().errors()[0].message | t }}</mat-error>
+      <mat-label>{{ 'currency.field.currency' | t }}</mat-label>
+      <mat-select [formField]="expenseForm.currency">
+        @for (code of currencies; track code) {
+          <mat-option [value]="code">{{ currencyLabels[code] | t }}</mat-option>
+        }
+      </mat-select>
+      @if (marks().currency; as mark) {
+        <mat-hint align="end"><app-draft-mark [mark]="mark" /></mat-hint>
       }
     </mat-form-field>
+
+    @if (foreign()) {
+      <p class="notice info wide" id="expense-currency-scope">{{ 'expenses.currency.scope' | t }}</p>
+      <mat-form-field appearance="outline">
+        <mat-label>{{ 'expenses.currency.originalBase' | t: { currency: currencyCode() } }}</mat-label>
+        <input matInput inputmode="decimal" [formField]="expenseForm.originalAmount" aria-describedby="expense-currency-scope" />
+        @if (marks().originalAmount; as mark) {
+          <mat-hint align="end"><app-draft-mark [mark]="mark" /></mat-hint>
+        }
+        @if (expenseForm.originalAmount().touched() && expenseForm.originalAmount().errors().length) {
+          <mat-error>{{ expenseForm.originalAmount().errors()[0].message | t }}</mat-error>
+        }
+      </mat-form-field>
+      <mat-form-field appearance="outline">
+        <mat-label>{{ 'currency.field.rate' | t: { currency: currencyCode() } }}</mat-label>
+        <mat-hint>{{ (rateTyped() ? 'currency.rate.hint.manual' : 'currency.rate.hint.ecb') | t }}</mat-hint>
+        <input matInput inputmode="decimal" [formField]="expenseForm.rate" />
+        @if (expenseForm.rate().touched() && expenseForm.rate().errors().length) {
+          <mat-error>{{ expenseForm.rate().errors()[0].message | t }}</mat-error>
+        }
+      </mat-form-field>
+      <mat-form-field appearance="outline">
+        <mat-label>{{ 'currency.field.rateDate' | t }}</mat-label>
+        <mat-hint>{{ 'expenses.currency.rateDateHint' | t }}</mat-hint>
+        <input matInput type="date" [formField]="expenseForm.rateDate" />
+        @if (expenseForm.rateDate().touched() && expenseForm.rateDate().errors().length) {
+          <mat-error>{{ expenseForm.rateDate().errors()[0].message | t }}</mat-error>
+        }
+      </mat-form-field>
+      <mat-form-field appearance="outline">
+        <mat-label>{{ 'currency.field.rateSource' | t }}</mat-label>
+        <input matInput readonly [value]="(rateTyped() ? 'currency.source.manual' : 'currency.source.ecb') | t" />
+      </mat-form-field>
+      <mat-form-field appearance="outline">
+        <mat-label>{{ 'currency.field.euroBase' | t }}</mat-label>
+        <input matInput readonly [value]="euroBase()" />
+      </mat-form-field>
+      @if (previewMessage(); as message) {
+        <p class="notice info wide" role="status">{{ message | t }}</p>
+      }
+      @if (previousDay(); as day) {
+        <p class="notice info wide" role="status">{{ 'currency.rate.previousDay' | t: day }}</p>
+      }
+      @if (lookupFailure(); as failure) {
+        <p class="notice warning wide" role="status">{{ failure | t }}</p>
+      }
+    } @else {
+      <mat-form-field appearance="outline">
+        <mat-label>{{ 'field.baseAmount' | t }}</mat-label>
+        <input matInput inputmode="decimal" [formField]="expenseForm.baseAmount" />
+        @if (marks().baseAmount; as mark) {
+          <mat-hint align="end"><app-draft-mark [mark]="mark" /></mat-hint>
+        }
+        @if (expenseForm.baseAmount().touched() && expenseForm.baseAmount().errors().length) {
+          <mat-error>{{ expenseForm.baseAmount().errors()[0].message | t }}</mat-error>
+        }
+      </mat-form-field>
+    }
 
     <mat-form-field appearance="outline">
       <mat-label>{{ 'field.operationType' | t }}</mat-label>
@@ -98,6 +184,9 @@
           <mat-option [value]="type">{{ operationLabels[type] | t }}</mat-option>
         }
       </mat-select>
+      @if (marks().operationType; as mark) {
+        <mat-hint align="end"><app-draft-mark [mark]="mark" /></mat-hint>
+      }
       @if (expenseForm.operationType().touched() && expenseForm.operationType().errors().length) {
         <mat-error>{{ expenseForm.operationType().errors()[0].message | t }}</mat-error>
       }
@@ -109,6 +198,9 @@
         <mat-hint>{{ 'field.ivaRate.default' | t }}</mat-hint>
       }
       <input matInput inputmode="decimal" [formField]="expenseForm.ivaRate" />
+      @if (marks().ivaRate; as mark) {
+        <mat-hint align="end"><app-draft-mark [mark]="mark" /></mat-hint>
+      }
       @if (expenseForm.ivaRate().touched() && expenseForm.ivaRate().errors().length) {
         <mat-error>{{ expenseForm.ivaRate().errors()[0].message | t }}</mat-error>
       }
@@ -120,6 +212,9 @@
         <mat-hint>{{ 'expenses.field.deductible.default' | t }}</mat-hint>
       }
       <input matInput inputmode="decimal" [formField]="expenseForm.deductiblePercentage" />
+      @if (marks().deductiblePercentage; as mark) {
+        <mat-hint align="end"><app-draft-mark [mark]="mark" /></mat-hint>
+      }
       @if (expenseForm.deductiblePercentage().touched() && expenseForm.deductiblePercentage().errors().length) {
         <mat-error>{{ expenseForm.deductiblePercentage().errors()[0].message | t }}</mat-error>
       }
@@ -144,7 +239,7 @@
 
     @if (amortizing()) {
       <mat-form-field appearance="outline">
-        <mat-label>{{ 'assets.field.annual' | t }}</mat-label>
+        <mat-label>{{ 'expenses.amortize.annualEur' | t }}</mat-label>
         <input matInput inputmode="decimal" [formField]="expenseForm.annualAmortization" />
         @if (expenseForm.annualAmortization().touched() && expenseForm.annualAmortization().errors().length) {
           <mat-error>{{ expenseForm.annualAmortization().errors()[0].message | t }}</mat-error>
@@ -173,6 +268,9 @@
         {{ methodDescriptions[expenseForm.amortizationMethod().value()] | t }}
         {{ 'assets.laterYears' | t }}
       </p>
+      @if (amortizationNeedsPreview()) {
+        <p class="notice warning wide" role="status">{{ 'expenses.currency.amortizationNeedsPreview' | t }}</p>
+      }
     }
   </div>
 
@@ -191,6 +289,6 @@
 
   <div class="form-actions">
     <button mat-button type="button" (click)="cancel()">{{ 'common.cancel' | t }}</button>
-    <button mat-flat-button type="submit" [disabled]="submitting()">{{ 'common.save' | t }}</button>
+    <button mat-flat-button type="submit" [disabled]="submitting() || amortizationNeedsPreview()">{{ 'common.save' | t }}</button>
   </div>
 </form>

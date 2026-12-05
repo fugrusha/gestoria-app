@@ -236,6 +236,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/entities/{entity_id}/expenses/import-pdf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Import Expense Pdf
+         * @description Reads a PDF into an unsaved gasto draft.
+         *
+         *     Stateless and local: the file is read in memory, no other service is called, nothing is stored and nothing the
+         *     document says is logged. A plain `def`, so a slow PDF runs in the thread pool.
+         */
+        post: operations["import_expense_pdf_api_v1_entities__entity_id__expenses_import_pdf_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/entities/{entity_id}/expenses": {
         parameters: {
             query?: never;
@@ -649,9 +672,20 @@ export interface components {
             /** Label */
             label?: string | null;
         };
+        /** Body_import_expense_pdf_api_v1_entities__entity_id__expenses_import_pdf_post */
+        Body_import_expense_pdf_api_v1_entities__entity_id__expenses_import_pdf_post: {
+            /**
+             * File
+             * Format: binary
+             */
+            file: string;
+        };
         /** Body_import_libro_registro_api_v1_entities__entity_id__libro_registro_import_post */
         Body_import_libro_registro_api_v1_entities__entity_id__libro_registro_import_post: {
-            /** File */
+            /**
+             * File
+             * Format: binary
+             */
             file: string;
         };
         /** Body_login_api_v1_auth_login_post */
@@ -760,10 +794,46 @@ export interface components {
         };
         /**
          * Currency
-         * @description ISO 4217 codes an income can be in. Adding PLN or GBP is one member here (and one option in the form).
+         * @description ISO 4217 codes supported by the ledgers.
          * @enum {string}
          */
         Currency: "EUR" | "USD";
+        /**
+         * DraftDocumentKind
+         * @enum {string}
+         */
+        DraftDocumentKind: "invoice" | "notice" | "issued_invoice" | "unknown";
+        /** DraftFieldMark */
+        DraftFieldMark: {
+            state: components["schemas"]["DraftFieldState"];
+            code?: components["schemas"]["DraftWarningCode"] | null;
+        };
+        /**
+         * DraftFieldState
+         * @description What the draft knows about one field: `found` was read from the document, `suggested` comes from a matched
+         *     contacto or fixed knowledge of the provider, `missing` has nothing to fill, `warning` is a value (or its absence)
+         *     the user must check.
+         * @enum {string}
+         */
+        DraftFieldState: "found" | "suggested" | "missing" | "warning";
+        /** DraftWarning */
+        DraftWarning: {
+            code: components["schemas"]["DraftWarningCode"];
+            /** Message */
+            message: string;
+            /** Fields */
+            fields?: string[];
+            /** Total */
+            total?: string | null;
+            /** Currency */
+            currency?: string | null;
+        };
+        /**
+         * DraftWarningCode
+         * @description Stable codes of the draft's warnings; the client translates by code, the English message is a fallback.
+         * @enum {string}
+         */
+        DraftWarningCode: "amounts_do_not_add_up" | "issued_invoice" | "not_an_invoice" | "unsupported_currency" | "ambiguous_amount" | "total_only";
         /** EuroConversion */
         EuroConversion: {
             /** Base Amount */
@@ -771,7 +841,7 @@ export interface components {
         };
         /**
          * ExchangeRateSource
-         * @description Where an income's rate came from: `ecb` is the one the lookup showed (a label the client sends, not proof),
+         * @description Where a ledger entry's rate came from: `ecb` is the one the lookup showed (a label the client sends, not proof),
          *     `manual` one the user typed.
          * @enum {string}
          */
@@ -806,8 +876,6 @@ export interface components {
              * Format: date
              */
             expense_date: string;
-            /** Base Amount */
-            base_amount: number | string;
             /**
              * Iva Rate
              * @default 21.00
@@ -820,8 +888,101 @@ export interface components {
             deductible_percentage?: number | string;
             /** @default taxable */
             operation_type?: components["schemas"]["OperationType"];
+            /** @default EUR */
+            currency?: components["schemas"]["Currency"];
+            /** Original Amount */
+            original_amount?: number | string | null;
+            /** Exchange Rate */
+            exchange_rate?: number | string | null;
+            /** Exchange Rate Date */
+            exchange_rate_date?: string | null;
+            exchange_rate_source?: components["schemas"]["ExchangeRateSource"] | null;
+            /** Base Amount */
+            base_amount?: number | string | null;
             asset?: components["schemas"]["AssetFromExpense"] | null;
         };
+        /** ExpenseDraft */
+        ExpenseDraft: {
+            /** Recognized */
+            recognized?: string | null;
+            document_kind: components["schemas"]["DraftDocumentKind"];
+            values: components["schemas"]["ExpenseDraftValues"];
+            fields: components["schemas"]["ExpenseDraftFields"];
+            /** Warnings */
+            warnings?: components["schemas"]["DraftWarning"][];
+        };
+        /**
+         * ExpenseDraftFields
+         * @description One mark per draft field, every key always present: a field with no value is `missing`.
+         */
+        ExpenseDraftFields: {
+            contact_id: components["schemas"]["DraftFieldMark"];
+            category: components["schemas"]["DraftFieldMark"];
+            provider_name: components["schemas"]["DraftFieldMark"];
+            provider_tax_id: components["schemas"]["DraftFieldMark"];
+            provider_country: components["schemas"]["DraftFieldMark"];
+            invoice_number: components["schemas"]["DraftFieldMark"];
+            invoice_type: components["schemas"]["DraftFieldMark"];
+            description: components["schemas"]["DraftFieldMark"];
+            expense_date: components["schemas"]["DraftFieldMark"];
+            currency: components["schemas"]["DraftFieldMark"];
+            original_amount: components["schemas"]["DraftFieldMark"];
+            base_amount: components["schemas"]["DraftFieldMark"];
+            iva_rate: components["schemas"]["DraftFieldMark"];
+            operation_type: components["schemas"]["DraftFieldMark"];
+            deductible_percentage: components["schemas"]["DraftFieldMark"];
+        };
+        /**
+         * ExpenseDraftValues
+         * @description The `ExpenseCreate` fields a draft can fill. No `asset`, no exchange rate fields and, for a foreign
+         *     currency, no euro `base_amount`: the form looks the rate up and the backend derives the base on save.
+         */
+        ExpenseDraftValues: {
+            /** Contact Id */
+            contact_id?: string | null;
+            category?: components["schemas"]["ExpenseCategory"] | null;
+            /** Provider Name */
+            provider_name?: string | null;
+            /** Provider Tax Id */
+            provider_tax_id?: string | null;
+            /** Provider Country */
+            provider_country?: string | null;
+            /** Invoice Number */
+            invoice_number?: string | null;
+            invoice_type?: components["schemas"]["InvoiceType"] | null;
+            /** Description */
+            description?: string | null;
+            /** Expense Date */
+            expense_date?: string | null;
+            currency?: components["schemas"]["Currency"] | null;
+            /** Original Amount */
+            original_amount?: string | null;
+            /** Base Amount */
+            base_amount?: string | null;
+            /** Iva Rate */
+            iva_rate?: string | null;
+            operation_type?: components["schemas"]["OperationType"] | null;
+            /** Deductible Percentage */
+            deductible_percentage?: string | null;
+        };
+        /** ExpenseImportErrorDetail */
+        ExpenseImportErrorDetail: {
+            code: components["schemas"]["ExpensePdfErrorCode"];
+            /** Message */
+            message: string;
+        };
+        /**
+         * ExpenseImportRejected
+         * @description The body of a refusal: FastAPI wraps an `HTTPException`'s detail as `{"detail": ...}`.
+         */
+        ExpenseImportRejected: {
+            detail: components["schemas"]["ExpenseImportErrorDetail"];
+        };
+        /**
+         * ExpensePdfErrorCode
+         * @enum {string}
+         */
+        ExpensePdfErrorCode: "not_a_pdf" | "too_large" | "too_many_pages" | "no_text" | "unreadable";
         /** ExpenseRead */
         ExpenseRead: {
             /** Contact Id */
@@ -844,8 +1005,6 @@ export interface components {
              * Format: date
              */
             expense_date: string;
-            /** Base Amount */
-            base_amount: string;
             /**
              * Iva Rate
              * @default 21.00
@@ -858,6 +1017,15 @@ export interface components {
             deductible_percentage?: string;
             /** @default taxable */
             operation_type?: components["schemas"]["OperationType"];
+            /** @default EUR */
+            currency?: components["schemas"]["Currency"];
+            /** Original Amount */
+            original_amount?: string | null;
+            /** Exchange Rate */
+            exchange_rate?: string | null;
+            /** Exchange Rate Date */
+            exchange_rate_date?: string | null;
+            exchange_rate_source?: components["schemas"]["ExchangeRateSource"] | null;
             /**
              * Id
              * Format: uuid
@@ -868,6 +1036,8 @@ export interface components {
              * Format: uuid
              */
             entity_id: string;
+            /** Base Amount */
+            base_amount: string;
             /** Asset Id */
             asset_id: string | null;
             /** Iva Amount */
@@ -902,6 +1072,14 @@ export interface components {
             /** Deductible Percentage */
             deductible_percentage?: number | string | null;
             operation_type?: components["schemas"]["OperationType"] | null;
+            currency?: components["schemas"]["Currency"] | null;
+            /** Original Amount */
+            original_amount?: number | string | null;
+            /** Exchange Rate */
+            exchange_rate?: number | string | null;
+            /** Exchange Rate Date */
+            exchange_rate_date?: string | null;
+            exchange_rate_source?: components["schemas"]["ExchangeRateSource"] | null;
         };
         /** HTTPValidationError */
         HTTPValidationError: {
@@ -2237,6 +2415,50 @@ export interface operations {
             };
         };
     };
+    import_expense_pdf_api_v1_entities__entity_id__expenses_import_pdf_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                entity_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_import_expense_pdf_api_v1_entities__entity_id__expenses_import_pdf_post"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExpenseDraft"];
+                };
+            };
+            /** @description The file is over 5 MiB */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExpenseImportRejected"];
+                };
+            };
+            /** @description Not a PDF, too many pages, no readable text, or encrypted/damaged */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExpenseImportRejected"];
+                };
+            };
+        };
+    };
     list_expenses_api_v1_entities__entity_id__expenses_get: {
         parameters: {
             query?: never;
@@ -3201,8 +3423,12 @@ type ReadonlyArray<T> = [
 ] ? Readonly<Exclude<T, undefined>> : Readonly<Exclude<T, undefined>[]>;
 export const amortizationMethodValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["AmortizationMethod"]> = ["monthly", "quarterly", "full_year"];
 export const currencyValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["Currency"]> = ["EUR", "USD"];
+export const draftDocumentKindValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["DraftDocumentKind"]> = ["invoice", "notice", "issued_invoice", "unknown"];
+export const draftFieldStateValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["DraftFieldState"]> = ["found", "suggested", "missing", "warning"];
+export const draftWarningCodeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["DraftWarningCode"]> = ["amounts_do_not_add_up", "issued_invoice", "not_an_invoice", "unsupported_currency", "ambiguous_amount", "total_only"];
 export const exchangeRateSourceValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ExchangeRateSource"]> = ["ecb", "manual"];
 export const expenseCategoryValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ExpenseCategory"]> = ["600", "602", "607", "621", "622", "623", "6231", "624", "625", "626", "627", "628", "629", "6291", "6292", "6293", "6294", "6295", "6297", "631", "640", "641", "642", "6421", "6422", "649", "660", "662", "663", "680", "681", "682"];
+export const expensePdfErrorCodeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ExpensePdfErrorCode"]> = ["not_a_pdf", "too_large", "too_many_pages", "no_text", "unreadable"];
 export const importDifferentRowSheetValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ImportDifferentRow"]["sheet"]> = ["ingresos", "gastos"];
 export const importDifferentRowFieldsValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ImportDifferentRow"]["fields"]> = ["client", "base", "date"];
 export const importErrorReasonValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ImportErrorReason"]> = ["date_invalid", "amount_invalid", "code_unknown", "unsupported_column", "field_too_long", "invoice_number_missing", "invoice_number_duplicate", "tax_id_country_mismatch", "deductible_inconsistent"];

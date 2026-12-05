@@ -5,11 +5,12 @@ from decimal import Decimal
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from app.core.categories import ExpenseCategory
+from app.core.currencies import FOREIGN_FIELDS, Currency, ExchangeRateSource, validate_currency_snapshot
 from app.core.eu import vat_matches_country
 from app.core.invoice_types import InvoiceType
 from app.core.operations import OperationType
 from app.schemas.asset import AssetFromExpense
-from app.schemas.types import ProviderInvoiceNumber
+from app.schemas.types import ExchangeRate, OriginalAmount, ProviderInvoiceNumber
 
 COUNTRY_PATTERN = r"^[A-Z]{2}$"
 
@@ -24,13 +25,19 @@ class ExpenseBase(BaseModel):
     invoice_type: InvoiceType = InvoiceType.F1
     description: str | None = None
     expense_date: date
-    base_amount: Decimal
     iva_rate: Decimal = Decimal("21.00")
     deductible_percentage: Decimal = Decimal("100.00")
     operation_type: OperationType = OperationType.TAXABLE
+    currency: Currency = Currency.EUR
+    original_amount: OriginalAmount | None = None
+    exchange_rate: ExchangeRate | None = None
+    exchange_rate_date: date | None = None
+    exchange_rate_source: ExchangeRateSource | None = None
 
 
 class ExpenseCreate(ExpenseBase):
+    # Required for EUR; omitted for USD, whose base the endpoint derives.
+    base_amount: Decimal | None = None
     # Amortization details of an asset created together with the gasto, as one operation.
     asset: AssetFromExpense | None = None
 
@@ -38,6 +45,18 @@ class ExpenseCreate(ExpenseBase):
     def vat_prefix_matches_country(self) -> "ExpenseCreate":
         if not vat_matches_country(self.provider_country, self.provider_tax_id):
             raise ValueError("provider_tax_id must start with the VAT prefix of provider_country")
+        return self
+
+    @model_validator(mode="after")
+    def currency_fields_match_currency(self) -> "ExpenseCreate":
+        if "base_amount" in self.model_fields_set and self.base_amount is None:
+            raise ValueError("base_amount cannot be null")
+        validate_currency_snapshot(
+            self.currency,
+            self.base_amount,
+            tuple(getattr(self, field) for field in FOREIGN_FIELDS),
+            resource="expense",
+        )
         return self
 
 
@@ -55,12 +74,18 @@ class ExpenseUpdate(BaseModel):
     iva_rate: Decimal | None = None
     deductible_percentage: Decimal | None = None
     operation_type: OperationType | None = None
+    currency: Currency | None = None
+    original_amount: OriginalAmount | None = None
+    exchange_rate: ExchangeRate | None = None
+    exchange_rate_date: date | None = None
+    exchange_rate_source: ExchangeRateSource | None = None
 
     @model_validator(mode="after")
-    def invoice_type_cannot_be_null(self) -> "ExpenseUpdate":
+    def not_null_fields_cannot_be_null(self) -> "ExpenseUpdate":
         # The column is NOT NULL: an explicit null would reach the database and fail with a 500.
-        if "invoice_type" in self.model_fields_set and self.invoice_type is None:
-            raise ValueError("invoice_type cannot be null")
+        for field in ("invoice_type", "currency", "base_amount"):
+            if field in self.model_fields_set and getattr(self, field) is None:
+                raise ValueError(f"{field} cannot be null")
         return self
 
 
@@ -69,6 +94,7 @@ class ExpenseRead(ExpenseBase):
 
     id: uuid.UUID
     entity_id: uuid.UUID
+    base_amount: Decimal
     asset_id: uuid.UUID | None
     iva_amount: Decimal
     deductible_base_amount: Decimal

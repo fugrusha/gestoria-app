@@ -51,8 +51,14 @@ An ingreso can be in US dollars (`currency`, EUR by default): it stores the orig
 rate's date and its source, and its euro `base_amount` is derived from them when it is saved, so every Modelo, the 349
 and the libro registro read euros and change in no figure. The form looks the rate up from the ECB's euro reference
 rate for the rate date (cached, never fetched on save, editable by hand) and shows the euro base the backend converts; the
-invoice PDF prints the amounts in dollars and, when it carries IVA, the cuota in euros and the rate used. Gastos, payment
-and exchange difference, and bank account currency are still open (see Next up; see
+invoice PDF prints the amounts in dollars and, when it carries IVA, the cuota in euros and the rate used. USD
+service gastos now use the same snapshot convention: original pre-tax service base, editable rate/date and
+source, backend EUR conversion, stored edit snapshots and fresh rates on copies. Linked asset costs follow
+the converted EUR base atomically; annual amortization stays EUR and combined create requires a current
+EUR preview. Reports and libro registro remain euro-only; imports preserve existing USD snapshots by skipping
+matches, but create EUR rows in a fresh entity. This is bounded initial valuation under ordinary devengo:
+invoice date is only a lookup default, not a universal accrual date. Foreign taxes, goods/customs, payments,
+exchange differences and bank account currency remain open (`add-foreign-currency-expenses`; see Next up and
 `openspec/changes/add-foreign-currency-incomes/`).
 An ingreso is also the invoice: the next number (`YYNNNN`) is suggested and unique per entity, the client
 address and notes (with a suggested legal mention) are recorded, and the edit page opens a PDF in
@@ -71,7 +77,8 @@ entity's incomes and gastos, all-or-nothing per file, skipping rows already pres
 Modelo 130 and 303 with the file's figures. Its last task, importing the author's real file and comparing with the
 figures already filed, is the user's to run.
 Still missing: real deployment to a VPS. Known gaps behind the IVA views: the 303
-does not carry negative results forward and does not split or regularise IVA on
+does not carry negative results forward, does not compute self-assessed IVA on reverse-charge purchases,
+and does not split or regularise IVA on
 investment goods above EUR 3,005.06 (casillas 30/31), and the
 full-vs-proportional soportado base for partially deductible expenses is
 unverified against AEAT. Two implementation notes
@@ -93,20 +100,30 @@ against modern `bcrypt` releases.
   method and counted as a deductible expense in Modelo 130.
 - Compute quarterly/annual totals matching AEAT's actual Modelo 130/303/390
   web-form boxes, displayed for manual entry into AEAT's Sede Electrónica.
+- Import a gasto from a provider's PDF: on the create-gasto page, "Import from PDF" reads the PDF's text layer on
+  the server, recognises the provider's layout (Anthropic, OpenAI, Apple, Digi, ExpresHub, UCBI, the marketplace-seller
+  layout, and the Sanitas and TGSS notices; anything else gets a conservative generic reading), and prefills the form
+  with a per-field mark for the user to review; nothing is saved and no copy of the file is kept (see Phase 3a and
+  `openspec/changes/add-expense-pdf-import/`, `ai-docs/expense-pdf-research.md`).
 - Built on FastAPI (Python) + Angular + PostgreSQL.
 
 ### Next up (Phase 1 follow-ups)
 
-- **Foreign-currency invoices (USD first; PLN and GBP possible later)**: incomes are done for USD (see the Phase 1
-  status above and `openspec/changes/add-foreign-currency-incomes/`); the rest is still open.
+- **Foreign-currency invoices (USD first; PLN and GBP possible later)**: USD incomes and the bounded USD
+  service-expense slice are implemented (see Phase 1 status and `openspec/changes/add-foreign-currency-incomes/`,
+  `openspec/changes/add-foreign-currency-expenses/`); the cases below remain open.
   - Done: an income has a `currency` (EUR by default), its original amount, the exchange rate, the rate's date and its
     source (`ecb` or `manual`), and the euro `base_amount` is derived once when it is saved, so the ledgers and every
-    Modelo stay in EUR. The rate is the ECB's euro reference rate for the devengo date (one date serves IVA and IRPF;
-    `ai-docs/foreign-currency-research.md`), looked up by the backend and cached, never fetched on save, and
+    Modelo stay in EUR. The rate lookup defaults to the invoice date but the applicable devengo needs review;
+    the stored date is the observation used, and one snapshot is not a claim that IVA and IRPF always have
+    identical dates/rates (`ai-docs/foreign-currency-research.md`). Rates are cached, never fetched on save, and
     editable by hand. The invoice PDF prints the amounts in the invoice's currency, and for a taxable one the IVA cuota
     in euros and the rate with its date (RD 1619/2012 art. 12). Another currency is one entry in
     `app/core/currencies.py`, one option in the form and one test.
-  - Still open: foreign-currency gastos (the same conversion on the provider's invoice date); a payment entity
+  - Done for gastos: the same EUR/USD storage and lookup/manual flow for pre-tax service bases, safe
+    amount/rate/currency edits and linked asset costs, Spanish/English guidance, EUR preview and amortization checks.
+  - Still open: foreign-tax recovery/accounting, goods/customs and multi-accrual or separate-rate service cases;
+    a payment entity
     and the difference between the converted amount and what actually arrives in the bank (exchange gains and
     losses, the spread), which also decides how an unpaid invoice is revalued at a quarter end; bank accounts with
     a currency, and a foreign account needs more than an IBAN (BIC/SWIFT, possibly routing details), so the income's
@@ -157,6 +174,22 @@ Two independent tracks, same phase:
   sections + TGSS pages. Claude as the LLM. Always grounded with citations;
   always carries a "not formal tax advice" disclaimer; never gives
   prescriptive optimization advice (no "do X instead of Y" recommendations).
+
+## Phase 3a — Upload-based capture (ahead of the bot)
+
+Most of the capture value needs no deployed backend and no third party, so it comes first, in the web app.
+
+- A local text step: the server reads the PDF's text layer (`pypdf`), with no OCR, no LLM and no outbound call;
+  scans and photos are refused with a clear reason.
+- Per-provider recognizers (a recognizer is one module and a test) and a conservative generic fallback produce an
+  unsaved draft gasto with a per-field state (`found`, `suggested`, `missing`, `warning`); a matching contacto
+  supplies the category and other defaults. Done for gastos (Phase 1 status); issued invoices are detected and
+  refused, not imported.
+- The draft contract (`POST /entities/{id}/expenses/import-pdf`) is the one the Telegram bot reuses in Phase 3:
+  the bot adds its own text step and feeds the same recognizers, and the Claude step below becomes the fallback for
+  documents with no recognizer rather than the first resort.
+- Not in this phase: OCR, any AI extraction, storing the PDF as a justificante, importing issued invoices as
+  ingresos, bulk upload and duplicate detection.
 
 ## Phase 3 — Frictionless capture via Telegram
 

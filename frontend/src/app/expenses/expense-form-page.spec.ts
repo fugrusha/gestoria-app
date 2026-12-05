@@ -9,6 +9,7 @@ import { MatButtonHarness } from '@angular/material/button/testing';
 import { MATERIAL_ANIMATIONS } from '@angular/material/core';
 import { MatFormFieldHarness } from '@angular/material/form-field/testing';
 import { MatInputHarness } from '@angular/material/input/testing';
+import { MatSelectHarness } from '@angular/material/select/testing';
 import { Router, provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { Contact } from '../contacts/contacts-data';
@@ -31,6 +32,11 @@ const entity = (id: string): LegalEntity => ({
 });
 
 const stored: Expense = {
+  currency: 'EUR',
+  original_amount: null,
+  exchange_rate: null,
+  exchange_rate_date: null,
+  exchange_rate_source: null,
   id: 'x1',
   entity_id: 'a',
   category: '621',
@@ -422,8 +428,20 @@ describe('ExpenseFormPage', () => {
     async function openCopy(query = '', source: Expense = stored): Promise<void> {
       await visit(`/gastos/nuevo?copy=x1${query}`);
       await answerSource(source);
+      if (source.currency === 'USD') {
+        backend.expectOne((request) => request.url === '/api/v1/exchange-rates').flush({
+          currency: 'USD', requested_date: todayIso(), rate_date: todayIso(), rate: '1.1', source: 'ecb',
+        });
+        await settle();
+        backend.expectOne((request) => request.url === '/api/v1/exchange-rates/convert').flush({ base_amount: '909.09' });
+        await settle();
+      }
       await answerCreate();
     }
+    const usdSource: Expense = {
+      ...stored, currency: 'USD', original_amount: '1000.00', exchange_rate: '1.0840',
+      exchange_rate_date: '2026-03-30', exchange_rate_source: 'ecb', contact_id: 'c1', asset_id: 'asset1',
+    };
     const links = () => [...(fixture.nativeElement as HTMLElement).querySelectorAll('a')].map((a) => a.getAttribute('href'));
     const copyButton = () => loader.getHarness(MatButtonHarness.with({ text: /Copy$/ }));
 
@@ -436,6 +454,86 @@ describe('ExpenseFormPage', () => {
       expect(await (await field(/^Base amount/)).getValue()).toBe('1234.50');
       // a copy is a new gasto: today's date, not the source's
       expect(await (await field(/^Date/)).getValue()).toBe(todayIso());
+    });
+
+    it.each(['ecb', 'manual'] as const)('copies a USD %s source with a fresh snapshot and returns without copy, preserving list state', async (source) => {
+      await openCopy('&q=land&sort=provider_name&dir=asc', { ...usdSource, exchange_rate_source: source });
+      expect(text()).toContain('Copy expense');
+      expect(await (await field(/^Service base before tax \(USD\)/)).getValue()).toBe('1000.00');
+      expect(await (await field(/^Exchange rate/)).getValue()).toBe('1.1');
+      await press(button('Save'));
+      const request = backend.expectOne({ method: 'POST', url: '/api/v1/entities/a/expenses' });
+      expect(request.request.body).toMatchObject({
+        currency: 'USD', exchange_rate: '1.1', exchange_rate_source: 'ecb',
+        exchange_rate_date: todayIso(), contact_id: 'c1',
+      });
+      expect(request.request.body).not.toHaveProperty('asset');
+      expect(request.request.body).not.toHaveProperty('base_amount');
+      request.flush({ ...usdSource, id: 'new', base_amount: '909.09' });
+      await settle();
+      await answerList();
+      expect(await hasDialog()).toBe(false);
+      expect(router().url).toBe('/gastos?q=land&sort=provider_name&dir=asc');
+    });
+
+    it('does not ask before leaving an untouched USD copy after automatic lookup and preview', async () => {
+      await openCopy('&q=land&sort=provider_name&dir=asc', usdSource);
+      await press(button('Cancel'));
+      expect(await hasDialog()).toBe(false);
+      expect(router().url).toBe('/gastos?q=land&sort=provider_name&dir=asc');
+      await answerList();
+    });
+
+    it.each(['currency', 'amount', 'rate', 'rateDate'] as const)('asks before leaving a user edit to USD %s', async (change) => {
+      await openCopy('&q=land', usdSource);
+      await manualChangeDetection(async () => {
+        if (change === 'currency') {
+          // Several selects share the page; resolve the currency control by its labelled field.
+          const field = await loader.getHarness(MatFormFieldHarness.with({ floatingLabelText: /^Currency/ }));
+          const control = await field.getControl() as MatSelectHarness;
+          await control.open();
+          await control.clickOptions({ text: 'Euro (EUR)' });
+        } else {
+          const label = change === 'amount' ? /^Service base before tax/ : change === 'rate' ? /^Exchange rate/ : /^Rate date/;
+          const host = await (await field(label)).host();
+          await host.setInputValue(change === 'rateDate' ? '2026-03-28' : change === 'rate' ? '1.2' : '2000.00');
+          await host.dispatchEvent('input');
+        }
+      });
+      await settle();
+      if (change === 'rateDate') {
+        backend.expectOne((request) => request.url === '/api/v1/exchange-rates').flush({
+          currency: 'USD', requested_date: '2026-03-28', rate_date: '2026-03-27', rate: '1.2', source: 'ecb',
+        });
+        await settle();
+      }
+      if (change !== 'currency') {
+        backend.expectOne((request) => request.url === '/api/v1/exchange-rates/convert').flush({ base_amount: '833.33' });
+        await settle();
+      }
+      await press(button('Cancel'));
+      expect(await hasDialog()).toBe(true);
+      expect(router().url).toBe('/gastos/nuevo?copy=x1&q=land');
+      await pressDialog('Leave');
+      await answerList();
+      expect(router().url).toBe('/gastos?q=land');
+    });
+
+    it('drops a changed USD copy and its pending preview on entity switch without confirmation', async () => {
+      await openCopy('&q=land', usdSource);
+      await manualChangeDetection(async () => {
+        const host = await (await field(/^Service base before tax/)).host();
+        await host.setInputValue('2000.00');
+        await host.dispatchEvent('input');
+      });
+      await settle();
+      const pending = backend.expectOne((request) => request.url === '/api/v1/exchange-rates/convert');
+      TestBed.inject(EntityContext).select('b');
+      await settle();
+      expect(await hasDialog()).toBe(false);
+      expect(router().url).toBe('/gastos');
+      await answerList([], 'b');
+      expect(pending.cancelled).toBe(true);
     });
 
     it('shows a loading state and neither a form nor a request for contacts until the source arrives', async () => {

@@ -28,6 +28,11 @@ const entity = (id: string): LegalEntity => ({
 });
 
 const expense = (id: string, over: Partial<Expense> = {}): Expense => ({
+  currency: 'EUR',
+  original_amount: null,
+  exchange_rate: null,
+  exchange_rate_date: null,
+  exchange_rate_source: null,
   id,
   entity_id: 'a',
   category: '621',

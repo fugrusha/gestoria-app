@@ -1,0 +1,48 @@
+<div class="choose">
+  <input
+    #picker
+    class="visually-hidden"
+    type="file"
+    accept="application/pdf,.pdf"
+    tabindex="-1"
+    aria-hidden="true"
+    (change)="onChosen($event)"
+  />
+  <button mat-stroked-button type="button" [disabled]="loading()" (click)="picker.click()">
+    <mat-icon aria-hidden="true">upload_file</mat-icon>{{ 'import.button' | t }}
+  </button>
+  <span class="hint">{{ 'import.hint' | t }}</span>
+</div>
+
+<div class="live" role="status" aria-live="polite">
+  @if (loading()) {
+    <p class="working"><mat-spinner diameter="20" />{{ 'import.loading' | t }}</p>
+  }
+  @if (draft() && !issued()) {
+    <p>{{ 'import.applied' | t }}</p>
+  }
+  @if (recognizer(); as layout) {
+    <p>{{ layout.key | t: layout.params }}</p>
+  }
+  @if (warnings().length) {
+    <section class="notice warning" aria-labelledby="import-warnings-title">
+      <p><strong id="import-warnings-title"><mat-icon aria-hidden="true">warning</mat-icon>{{ 'import.warnings.title' | t }}</strong></p>
+      <ul>
+        @for (text of warnings(); track $index) {
+          <li>{{ text }}</li>
+        }
+      </ul>
+    </section>
+  }
+</div>
+
+@if (refusal(); as message) {
+  <p class="notice error" role="alert">{{ message }}</p>
+}
+
+@if (state().kind === 'failed') {
+  <div class="notice error" role="alert">
+    <p>{{ 'import.error.failed' | t }}</p>
+    <div><button mat-stroked-button type="button" (click)="retry()">{{ 'common.retry' | t }}</button></div>
+  </div>
+}

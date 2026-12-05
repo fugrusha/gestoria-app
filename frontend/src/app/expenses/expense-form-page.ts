@@ -3,6 +3,7 @@ import { LedgerFormFrame } from '../core/ledger-form-frame';
 import { LedgerFormPage } from '../core/ledger-form-page';
 import { TranslatePipe } from '../core/translate.pipe';
 import { ExpenseForm } from './expense-form';
+import { ExpenseImport } from './expense-import';
 import { Expense, ExpensesData } from './expenses-data';
 
 /**
@@ -13,7 +14,7 @@ import { Expense, ExpensesData } from './expenses-data';
  */
 @Component({
   selector: 'app-expense-form-page',
-  imports: [ExpenseForm, LedgerFormFrame, TranslatePipe],
+  imports: [ExpenseForm, ExpenseImport, LedgerFormFrame, TranslatePipe],
   templateUrl: './expense-form-page.html',
 })
 export class ExpenseFormPage extends LedgerFormPage<Expense> {

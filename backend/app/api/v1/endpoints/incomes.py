@@ -8,7 +8,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.api.deps import ensure_contact_in_entity, get_owned_entity
-from app.core.currencies import Currency, convert_to_euros
+from app.core.currencies import Currency, apply_currency_patch, convert_to_euros
 from app.core.eu import vat_matches_country
 from app.database import get_db
 from app.models.entity import LegalEntity
@@ -36,42 +36,6 @@ def _commit(db: Session) -> None:
     except IntegrityError:
         db.rollback()
         raise HTTPException(status.HTTP_409_CONFLICT, NUMBER_IN_USE) from None
-
-
-FOREIGN_FIELDS = ("original_amount", "exchange_rate", "exchange_rate_date", "exchange_rate_source")
-# A patch of any of these on a foreign income moves the euro base; nothing else does.
-BASE_INPUTS = frozenset({"currency", "original_amount", "exchange_rate"})
-
-
-def _unprocessable(detail: str) -> HTTPException:
-    return HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, detail)
-
-
-def _apply_currency_rules(income: Income, changes: dict) -> None:
-    """Judge the currency rules on the values the income would have after the patch, as the create schema does, and
-    edit `changes` to carry the derived base. Raises 422 before anything is set, so a refused patch changes nothing."""
-    if "currency" in changes:
-        changes["currency"] = Currency(changes["currency"]).value
-    currency = changes.get("currency", income.currency)
-
-    if currency == Currency.EUR:
-        if any(changes.get(field) is not None for field in FOREIGN_FIELDS):
-            raise _unprocessable("an income in EUR has no original amount, exchange rate, rate date or rate source")
-        # Back to euro: the original side goes, the converted base stays unless the patch sends one.
-        for field in FOREIGN_FIELDS:
-            changes[field] = None
-        return
-
-    if changes.get("base_amount") is not None:
-        raise _unprocessable(f"base_amount is derived for an income in {currency}, do not send it")
-    merged = {field: changes.get(field, getattr(income, field)) for field in FOREIGN_FIELDS}
-    if any(value is None for value in merged.values()):
-        raise _unprocessable(
-            f"an income in {currency} needs original_amount, exchange_rate, exchange_rate_date "
-            "and exchange_rate_source"
-        )
-    if BASE_INPUTS & changes.keys():
-        changes["base_amount"] = convert_to_euros(merged["original_amount"], merged["exchange_rate"])
 
 
 @router.post("", response_model=IncomeRead, status_code=status.HTTP_201_CREATED)
@@ -172,8 +136,10 @@ def update_income(
                 status.HTTP_422_UNPROCESSABLE_CONTENT, "client_tax_id must start with the VAT prefix of client_country"
             )
 
-    if (BASE_INPUTS | {"base_amount", "exchange_rate_date", "exchange_rate_source"}) & changes.keys():
-        _apply_currency_rules(income, changes)
+    try:
+        apply_currency_patch(income, changes, resource="income")
+    except ValueError as error:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(error)) from None
 
     for field, value in changes.items():
         setattr(income, field, value)

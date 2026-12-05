@@ -70,6 +70,11 @@ def test_the_saved_rows_are_the_files(client, setup):
     assert income["irpf_withholding_rate"] == "0.00"
     gastos = client.get(f"/api/v1/entities/{entity}/expenses", headers=headers).json()
     assert {g["category"] for g in gastos} >= {"629", "6294", "642"}
+    assert all(g["currency"] == "EUR" for g in gastos)
+    assert all(
+        g[field] is None for g in gastos
+        for field in ("original_amount", "exchange_rate", "exchange_rate_date", "exchange_rate_source")
+    )
 
 
 def test_a_second_upload_adds_nothing(client, setup):
@@ -79,6 +84,39 @@ def test_a_second_upload_adds_nothing(client, setup):
     assert body["saved"] is True
     assert body["counts"]["ingresos"]["already_present"] == 9 and body["counts"]["gastos"]["already_present"] == 47
     assert _counts(client, headers, entity) == (9, 47)
+
+
+def test_usd_export_import_skips_existing_snapshot_but_new_entity_receives_only_eur(client, setup):
+    from tests.test_expense_currencies import USD_EXPENSE
+
+    headers, entity = setup
+    fields = {"iae_epigrafe": "763", "activity_code": "A", "activity_type": "05"}
+    assert client.patch(f"/api/v1/entities/{entity}", headers=headers, json=fields).status_code == 200
+    response = client.post(
+        f"/api/v1/entities/{entity}/expenses", headers=headers,
+        json={**USD_EXPENSE, "provider_country": "ES", "provider_tax_id": "A58818501", "invoice_number": "USD-1"},
+    )
+    assert response.status_code == 201
+    expense = response.json()
+    workbook = client.get(
+        f"/api/v1/entities/{entity}/libro-registro/file", headers=headers, params={"year": 2026, "quarter": 4}
+    )
+    assert workbook.status_code == 200
+
+    same = _upload(client, headers, entity, workbook.content, dry_run=False)
+    assert same.status_code == 200, same.text
+    assert same.json()["counts"]["gastos"] == {"read": 1, "new": 0, "already_present": 1, "different": 0}
+    assert client.get(f"/api/v1/entities/{entity}/expenses/{expense['id']}", headers=headers).json() == expense
+
+    other = create_entity(client, headers, name="Fresh EUR import", nif="Z3258831N")
+    imported = _upload(client, headers, other, workbook.content, dry_run=False)
+    assert imported.status_code == 200, imported.text
+    rows = client.get(f"/api/v1/entities/{other}/expenses", headers=headers).json()
+    assert len(rows) == 1
+    assert rows[0]["currency"] == "EUR"
+    assert all(rows[0][field] is None for field in ("original_amount", "exchange_rate", "exchange_rate_date", "exchange_rate_source"))
+    for field in ("base_amount", "iva_amount", "deductible_base_amount", "total_amount"):
+        assert rows[0][field] == expense[field]
 
 
 def test_warnings_are_returned_and_do_not_block(client, setup):

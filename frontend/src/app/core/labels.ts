@@ -8,8 +8,8 @@ type Currency = components['schemas']['Currency'];
 
 /** Display names of the currencies an income can be in. */
 export const CURRENCY_LABELS: Record<Currency, TranslationKey> = {
-  EUR: 'incomes.currency.EUR',
-  USD: 'incomes.currency.USD',
+  EUR: 'currency.EUR',
+  USD: 'currency.USD',
 };
 
 /** Display names of the stored enum values, as translation keys. The stored value is unchanged. */

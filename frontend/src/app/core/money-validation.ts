@@ -3,6 +3,18 @@ import { compareMoney, parseDecimalInput, parsePercentageInput } from './money';
 
 type StringPath<K extends PathKind> = SchemaPath<string, SchemaPathRules.Supported, K>;
 
+/** A conditional currency amount rule; empty input is handled separately by `required`. */
+export function moneyProblem(text: string, positive: boolean): { kind: string; message: string } | undefined {
+  if (text.trim() === '') {
+    return undefined;
+  }
+  const amount = parseDecimalInput(text);
+  if (amount === undefined) {
+    return { kind: 'money', message: 'validation.money' };
+  }
+  return positive && compareMoney(amount, '0') === 0 ? { kind: 'positive', message: 'validation.positive' } : undefined;
+}
+
 /**
  * Signal Forms rules for money and percentage fields held as the user's text.
  * An empty value passes: pair these with `required` where the field is mandatory.

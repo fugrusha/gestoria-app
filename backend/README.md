@@ -18,6 +18,33 @@ step 6 together with the frontend tests). The manual steps:
 5. Run the API: `uvicorn app.main:app --reload`
 6. Run tests: `pytest`
 
+## Expense currency migration and rollback
+
+Revision `390acb047696` adds EUR-defaulted currency snapshots to expenses, leaving legacy euro
+amounts and linked asset costs unchanged. Apply with `make migrate` from the repo root, before
+deploying the matching frontend. No backfill or rate-provider call is needed.
+
+The four nullable foreign fields hold a USD pre-tax service base (`Numeric(12,2)`), rate in USD
+per EUR (`Numeric(18,8)`), observation date and `ecb`/`manual` source. They are required together
+for USD and null for EUR. Foreign taxes, goods/customs and payments/FX differences are outside
+this feature.
+
+Prefer rolling back the frontend/entry flow while keeping the additive columns and
+currency-aware backend. An older backend must not edit existing USD rows as free-form euro rows.
+The schema downgrade locks expenses and refuses to drop snapshots while any non-EUR row exists.
+Before a deliberate downgrade, back up the database and agree a data-preservation/conversion plan;
+changing currencies or deleting rows merely to bypass the guard would lose accounting evidence.
+
+Verify migrations on a **disposable Postgres database**, not SQLite or the development database.
+From `backend/`, point `DATABASE_URL` at that database for each Alembic command:
+
+1. Upgrade to `f7a3c5e19b28` and seed representative euro expenses and linked assets.
+2. Upgrade to `head`, downgrade to `f7a3c5e19b28`, then upgrade to `head`; compare all original
+   amounts/dates/link values after each step and confirm EUR/null defaults after upgrade.
+3. Run `.venv/bin/alembic check`.
+4. Add a complete USD snapshot, attempt downgrade and confirm refusal leaves the revision,
+   snapshot, euro amounts and asset values intact.
+
 ## Structure
 
 - `app/models` — SQLAlchemy models (`User`, `LegalEntity`, `Income`,

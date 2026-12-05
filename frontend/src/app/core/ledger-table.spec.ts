@@ -16,7 +16,11 @@ import { LedgerColumn, LedgerTable } from './ledger-table';
 import { LOCALE_KEY } from './storage-keys';
 
 // The specs read the English copy; Spanish, the default, is covered where it matters.
-beforeEach(() => localStorage.setItem(LOCALE_KEY, 'en'));
+beforeEach(() => {
+  // Another spec can leave a token behind; the table fixture does not load a signed-in entity list.
+  localStorage.clear();
+  localStorage.setItem(LOCALE_KEY, 'en');
+});
 
 interface Thing {
   id: string;

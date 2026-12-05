@@ -22,7 +22,7 @@ import { I18n } from '../core/i18n';
 import { formatIban } from '../core/iban';
 import { CURRENCY_LABELS, OPERATION_LABELS } from '../core/labels';
 import { compareMoney, formatMoney, parseDecimalInput, parsePercentageInput, parseRateInput } from '../core/money';
-import { validatePercentage } from '../core/money-validation';
+import { moneyProblem, validatePercentage } from '../core/money-validation';
 import { OPEN_BLOB } from '../core/open-blob';
 import { TranslatePipe } from '../core/translate.pipe';
 import { Income, IncomeChanges, IncomeInput, IncomesData } from './incomes-data';
@@ -109,9 +109,9 @@ export class IncomeForm {
     // instead, and the base is derived. Each rule applies only to the fields the chosen currency shows.
     required(path.baseAmount, { message: 'field.error.baseAmount', when: () => !this.foreign() });
     validate(path.baseAmount, ({ value }) => (this.foreign() ? undefined : moneyProblem(value(), false)));
-    required(path.originalAmount, { message: 'incomes.error.originalAmount', when: () => this.foreign() });
+    required(path.originalAmount, { message: 'currency.error.originalAmount', when: () => this.foreign() });
     validate(path.originalAmount, ({ value }) => (this.foreign() ? moneyProblem(value(), true) : undefined));
-    required(path.rate, { message: 'incomes.error.rate', when: () => this.foreign() });
+    required(path.rate, { message: 'currency.error.rate', when: () => this.foreign() });
     validate(path.rate, ({ value }) =>
       this.foreign() && value().trim() !== '' && parseRateInput(value()) === undefined
         ? { kind: 'rate', message: 'validation.rate' }
@@ -198,7 +198,7 @@ export class IncomeForm {
     if (!this.lookupAsked() || this.lookup.status() !== 'error') {
       return undefined;
     }
-    return errorStatus(this.lookup.error()) === 404 ? 'incomes.rate.error.notFound' : 'incomes.rate.error.unavailable';
+    return errorStatus(this.lookup.error()) === 404 ? 'currency.rate.error.notFound' : 'currency.rate.error.unavailable';
   });
 
   /** Where the sent rate comes from: the ECB's, unless the user typed it. */
@@ -559,21 +559,6 @@ export class IncomeForm {
       payment_iban: this.paymentIban() || null,
     };
   }
-}
-
-/**
- * The Signal Forms error for a typed amount that is not one (empty passes: `required` decides that), and, when
- * `positive`, for zero. The base amount of a euro income may be zero or a credit note, the original amount may not.
- */
-function moneyProblem(text: string, positive: boolean): { kind: string; message: string } | undefined {
-  if (text.trim() === '') {
-    return undefined;
-  }
-  const amount = parseDecimalInput(text);
-  if (amount === undefined) {
-    return { kind: 'money', message: 'validation.money' };
-  }
-  return positive && compareMoney(amount, '0') === 0 ? { kind: 'positive', message: 'validation.positive' } : undefined;
 }
 
 /** Amounts reaching here passed validation, so a missing value is a programming error, not user input. */

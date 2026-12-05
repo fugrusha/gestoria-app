@@ -77,7 +77,7 @@
     </mat-form-field>
 
     <mat-form-field appearance="outline">
-      <mat-label>{{ 'incomes.field.currency' | t }}</mat-label>
+      <mat-label>{{ 'currency.field.currency' | t }}</mat-label>
       <mat-select [formField]="incomeForm.currency">
         @for (code of currencies; track code) {
           <mat-option [value]="code">{{ currencyLabels[code] | t }}</mat-option>
@@ -95,8 +95,8 @@
       </mat-form-field>
 
       <mat-form-field appearance="outline">
-        <mat-label>{{ 'incomes.field.rate' | t: { currency: currencyCode() } }}</mat-label>
-        <mat-hint>{{ (rateTyped() ? 'incomes.rate.hint.manual' : 'incomes.rate.hint.ecb') | t }}</mat-hint>
+        <mat-label>{{ 'currency.field.rate' | t: { currency: currencyCode() } }}</mat-label>
+        <mat-hint>{{ (rateTyped() ? 'currency.rate.hint.manual' : 'currency.rate.hint.ecb') | t }}</mat-hint>
         <input matInput inputmode="decimal" [formField]="incomeForm.rate" />
         @if (incomeForm.rate().touched() && incomeForm.rate().errors().length) {
           <mat-error>{{ incomeForm.rate().errors()[0].message | t }}</mat-error>
@@ -104,7 +104,7 @@
       </mat-form-field>
 
       <mat-form-field appearance="outline">
-        <mat-label>{{ 'incomes.field.rateDate' | t }}</mat-label>
+        <mat-label>{{ 'currency.field.rateDate' | t }}</mat-label>
         <input matInput type="date" [formField]="incomeForm.rateDate" />
         @if (incomeForm.rateDate().touched() && incomeForm.rateDate().errors().length) {
           <mat-error>{{ incomeForm.rateDate().errors()[0].message | t }}</mat-error>
@@ -112,17 +112,17 @@
       </mat-form-field>
 
       <mat-form-field appearance="outline">
-        <mat-label>{{ 'incomes.field.rateSource' | t }}</mat-label>
-        <input matInput readonly [value]="(rateTyped() ? 'incomes.rateSource.manual' : 'incomes.rateSource.ecb') | t" />
+        <mat-label>{{ 'currency.field.rateSource' | t }}</mat-label>
+        <input matInput readonly [value]="(rateTyped() ? 'currency.source.manual' : 'currency.source.ecb') | t" />
       </mat-form-field>
 
       <mat-form-field appearance="outline">
-        <mat-label>{{ 'incomes.field.euroBase' | t }}</mat-label>
+        <mat-label>{{ 'currency.field.euroBase' | t }}</mat-label>
         <input matInput readonly [value]="euroBase()" />
       </mat-form-field>
 
       @if (previousDay(); as day) {
-        <p class="notice info wide" role="status">{{ 'incomes.rate.previousDay' | t: day }}</p>
+        <p class="notice info wide" role="status">{{ 'currency.rate.previousDay' | t: day }}</p>
       }
       @if (lookupFailure(); as failure) {
         <p class="notice warning wide" role="status">{{ failure | t }}</p>

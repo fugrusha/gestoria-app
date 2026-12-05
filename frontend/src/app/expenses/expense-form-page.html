@@ -5,7 +5,12 @@
   (retry)="retry()"
 >
   @if (view() === 'ready') {
+    <!-- the create route only; a copy is still a create form -->
+    @if (!editing()) {
+      <app-expense-import [entityId]="entityIdForForm()" [form]="expenseForm" />
+    }
     <app-expense-form
+      #expenseForm
       [entityId]="entityIdForForm()"
       [expense]="row()"
       [copyOf]="seed()"

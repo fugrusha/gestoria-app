@@ -5,6 +5,11 @@ import { TestBed } from '@angular/core/testing';
 import { Expense, ExpenseInput, ExpensesData } from './expenses-data';
 
 const expense: Expense = {
+  currency: 'EUR',
+  original_amount: null,
+  exchange_rate: null,
+  exchange_rate_date: null,
+  exchange_rate_source: null,
   id: 'x1',
   entity_id: 'e1',
   category: '621',
@@ -34,6 +39,26 @@ describe('ExpensesData', () => {
   afterEach(() => backend.verify());
 
   describe('create', () => {
+    it('sends a complete USD snapshot as strings without a euro base', async () => {
+      const input: ExpenseInput = {
+        category: '6297', provider_name: 'USD service', expense_date: '2026-11-16',
+        currency: 'USD', original_amount: '1000.00', exchange_rate: '1.08475',
+        exchange_rate_date: '2026-11-13', exchange_rate_source: 'manual',
+      };
+      // Compile-time contract: generated number|string inputs are narrowed to strings.
+      // @ts-expect-error numeric money is not accepted by the app wrapper
+      const numericAmount: ExpenseInput = { ...input, original_amount: 1000 };
+      // @ts-expect-error numeric rates are not accepted by the app wrapper
+      const numericRate: ExpenseInput = { ...input, exchange_rate: 1.08475 };
+      expect(numericAmount).toBeDefined();
+      expect(numericRate).toBeDefined();
+      const created = data.create('e1', input);
+      const request = backend.expectOne({ method: 'POST', url: '/api/v1/entities/e1/expenses' });
+      expect(request.request.body).toEqual(input);
+      expect(request.request.body).not.toHaveProperty('base_amount');
+      request.flush({ ...expense, ...input, base_amount: '921.87' }, { status: 201, statusText: 'Created' });
+      expect((await created).exchange_rate).toBe('1.08475');
+    });
     it('posts to the entity route with money and percentages as JSON strings', async () => {
       const input: ExpenseInput = {
         category: '621',

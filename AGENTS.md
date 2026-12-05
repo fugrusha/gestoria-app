@@ -28,6 +28,13 @@ code does not confess.
 
 When a change alters behaviour that the code does not state on its own, record it in the `AGENTS.md` of the folder that owns it.
 
+For a cross-stack OpenSpec implementation, use `/feature-apply <change>`:
+it stages backend work, generated API types, frontend work, independent review
+and integration checks. The generated `/opsx-apply` remains available for the
+ordinary single-agent workflow. Neither command changes the feature spec.
+When planning a new cross-stack change, prefer a few verifiable handoff
+milestones with detailed acceptance criteria over many tiny task checkboxes.
+
 ## Commands
 
 Run from the repo root; `make help` lists every target.

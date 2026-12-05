@@ -1,0 +1,37 @@
+:host {
+  display: block;
+  margin-bottom: 16px;
+}
+
+.choose {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+}
+
+.hint {
+  color: var(--gs-text-2);
+  font-size: 0.875rem;
+}
+
+.live > p {
+  margin: 8px 0 0;
+}
+
+.working {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.notice ul {
+  margin: 4px 0 0;
+  padding-inline-start: 20px;
+}
+
+.notice strong {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}

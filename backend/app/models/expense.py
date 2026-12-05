@@ -6,6 +6,7 @@ from sqlalchemy import Enum, ForeignKey, Numeric, String
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.core.categories import ExpenseCategory, stored_values
+from app.core.currencies import Currency, ExchangeRateSource
 from app.core.invoice_types import InvoiceType
 from app.core.money import money
 from app.core.operations import NO_IVA_OPERATIONS, OperationType
@@ -40,7 +41,16 @@ class Expense(Base, TimestampMixin):
     )
     description: Mapped[str | None] = mapped_column(String(500), default=None)
     expense_date: Mapped[date]
+    # Always euros; foreign service bases are converted before saving, never from a live rate on read.
     base_amount: Mapped[Decimal] = mapped_column(Numeric(12, 2))
+    currency: Mapped[str] = mapped_column(String(3), default=Currency.EUR.value, server_default=Currency.EUR.value)
+    # Pre-tax invoice base, not the bank debit or foreign-tax-inclusive total. All four are null for EUR.
+    original_amount: Mapped[Decimal | None] = mapped_column(Numeric(12, 2), default=None)
+    exchange_rate: Mapped[Decimal | None] = mapped_column(Numeric(18, 8), default=None)
+    exchange_rate_date: Mapped[date | None] = mapped_column(default=None)
+    exchange_rate_source: Mapped[ExchangeRateSource | None] = mapped_column(
+        Enum(ExchangeRateSource, native_enum=False, length=10, values_callable=stored_values), default=None
+    )
     iva_rate: Mapped[Decimal] = mapped_column(Numeric(5, 2), default=Decimal("21.00"))
     deductible_percentage: Mapped[Decimal] = mapped_column(Numeric(5, 2), default=Decimal("100.00"))
     operation_type: Mapped[OperationType] = mapped_column(

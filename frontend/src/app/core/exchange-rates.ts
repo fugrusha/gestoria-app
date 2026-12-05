@@ -1,5 +1,7 @@
-import { HttpErrorResponse, httpResource } from '@angular/common/http';
-import { Service } from '@angular/core';
+import { HttpClient, HttpErrorResponse, httpResource } from '@angular/common/http';
+import { inject, Service } from '@angular/core';
+import { rxResource } from '@angular/core/rxjs-interop';
+import { map } from 'rxjs';
 import type { components } from '../api/schema';
 import { API_BASE } from './api';
 
@@ -23,6 +25,7 @@ export function errorStatus(error: unknown): number | undefined {
  */
 @Service()
 export class ExchangeRates {
+  private readonly http = inject(HttpClient);
   /**
    * The rate of `currency` on `date` (ISO). Idle while either is undefined. A date with no rate of its own answers
    * the latest earlier one, with the date it really comes from. Call from an injection context.
@@ -48,6 +51,19 @@ export class ExchangeRates {
       return value === undefined || exchange === undefined
         ? undefined
         : { url: `${API_BASE}/exchange-rates/convert`, params: { amount: value, rate: exchange } };
+    });
+  }
+
+  /** A conversion carrying its exact primitive input key, for cost validation that must reject stale values. */
+  preview(key: () => string | undefined) {
+    return rxResource({
+      params: key,
+      stream: ({ params }) => {
+        const [amount, rate] = params.split('|');
+        return this.http.get<EuroConversion>(`${API_BASE}/exchange-rates/convert`, { params: { amount, rate } }).pipe(
+          map((value) => ({ ...value, inputKey: params })),
+        );
+      },
     });
   }
 }

@@ -6,7 +6,7 @@ from typing import Annotated
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
 
 from app.core.categories import IncomeCategory
-from app.core.currencies import Currency, ExchangeRateSource
+from app.core.currencies import FOREIGN_FIELDS, Currency, ExchangeRateSource, validate_currency_snapshot
 from app.core.eu import vat_matches_country
 from app.core.operations import OperationType
 from app.schemas.types import ExchangeRate, FreeText, OriginalAmount, PaymentIban
@@ -52,20 +52,12 @@ class IncomeCreate(IncomeBase):
 
     @model_validator(mode="after")
     def currency_fields_match_currency(self) -> "IncomeCreate":
-        foreign = (self.original_amount, self.exchange_rate, self.exchange_rate_date, self.exchange_rate_source)
-        if self.currency is Currency.EUR:
-            if self.base_amount is None:
-                raise ValueError("base_amount is required for an income in EUR")
-            if any(value is not None for value in foreign):
-                raise ValueError("an income in EUR has no original amount, exchange rate, rate date or rate source")
-        else:
-            if any(value is None for value in foreign):
-                raise ValueError(
-                    f"an income in {self.currency} needs original_amount, exchange_rate, exchange_rate_date "
-                    "and exchange_rate_source"
-                )
-            if self.base_amount is not None:
-                raise ValueError(f"base_amount is derived for an income in {self.currency}, do not send it")
+        validate_currency_snapshot(
+            self.currency,
+            self.base_amount,
+            tuple(getattr(self, field) for field in FOREIGN_FIELDS),
+            resource="income",
+        )
         return self
 
 

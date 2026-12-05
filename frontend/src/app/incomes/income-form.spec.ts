@@ -2539,7 +2539,7 @@ describe('IncomeForm', () => {
         expect(await value(/^Fecha del tipo de cambio/)).toBe('2026-11-13');
         expect(await value(/^Origen del tipo/)).toBe('Tipo de referencia del ECB');
         expect(await (await formField(/^Tipo de cambio/)).getTextHints()).toEqual([
-          'Tipo de referencia del ECB, publicado solo a título informativo. Se convierte a la fecha del tipo (el devengo), no a la del cobro. Es un borrador: compruébalo antes de presentar.',
+          'Tipo de referencia del ECB, publicado solo a título informativo. Se convierte a la fecha del tipo, no a la del pago o cobro. Es un borrador: compruébalo antes de presentar.',
         ]);
         expect(await (await formField(/^Base imponible en euros/)).getTextHints()).toEqual([]);
 
