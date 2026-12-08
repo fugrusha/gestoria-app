@@ -1,0 +1,14 @@
+.DS_Store
+node_modules/
+
+# Local tool state and indexes
+.codegraph/
+.playwright-mcp/
+.claude/settings.local.json
+
+# Real invoices and filings (personal data)
+ai-docs/invoice-examples/
+ai-docs/excel-examples/
+
+# One-off backup archive
+frontend/.design-system-backup/
