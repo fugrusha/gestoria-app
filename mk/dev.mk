@@ -8,7 +8,7 @@ VENV      := backend/.venv
 PIP_STAMP := $(VENV)/.installed
 NPM_STAMP := frontend/node_modules/.installed
 
-.PHONY: setup db migrate api web clean-deps
+.PHONY: setup db migrate api web clean-deps lock
 
 setup: backend/.env $(PIP_STAMP) $(NPM_STAMP) ## Create the venv and .env, install backend and frontend dependencies
 
@@ -24,8 +24,12 @@ $(VENV)/bin/python:
 		exit 1; }
 	$(PYTHON) -m venv $(VENV)
 
-# Reinstalled only when pyproject.toml changes.
-$(PIP_STAMP): backend/pyproject.toml | $(VENV)/bin/python
+# Reinstalled only when pyproject.toml or the lockfile changes. The locked runtime versions go in
+# first (hash-checked, the same set the production image installs); pip then adds the project and
+# pytest and leaves those pins alone. pip cannot install an editable project in hash mode, hence two steps.
+# After editing the dependencies in pyproject.toml, run `make lock` before this.
+$(PIP_STAMP): backend/pyproject.toml backend/requirements.lock | $(VENV)/bin/python
+	cd backend && .venv/bin/python -m pip install --require-hashes --no-deps -r requirements.lock
 	cd backend && .venv/bin/python -m pip install -e ".[dev]"
 	touch $@
 
@@ -51,6 +55,16 @@ api: migrate ## Migrate, then run the API with reload on :8000 (own terminal)
 
 web: ## Run the Angular dev server on :4200, proxying /api to :8000 (own terminal)
 	cd frontend && npm start
+
+# Runs in a Python 3.12 Linux container (the production image's interpreter and platform), so
+# nothing is installed on the host. Existing pins are kept: only a change in pyproject.toml moves
+# them, unless you ask for newer releases with `make lock LOCK_ARGS=--upgrade`.
+LOCK_ARGS ?=
+lock: ## Recompile backend/requirements.lock (pinned, hashed) from pyproject.toml (needs Docker)
+	docker run --rm -v "$(CURDIR)/backend:/work" -w /work -e HOME=/tmp -e PIP_DISABLE_PIP_VERSION_CHECK=1 --user "$$(id -u):$$(id -g)" \
+		python:3.12-slim-bookworm sh -c \
+		'python -m pip install --quiet --no-warn-script-location pip-tools==7.7.0 && \
+		python -m piptools compile pyproject.toml --generate-hashes --strip-extras --quiet --output-file requirements.lock $(LOCK_ARGS)'
 
 clean-deps: ## Delete backend/.venv and frontend/node_modules (reinstall with make setup)
 	rm -rf backend/.venv frontend/node_modules

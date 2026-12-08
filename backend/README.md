@@ -13,7 +13,9 @@ step 6 together with the frontend tests). The manual steps:
 
 1. Copy `.env.example` to `.env` and adjust if needed.
 2. Start Postgres: `docker compose up -d`
-3. Install dependencies: `pip install -e ".[dev]"`
+3. Install dependencies: `pip install --require-hashes --no-deps -r requirements.lock`, then `pip install -e ".[dev]"`
+   (the first installs the pinned, hash-checked versions the production image also uses; the second adds the project
+   and pytest on top of them). `pyproject.toml` keeps only minimum versions; after changing it, run `make lock`.
 4. Run migrations: `alembic upgrade head`
 5. Run the API: `uvicorn app.main:app --reload`
 6. Run tests: `pytest`

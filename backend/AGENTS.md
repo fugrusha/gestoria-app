@@ -10,6 +10,12 @@ Prefer the make targets from the repo root (`make api`, `make migrate`, `make te
 - A single test: `make test-backend ARGS="tests/test_entities.py::test_entity_isolation_between_users"`
 - A migration after a model change, from `backend/` (Alembic reads `alembic.ini` and `.env` relative to it):
   `.venv/bin/alembic revision --autogenerate -m "..."`, then read the generated file before applying it
+- Dependencies are pinned in `requirements.lock` (exact versions with hashes, runtime only, compiled for Python 3.12 on Linux
+  by `pip-compile`), which the production image installs with `--require-hashes` and `make setup` installs first, so tests
+  run on what ships. `pyproject.toml` stays the place for minimum versions: after editing its `dependencies`, run `make lock`
+  (needs Docker; keeps existing pins), and `make lock LOCK_ARGS=--upgrade` to take newer releases, then `make setup` and
+  `make test-backend` before committing the new lock. Nothing alerts you to a vulnerable pin; upgrading is manual. `pytest`
+  is not in the lock (dev extra only), and `--no-deps` is deliberate: the lock is complete, so pip never resolves anything
 - After changing a request/response schema or an enum, regenerate the frontend types (`../AGENTS.md`, **Generated API types**)
 
 Tests run against an in-memory SQLite engine with `get_db` overridden

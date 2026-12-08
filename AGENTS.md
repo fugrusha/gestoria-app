@@ -24,6 +24,7 @@ code does not confess.
 - `backend/AGENTS.md` — FastAPI, SQLAlchemy, Alembic: tenancy chokepoint, the Modelo reports, the ledgers, invoice PDF, libro registro export and import, ECB rates
 - `frontend/AGENTS.md` — Angular SPA: ledger screens and forms, i18n, report views, testing gotchas; visual rules are in `frontend/DESIGN.md`
 - `ai-docs/` — research notes on what is and isn't verified against AEAT (`casilla-research.md`, `modelo-349-research.md`, `libro-registro-research.md`, `invoice-legal-research.md`, `asset-iva-research.md`, `foreign-currency-research.md`)
+- `deploy/` — production packaging (Dockerfile, Caddyfile, Compose); the runbook, launch gates and release procedure are `ai-docs/first-deployment-guide.md`. Never put a database in this stack, and keep `deploy/.env` and `deploy/api.env` untracked
 - `openspec/` — one folder per change (`proposal`, `design`, `tasks`); the paragraphs here and in the two folders' `AGENTS.md` cite them as `openspec/changes/<name>/`
 
 When a change alters behaviour that the code does not state on its own, record it in the `AGENTS.md` of the folder that owns it.

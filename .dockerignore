@@ -1,0 +1,32 @@
+# Build context for deploy/Dockerfile is the repo root: send only what the images need.
+.git
+.claude
+.agents
+.opencode
+.playwright-mcp
+.mcp.json
+.DS_Store
+**/.DS_Store
+
+# Secrets and local state
+**/.env
+**/*.env
+deploy/.env
+deploy/api.env
+backend/.venv
+backend/.pytest_cache
+**/__pycache__
+**/.codegraph
+
+# Frontend artefacts are rebuilt inside the image
+frontend/node_modules
+frontend/dist
+frontend/.angular
+frontend/.design-system-backup
+
+# Not needed to build
+ai-docs
+openspec
+backend/tests
+backend/scripts
+backend/docker-compose.yml
