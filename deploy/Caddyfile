@@ -1,0 +1,28 @@
+# One origin for the SPA and the API (the backend has no CORS middleware on purpose).
+# SITE_ADDRESS comes from deploy/.env: the public hostname in production (Caddy gets and
+# renews its HTTPS certificate itself), or `:80` for a plain-HTTP local smoke test.
+{$SITE_ADDRESS} {
+	encode zstd gzip
+
+	header {
+		X-Content-Type-Options nosniff
+		Referrer-Policy strict-origin-when-cross-origin
+		X-Frame-Options DENY
+		-Server
+	}
+	# No Content-Security-Policy yet. If you add one it must allow Google Identity Services
+	# (https://accounts.google.com/gsi/) and the Google Fonts index.html links to.
+
+	# /api/v1/... reaches FastAPI with its prefix intact. /health is outside /api and is
+	# deliberately not routed publicly; the container healthcheck and `docker compose exec` use it.
+	handle /api/* {
+		reverse_proxy api:8000
+	}
+
+	# Everything else is the Angular build, with index.html as the deep-link fallback.
+	handle {
+		root * /srv
+		try_files {path} /index.html
+		file_server
+	}
+}

@@ -1,0 +1,54 @@
+# Production stack: the API and Caddy. PostgreSQL is NOT here; it is an external
+# managed database reached through DATABASE_URL in api.env, so recreating, rebuilding
+# or `down`-ing this stack never touches the data. Runbook: ai-docs/first-deployment-guide.md.
+#
+# Run from the repo root:  docker compose -f deploy/compose.yaml <command>
+# Files next to this one, both untracked (see the *.example templates):
+#   .env     SITE_ADDRESS (and optionally RELEASE), read by Compose for substitution
+#   api.env  the backend's secrets and settings, passed only to the api container
+name: gestoria
+
+services:
+  api:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+      target: api
+    image: gestoria-api:${RELEASE:-local}
+    env_file: api.env
+    restart: unless-stopped
+    # Reachable only from Caddy on the Compose network; never published to the host.
+    expose:
+      - "8000"
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+
+  web:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+      target: web
+    image: gestoria-web:${RELEASE:-local}
+    restart: unless-stopped
+    depends_on:
+      - api
+    environment:
+      SITE_ADDRESS: ${SITE_ADDRESS:?set SITE_ADDRESS in deploy/.env}
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      # Caddy's certificates and ACME account. Losing it only means re-issuing the
+      # certificate (Let's Encrypt rate limits apply); it holds no application data.
+      - caddy_data:/data
+      - caddy_config:/config
+
+volumes:
+  caddy_data:
+  caddy_config:
