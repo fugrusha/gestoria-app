@@ -1,0 +1,79 @@
+# OPTIONAL self-hosted PostgreSQL for a single VPS (option B in ai-docs/first-deployment-guide.md).
+# A separate Compose project from deploy/compose.yaml on purpose: recreating, rebuilding or
+# `down`-ing the app stack never touches this one, and the reverse. Skip this folder entirely
+# if you use a managed database.
+#
+# Run from the repo root:  docker compose -f deploy/db/compose.yaml <command>
+# File next to this one, untracked (see db.env.example):
+#   db.env   the database name, user and password, read by both services below
+#
+# Start this stack BEFORE the app: it creates the `gestoria-db` network the app joins
+# (deploy/db/api-network.yaml). The data lives in the named volume `gestoria-pgdata`, whose
+# name is fixed below so a changed project name or folder cannot silently start an empty DB.
+# NEVER run `down -v`, `volume prune` or `system prune --volumes` on this host.
+name: gestoria-db
+
+services:
+  db:
+    image: postgres:16-alpine # same major version as the development database
+    env_file: db.env
+    restart: unless-stopped
+    # No `ports:`. Docker writes its own firewall rules, so a published port would be open to
+    # the internet whatever `ufw` says. The API reaches the database over `gestoria-db`.
+    networks:
+      - gestoria-db
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    shm_size: 256mb
+    stop_grace_period: 60s # let Postgres finish its shutdown checkpoint
+    security_opt:
+      - no-new-privileges:true
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+
+  # A daily `pg_dump -Fc` onto the host, kept for 14 days. This is a SAME-HOST copy: it protects
+  # against a bad migration or a deleted row, not against losing the VPS. Copy
+  # /var/backups/gestoria off the server (encrypted) as well, and restore one into a throwaway
+  # database before trusting it (launch gate 3 in the guide).
+  backup:
+    image: postgres:16-alpine # pg_dump must be at least as new as the server
+    env_file: db.env
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    networks:
+      - gestoria-db
+    volumes:
+      - /var/backups/gestoria:/backups
+    security_opt:
+      - no-new-privileges:true
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        while true; do
+          f=/backups/gestoria-$$(date -u +%Y%m%dT%H%M%SZ).dump
+          if PGPASSWORD="$$POSTGRES_PASSWORD" pg_dump -Fc -h db -U "$$POSTGRES_USER" -d "$$POSTGRES_DB" -f "$$f.tmp" \
+             && pg_restore -l "$$f.tmp" > /dev/null && mv "$$f.tmp" "$$f"; then
+            echo "backup ok: $$f"
+            find /backups -name 'gestoria-*.dump' -mtime +14 -delete
+          else
+            echo "BACKUP FAILED" >&2
+            rm -f "$$f.tmp"
+          fi
+          sleep 86400
+        done
+
+networks:
+  # `internal` means containers on it cannot reach the internet and nothing is published from it.
+  gestoria-db:
+    name: gestoria-db
+    internal: true
+
+volumes:
+  pgdata:
+    name: gestoria-pgdata

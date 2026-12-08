@@ -9,6 +9,7 @@ node_modules/
 # Production secrets (the *.example templates are tracked)
 deploy/.env
 deploy/api.env
+deploy/db/db.env
 
 # Real invoices and filings (personal data)
 ai-docs/invoice-examples/

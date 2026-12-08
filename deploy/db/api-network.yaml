@@ -1,0 +1,17 @@
+# Compose override that lets the api container reach the self-hosted database in
+# deploy/db/compose.yaml. Only needed with that option; a managed database needs none of it.
+#
+# Pass it as a second -f file to every command that starts the api, including the one-off
+# migration container, otherwise the api cannot resolve the host `db`:
+#   docker compose -f deploy/compose.yaml -f deploy/db/api-network.yaml <command>
+#
+# `default` stays listed so the api keeps its route from Caddy.
+services:
+  api:
+    networks:
+      - default
+      - gestoria-db
+
+networks:
+  gestoria-db:
+    external: true
