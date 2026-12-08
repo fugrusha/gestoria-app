@@ -21,7 +21,7 @@ export const leaveFormGuard: CanDeactivateFn<UnsavedChangesPage> = async (page, 
 
 export const routes: Routes = [
   { path: 'login', loadComponent: () => import('./auth/login').then((m) => m.Login) },
-  { path: 'register', loadComponent: () => import('./auth/register').then((m) => m.Register) },
+  { path: 'register', pathMatch: 'full', redirectTo: 'login' },
   {
     // Everything below needs a session and a loaded, non-empty entity list (see EntityGate).
     path: '',

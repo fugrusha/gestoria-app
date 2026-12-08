@@ -2,7 +2,7 @@ import uuid
 from decimal import Decimal
 
 from fastapi import Depends, HTTPException, status
-from fastapi.security import OAuth2PasswordBearer
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.orm import Session
 
 from app.core.categories import AMORTIZATION_CATEGORIES, ExpenseCategory
@@ -15,7 +15,7 @@ from app.models.expense import Expense
 from app.models.user import User
 from app.services.ecb_rates import EcbRateProvider, RateProvider
 
-oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/api/v1/auth/login")
+bearer_scheme = HTTPBearer(auto_error=False)
 
 
 def get_rate_provider() -> RateProvider:
@@ -24,9 +24,12 @@ def get_rate_provider() -> RateProvider:
 
 
 def get_current_user(
-    token: str = Depends(oauth2_scheme),
+    credentials: HTTPAuthorizationCredentials | None = Depends(bearer_scheme),
     db: Session = Depends(get_db),
 ) -> User:
+    if credentials is None:
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Invalid or expired token")
+    token = credentials.credentials
     user_id = decode_access_token(token)
     if user_id is None:
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Invalid or expired token")

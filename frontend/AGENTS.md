@@ -47,10 +47,16 @@ sign), negatives use a true minus (U+2212), `formatAeat` writes `1618,51` for
 copying into the Sede Electrónica, and `formatDate` shows ISO dates as
 DD/MM/YYYY by string, with no time-zone shift.
 
-**Session and tenancy**: the bearer token lives in `localStorage` behind an
-interceptor; a 401 on any non-auth call clears it and returns to `/login`.
-`/auth/login` is form-encoded, and Angular labels a `URLSearchParams` body
-`application/json`, so the content type is set explicitly in `core/auth.ts`.
+**Session and tenancy**: the app-issued bearer token lives in `localStorage`
+behind an interceptor; a 401 on any protected API call clears it and returns
+to `/login`. Google Identity Services supplies a Google ID credential which
+`AuthService` exchanges once at `/auth/google`; the browser never uses that
+credential as its API token. Public `/auth/config` provides the Google web
+client ID. The interceptor exempts only `/auth/google` and `/auth/config`.
+Set `GOOGLE_CLIENT_ID` and authorize the app's exact JavaScript origin in
+Google Cloud (for local development, `http://localhost:4200`); the backend
+approved-email configuration remains the admission authority. `/register`
+redirects to `/login`; there are no password forms.
 Every entity screen sits under `EntityGate`, which only renders them once the
 user's entity list has loaded and is non-empty; data is fetched with
 `httpResource` keyed on the selected entity, which cancels a superseded

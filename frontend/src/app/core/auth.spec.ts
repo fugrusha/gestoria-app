@@ -36,17 +36,11 @@ describe('AuthService', () => {
 
   afterEach(() => backend.verify());
 
-  it('signs in with a form-encoded body where the email is the username', async () => {
-    const signedIn = auth.signIn('ana@example.com', 'p+ss&w=rd%');
-    const req = backend.expectOne('/api/v1/auth/login');
-
+  it('exchanges a Google credential for the local application JWT', async () => {
+    const signedIn = auth.signInWithGoogle('google-token');
+    const req = backend.expectOne('/api/v1/auth/google');
     expect(req.request.method).toBe('POST');
-    // Set explicitly: Angular would otherwise label a URLSearchParams body application/json.
-    expect(req.request.headers.get('Content-Type')).toBe('application/x-www-form-urlencoded');
-    const sent = new URLSearchParams(req.request.serializeBody() as string);
-    expect(sent.get('username')).toBe('ana@example.com');
-    expect(sent.get('password')).toBe('p+ss&w=rd%');
-
+    expect(req.request.body).toEqual({ credential: 'google-token' });
     req.flush({ access_token: 'tok', token_type: 'bearer' });
     await signedIn;
     expect(tokenStore.token()).toBe('tok');
@@ -54,36 +48,21 @@ describe('AuthService', () => {
     expect(auth.isSignedIn()).toBe(true);
   });
 
-  it('rejects wrong credentials without creating a session', async () => {
-    const signedIn = auth.signIn('ana@example.com', 'wrong');
-    backend.expectOne('/api/v1/auth/login').flush({ detail: 'x' }, { status: 401, statusText: 'Unauthorized' });
+  it('loads public auth config without carrying bearer auth', async () => {
+    tokenStore.set('existing');
+    const loaded = auth.googleConfig();
+    const req = backend.expectOne('/api/v1/auth/config');
+    expect(req.request.method).toBe('GET');
+    expect(req.request.headers.has('Authorization')).toBe(false);
+    req.flush({ google_client_id: 'client-id' });
+    await expect(loaded).resolves.toEqual({ google_client_id: 'client-id' });
+    tokenStore.clear();
+  });
 
+  it('rejects failed Google exchange without creating a session', async () => {
+    const signedIn = auth.signInWithGoogle('bad-token');
+    backend.expectOne('/api/v1/auth/google').flush({}, { status: 401, statusText: 'Unauthorized' });
     await expect(signedIn).rejects.toBeInstanceOf(HttpErrorResponse);
-    expect(auth.isSignedIn()).toBe(false);
-  });
-
-  it('registers and then signs in with the same credentials', async () => {
-    const registered = auth.register({ email: 'ana@example.com', password: 'secret', full_name: 'Ana' });
-    const register = backend.expectOne('/api/v1/auth/register');
-    expect(register.request.body).toEqual({ email: 'ana@example.com', password: 'secret', full_name: 'Ana' });
-    register.flush({ id: '1', email: 'ana@example.com', full_name: 'Ana', is_active: true }, { status: 201, statusText: 'Created' });
-    await tick();
-
-    const login = backend.expectOne('/api/v1/auth/login');
-    const sent = new URLSearchParams(login.request.serializeBody() as string);
-    expect(sent.get('username')).toBe('ana@example.com');
-    expect(sent.get('password')).toBe('secret');
-    login.flush({ access_token: 'tok', token_type: 'bearer' });
-    await registered;
-    expect(auth.isSignedIn()).toBe(true);
-  });
-
-  it('reports an already registered email and does not sign in', async () => {
-    const registered = auth.register({ email: 'ana@example.com', password: 'secret' });
-    backend.expectOne('/api/v1/auth/register').flush({ detail: 'Email already registered' }, { status: 409, statusText: 'Conflict' });
-
-    await expect(registered).rejects.toMatchObject({ status: 409 });
-    backend.expectNone('/api/v1/auth/login');
     expect(auth.isSignedIn()).toBe(false);
   });
 

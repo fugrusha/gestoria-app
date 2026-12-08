@@ -39,11 +39,17 @@ through the ORM cascade, takes everything with it and has no undo. The SQLite te
 cannot show an asset-to-gasto `RESTRICT` ordering failure; deleting an entity with a gasto, its linked asset, an
 income, a contact and two bank accounts was tried once on the Postgres container and succeeded.
 
-**Auth**: minimal JWT bearer flow (`app/core/security.py`,
-`OAuth2PasswordBearer` in `deps.py`), no password reset/email verification —
-sufficient for an invite-only tool. Password hashing uses `bcrypt` directly,
-deliberately not `passlib` (unmaintained, its calibration code breaks against
-modern `bcrypt` releases).
+**Auth**: Google OpenID Connect ID tokens are verified server-side by the
+injectable verifier (`app/services/google_identity.py`) for signature,
+issuer, audience and expiry; only verified emails in the normalized
+`GOOGLE_ALLOWED_EMAILS` JSON list are admitted. An unset/empty list denies
+everyone. `GOOGLE_CLIENT_ID` is exposed only through public `/auth/config`.
+Users bind to unique `google_sub`; the application continues issuing its own
+HS256 JWT with the local user UUID, and `get_owned_entity` remains the tenant
+isolation chokepoint. The migration refuses to upgrade when any user rows
+exist; operators must verify an empty users table before rollout and must not
+delete or reassign accounts to force migration. See `README.md` for coordinated
+backend/frontend rollout and authorized-origin setup.
 
 **Reports** (`app/services/reports.py`): computes Modelo 130 (IRPF pago
 fraccionado), Modelo 303 (IVA) and Modelo 390 (annual rollup of four 303

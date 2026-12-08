@@ -43,16 +43,16 @@ describe('authInterceptor', () => {
     req.flush([]);
   });
 
-  it('does not send the token to the sign-in or registration routes', () => {
+  it('does not send the token only to Google sign-in and public config', () => {
     tokenStore.set('abc');
-    http.post('/api/v1/auth/login', 'x').subscribe();
-    http.post('/api/v1/auth/register', {}).subscribe();
-    const login = backend.expectOne('/api/v1/auth/login');
-    const register = backend.expectOne('/api/v1/auth/register');
-    expect(login.request.headers.has('Authorization')).toBe(false);
-    expect(register.request.headers.has('Authorization')).toBe(false);
-    login.flush({});
-    register.flush({});
+    http.post('/api/v1/auth/google', {}).subscribe();
+    http.get('/api/v1/auth/config').subscribe();
+    const google = backend.expectOne('/api/v1/auth/google');
+    const config = backend.expectOne('/api/v1/auth/config');
+    expect(google.request.headers.has('Authorization')).toBe(false);
+    expect(config.request.headers.has('Authorization')).toBe(false);
+    google.flush({});
+    config.flush({});
   });
 
   it('does not touch requests outside the API', () => {
@@ -87,8 +87,8 @@ describe('authInterceptor', () => {
   it('does not redirect when the sign-in call itself returns 401', async () => {
     await RouterTestingHarness.create('/gastos');
     let status: number | undefined;
-    http.post('/api/v1/auth/login', 'x').subscribe({ error: (e) => (status = e.status) });
-    backend.expectOne('/api/v1/auth/login').flush({}, { status: 401, statusText: 'Unauthorized' });
+    http.post('/api/v1/auth/google', 'x').subscribe({ error: (e) => (status = e.status) });
+    backend.expectOne('/api/v1/auth/google').flush({}, { status: 401, statusText: 'Unauthorized' });
     await TestBed.inject(ApplicationRef).whenStable();
     expect(status).toBe(401);
     expect(TestBed.inject(Router).url).toBe('/gastos');

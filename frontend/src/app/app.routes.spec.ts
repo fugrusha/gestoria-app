@@ -23,7 +23,12 @@ describe('app routes', () => {
     TestBed.configureTestingModule({ providers: [provideRouter(routes), provideHttpClient(), provideHttpClientTesting()] });
   });
 
-  afterEach(() => TestBed.inject(HttpTestingController).verify());
+  afterEach(() => {
+    const backend = TestBed.inject(HttpTestingController);
+    // Redirects mount the real login screen, whose public client config is mocked here.
+    backend.match('/api/v1/auth/config').forEach((request) => request.flush({ google_client_id: 'test-client-id' }));
+    backend.verify();
+  });
 
   it('serves the incomes screen at /ingresos behind the same gate as gastos', async () => {
     const gate = routes.find((route) => route.children)!;

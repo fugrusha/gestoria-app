@@ -4,31 +4,13 @@
     <mat-card-subtitle>{{ 'auth.login.lede' | t }}</mat-card-subtitle>
   </mat-card-header>
   <mat-card-content>
-    <form (submit)="onSubmit($event)" novalidate>
-      <mat-form-field appearance="outline">
-        <mat-label>{{ 'auth.field.email' | t }}</mat-label>
-        <input matInput type="email" autocomplete="username" [formField]="loginForm.email" />
-        @if (loginForm.email().touched() && loginForm.email().errors().length) {
-          <mat-error>{{ loginForm.email().errors()[0].message | t }}</mat-error>
-        }
-      </mat-form-field>
-
-      <mat-form-field appearance="outline">
-        <mat-label>{{ 'auth.field.password' | t }}</mat-label>
-        <input matInput type="password" autocomplete="current-password" [formField]="loginForm.password" />
-        @if (loginForm.password().touched() && loginForm.password().errors().length) {
-          <mat-error>{{ loginForm.password().errors()[0].message | t }}</mat-error>
-        }
-      </mat-form-field>
-
-      @if (error()) {
-        <p class="form-error" role="alert">{{ error() }}</p>
-      }
-
-      <button mat-flat-button type="submit" [disabled]="submitting()">{{ 'auth.login.submit' | t }}</button>
-    </form>
+    <div #googleButton class="google-button"></div>
+    @if (loading()) {
+      <p role="status">{{ 'auth.google.loading' | t }}</p>
+    }
+    @if (error()) {
+      <p class="form-error" role="alert">{{ error() | t }}</p>
+      <button mat-button type="button" (click)="retry()">{{ 'common.retry' | t }}</button>
+    }
   </mat-card-content>
-  <mat-card-actions>
-    <a mat-button routerLink="/register">{{ 'auth.login.toRegister' | t }}</a>
-  </mat-card-actions>
 </mat-card>

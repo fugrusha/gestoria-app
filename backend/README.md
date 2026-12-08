@@ -80,7 +80,35 @@ From `backend/`, point `DATABASE_URL` at that database for each Alembic command:
 - Tenant isolation is enforced at the application layer (`get_owned_entity`),
   not via Postgres row-level security. Fine for Phase 1; RLS could be
   layered on later as defense-in-depth.
-- Auth is a minimal email/password + JWT bearer flow — no password reset or
-  email verification. Sufficient for an invite-only personal tool.
+- Auth uses verified Google ID tokens and a configured approved-email list to
+  establish the local user, then issues the existing application JWT bearer
+  token. Protected routes and local-user tenant isolation remain unchanged.
 - Prior-quarter Modelo 130 payments are not stored; if you filed a figure
   that differs from the app's draft, later quarters will not match the form.
+
+## Google sign-in deployment
+
+Set `GOOGLE_CLIENT_ID` to the Google OAuth **web client ID** and
+`GOOGLE_ALLOWED_EMAILS` to a JSON array of approved addresses, for example:
+
+```dotenv
+GOOGLE_CLIENT_ID=1234567890-example.apps.googleusercontent.com
+GOOGLE_ALLOWED_EMAILS=["owner@example.com"]
+```
+
+The client ID is public; do not put a client secret or real credentials in
+this file or commit approved production addresses. An unset/empty allowlist
+fails closed and admits nobody. Configure the OAuth client's authorized
+JavaScript origins for each exact deployment origin (including the local
+development origin used by the browser).
+
+Before deploying the auth migration, take a backup and verify that the target
+database has **zero rows in `users`**. The migration deliberately refuses to
+run otherwise: it neither deletes users nor links them by email. Do not bypass
+that guard. Deploy the backend and matching frontend together because the
+password endpoints are removed and the API's auth contract changes. Confirm
+the client ID, allowlist, and authorized origin, migrate an empty target, then
+smoke-test approved and rejected sign-in and two-user entity isolation.
+Downgrade also refuses while user rows exist; explicitly handle accounts
+before restoring an older application/schema. Existing app JWT behavior and
+tenant ownership remain unchanged.

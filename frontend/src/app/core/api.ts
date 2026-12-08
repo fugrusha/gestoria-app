@@ -2,4 +2,4 @@
 export const API_BASE = '/api/v1';
 
 /** Account routes that must not carry a session token and whose 401 means "bad credentials", not "session ended". */
-export const AUTH_PATHS = [`${API_BASE}/auth/login`, `${API_BASE}/auth/register`];
+export const AUTH_PATHS = [`${API_BASE}/auth/google`, `${API_BASE}/auth/config`];

@@ -1,6 +1,11 @@
-def auth_headers(client, email="freelancer@example.com", password="s3cret-pass"):
-    client.post("/api/v1/auth/register", json={"email": email, "password": password})
-    login_response = client.post("/api/v1/auth/login", data={"username": email, "password": password})
+from app.config import settings
+
+
+def auth_headers(client, email="freelancer@example.com", password=None):
+    del password
+    settings.google_allowed_emails = [*settings.google_allowed_emails, email]
+    login_response = client.post("/api/v1/auth/google", json={"credential": email})
+    assert login_response.status_code == 200, login_response.text
     token = login_response.json()["access_token"]
     return {"Authorization": f"Bearer {token}"}
 

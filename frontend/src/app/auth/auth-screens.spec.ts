@@ -7,153 +7,222 @@ import { authInterceptor } from '../core/auth-interceptor';
 import { I18n } from '../core/i18n';
 import { TokenStore } from '../core/token-store';
 import { Login } from './login';
-import { Register } from './register';
 import { LOCALE_KEY } from '../core/storage-keys';
 
-@Component({ template: 'home' })
-class Home {}
-
+@Component({ template: 'home' }) class Home {}
 const tick = () => new Promise((resolve) => setTimeout(resolve));
 
-function type(root: HTMLElement, selector: string, value: string): void {
-  const input = root.querySelector<HTMLInputElement>(selector)!;
-  input.value = value;
-  input.dispatchEvent(new Event('input'));
-}
-
-function submitForm(root: HTMLElement): void {
-  root.querySelector('form')!.dispatchEvent(new Event('submit', { cancelable: true }));
-}
-
-describe('auth screens', () => {
+describe('Google auth screen', () => {
   let backend: HttpTestingController;
+  let fixture: ComponentFixture<Login>;
+  let callback: ((response: { credential: string }) => void) | undefined;
+  let rendered: boolean;
+  let renderedLocales: string[];
 
   beforeEach(() => {
     localStorage.clear();
     localStorage.setItem(LOCALE_KEY, 'en');
+    callback = undefined;
+    rendered = false;
+    renderedLocales = [];
+    window.google = { accounts: { id: {
+      initialize: (options) => { callback = options.callback; },
+      renderButton: (target, options) => {
+        rendered = true;
+        renderedLocales.push(options.locale);
+        target.append(document.createElement('span'));
+      },
+    } } };
     TestBed.configureTestingModule({
       providers: [
-        provideRouter([
-          { path: '', component: Home },
-          { path: 'login', component: Login },
-          { path: 'register', component: Register },
-        ]),
-        provideHttpClient(withInterceptors([authInterceptor])),
-        provideHttpClientTesting(),
+        provideRouter([{ path: '', component: Home }, { path: 'login', component: Login }, { path: 'register', redirectTo: 'login' }]),
+        provideHttpClient(withInterceptors([authInterceptor])), provideHttpClientTesting(),
       ],
     });
     backend = TestBed.inject(HttpTestingController);
   });
+  afterEach(() => { backend.verify(); delete window.google; });
 
-  afterEach(() => backend.verify());
+  async function open(): Promise<HTMLElement> {
+    await TestBed.inject(Router).navigateByUrl('/login');
+    fixture = TestBed.createComponent(Login);
+    const config = backend.expectOne('/api/v1/auth/config');
+    expect(config.request.method).toBe('GET');
+    config.flush({ google_client_id: 'test-client-id' });
+    await fixture.whenStable();
+    return fixture.nativeElement;
+  }
 
-  describe('Login', () => {
-    let fixture: ComponentFixture<Login>;
-    let root: HTMLElement;
-
-    beforeEach(async () => {
-      await TestBed.inject(Router).navigateByUrl('/login');
-      fixture = TestBed.createComponent(Login);
-      root = fixture.nativeElement;
-      await fixture.whenStable();
-    });
-
-    it('shows required-field errors and sends nothing when submitted empty', async () => {
-      submitForm(root);
-      await fixture.whenStable();
-
-      expect(root.textContent).toContain('Email is required');
-      expect(root.textContent).toContain('Password is required');
-      backend.expectNone('/api/v1/auth/login');
-    });
-
-    it('speaks Spanish by default: required-field errors and the credentials error', async () => {
-      TestBed.inject(I18n).use('es');
-      submitForm(root);
-      await fixture.whenStable();
-      expect(root.textContent).toContain('Escribe tu correo electrónico');
-      expect(root.textContent).toContain('Escribe tu contraseña');
-
-      type(root, 'input[type=email]', 'ana@example.com');
-      type(root, 'input[type=password]', 'wrong');
-      submitForm(root);
-      await tick();
-      backend.expectOne('/api/v1/auth/login').flush({ detail: 'x' }, { status: 401, statusText: 'Unauthorized' });
-      await tick();
-      await fixture.whenStable();
-
-      expect(root.querySelector('[role=alert]')?.textContent).toContain('El correo o la contraseña no son correctos');
-    });
-
-    it('shows the credentials error and stays on sign-in after a 401', async () => {
-      type(root, 'input[type=email]', 'ana@example.com');
-      type(root, 'input[type=password]', 'wrong');
-      submitForm(root);
-      await tick();
-
-      backend.expectOne('/api/v1/auth/login').flush({ detail: 'x' }, { status: 401, statusText: 'Unauthorized' });
-      await tick();
-      await fixture.whenStable();
-
-      expect(root.querySelector('[role=alert]')?.textContent).toContain('Incorrect email or password');
-      expect(TestBed.inject(TokenStore).token()).toBeUndefined();
-      expect(TestBed.inject(Router).url).toBe('/login');
-    });
-
-    it('creates a session and opens the app after a successful sign-in', async () => {
-      type(root, 'input[type=email]', 'ana@example.com');
-      type(root, 'input[type=password]', 'secret');
-      submitForm(root);
-      await tick();
-
-      backend.expectOne('/api/v1/auth/login').flush({ access_token: 'tok', token_type: 'bearer' });
-      await tick();
-      await fixture.whenStable();
-
-      expect(TestBed.inject(TokenStore).token()).toBe('tok');
-      expect(TestBed.inject(Router).url).toBe('/');
-    });
+  it('renders GIS, exchanges credential once, and redirects on success', async () => {
+    const root = await open();
+    expect(rendered).toBe(true);
+    expect(renderedLocales).toEqual(['en']);
+    expect(root.querySelector('input[type=password], input[type=email], form')).toBeNull();
+    callback!({ credential: 'google-id-token' });
+    const exchange = backend.expectOne('/api/v1/auth/google');
+    expect(exchange.request.body).toEqual({ credential: 'google-id-token' });
+    expect(exchange.request.headers.has('Authorization')).toBe(false);
+    exchange.flush({ access_token: 'app-jwt', token_type: 'bearer' });
+    await tick();
+    expect(TestBed.inject(TokenStore).token()).toBe('app-jwt');
+    expect(TestBed.inject(Router).url).toBe('/');
   });
 
-  describe('Register', () => {
-    let fixture: ComponentFixture<Register>;
-    let root: HTMLElement;
+  it('shows invalid identity in English and does not redirect or clear a rejected sign-in', async () => {
+    const root = await open();
+    callback!({ credential: 'bad' });
+    backend.expectOne('/api/v1/auth/google').flush({}, { status: 401, statusText: 'Unauthorized' });
+    await tick();
+    fixture.detectChanges();
+    expect(root.querySelector('[role=alert]')?.textContent).toContain('invalid or expired');
+    TestBed.inject(I18n).use('es');
+    fixture.detectChanges();
+    expect(root.querySelector('[role=alert]')?.textContent).toContain('no es válida o ha caducado');
+    expect(TestBed.inject(Router).url).toBe('/login');
+    expect(TestBed.inject(TokenStore).token()).toBeUndefined();
+  });
 
-    beforeEach(async () => {
-      fixture = TestBed.createComponent(Register);
-      root = fixture.nativeElement;
-      await fixture.whenStable();
-    });
+  it('shows approval denial in Spanish', async () => {
+    const root = await open();
+    TestBed.inject(I18n).use('es');
+    callback!({ credential: 'denied' });
+    backend.expectOne('/api/v1/auth/google').flush({}, { status: 403, statusText: 'Forbidden' });
+    await tick();
+    fixture.detectChanges();
+    expect(root.querySelector('[role=alert]')?.textContent).toContain('no tiene acceso');
+    expect(TestBed.inject(TokenStore).token()).toBeUndefined();
+  });
 
-    it('reports an email that is already registered and creates no session', async () => {
-      type(root, 'input[type=email]', 'ana@example.com');
-      type(root, 'input[type=password]', 'secret');
-      submitForm(root);
-      await tick();
+  it('creates a Spanish-language session on successful Google sign-in', async () => {
+    const root = await open();
+    TestBed.inject(I18n).use('es');
+    fixture.detectChanges();
+    expect(root.textContent).toContain('Iniciar sesión');
+    expect(renderedLocales).toEqual(['en', 'es']);
+    callback!({ credential: 'google-id-token' });
+    backend.expectOne('/api/v1/auth/google').flush({ access_token: 'jwt-es', token_type: 'bearer' });
+    await tick();
+    expect(TestBed.inject(TokenStore).token()).toBe('jwt-es');
+    expect(TestBed.inject(Router).url).toBe('/');
+  });
 
-      backend.expectOne('/api/v1/auth/register').flush({ detail: 'Email already registered' }, { status: 409, statusText: 'Conflict' });
-      await tick();
-      await fixture.whenStable();
+  it('shows the access-denied message in English', async () => {
+    const root = await open();
+    callback!({ credential: 'unapproved' });
+    backend.expectOne('/api/v1/auth/google').flush({}, { status: 403, statusText: 'Forbidden' });
+    await tick();
+    fixture.detectChanges();
+    expect(root.querySelector('[role=alert]')?.textContent).toContain('does not have access');
+    expect(TestBed.inject(TokenStore).token()).toBeUndefined();
+    expect(TestBed.inject(Router).url).toBe('/login');
+  });
 
-      expect(root.querySelector('[role=alert]')?.textContent).toContain('That email is already registered');
-      backend.expectNone('/api/v1/auth/login');
-      expect(TestBed.inject(TokenStore).token()).toBeUndefined();
-    });
+  it('rerenders the GIS button in the newly selected locale while login is mounted', async () => {
+    const root = await open();
+    expect(renderedLocales).toEqual(['en']);
+    TestBed.inject(I18n).use('es');
+    await fixture.whenStable();
+    expect(renderedLocales).toEqual(['en', 'es']);
+    expect(root.querySelectorAll('.google-button span')).toHaveLength(1);
+    TestBed.inject(I18n).use('en');
+    await fixture.whenStable();
+    expect(renderedLocales).toEqual(['en', 'es', 'en']);
+    expect(root.querySelectorAll('.google-button span')).toHaveLength(1);
+  });
 
-    it('registers, signs in with the same credentials and opens the app', async () => {
-      type(root, 'input[type=email]', 'ana@example.com');
-      type(root, 'input[type=password]', 'secret');
-      submitForm(root);
-      await tick();
+  it('can retry config failure and remains ready if the visitor dismisses GIS', async () => {
+    await TestBed.inject(Router).navigateByUrl('/login');
+    fixture = TestBed.createComponent(Login);
+    backend.expectOne('/api/v1/auth/config').flush({}, { status: 503, statusText: 'Unavailable' });
+    await fixture.whenStable();
+    expect(fixture.nativeElement.textContent).toContain('could not be loaded');
+    fixture.nativeElement.querySelector('button').click();
+    backend.expectOne('/api/v1/auth/config').flush({ google_client_id: 'test-client-id' });
+    await fixture.whenStable();
+    expect(rendered).toBe(true);
+    // The rendered-button API has no cancellation event. Simulate dismissal by
+    // withholding the credential callback: no exchange occurs and retry remains possible.
+    await tick();
+    backend.expectNone('/api/v1/auth/google');
+    expect(TestBed.inject(TokenStore).token()).toBeUndefined();
+    expect(fixture.nativeElement.querySelector('.google-button span')).not.toBeNull();
+  });
 
-      backend.expectOne('/api/v1/auth/register').flush({ id: '1', email: 'ana@example.com', full_name: null, is_active: true }, { status: 201, statusText: 'Created' });
-      await tick();
-      backend.expectOne('/api/v1/auth/login').flush({ access_token: 'tok', token_type: 'bearer' });
-      await tick();
-      await fixture.whenStable();
+  it('does not exchange a repeated callback after a successful sign-in', async () => {
+    await open();
+    callback!({ credential: 'success-token' });
+    backend.expectOne('/api/v1/auth/google').flush({ access_token: 'app-jwt', token_type: 'bearer' });
+    await tick();
+    callback!({ credential: 'success-token' });
+    backend.expectNone('/api/v1/auth/google');
+    expect(TestBed.inject(TokenStore).token()).toBe('app-jwt');
+  });
 
-      expect(TestBed.inject(TokenStore).token()).toBe('tok');
-      expect(TestBed.inject(Router).url).toBe('/');
-    });
+  it('can retry a failed GIS script load without contacting Google in tests', async () => {
+    delete window.google;
+    await TestBed.inject(Router).navigateByUrl('/login');
+    fixture = TestBed.createComponent(Login);
+    backend.expectOne('/api/v1/auth/config').flush({ google_client_id: 'test-client-id' });
+    await tick();
+    const first = document.querySelector<HTMLScriptElement>('script[data-google-identity]')!;
+    first.dispatchEvent(new Event('error'));
+    await tick();
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).toContain('could not be loaded');
+
+    fixture.nativeElement.querySelector('button').click();
+    backend.expectOne('/api/v1/auth/config').flush({ google_client_id: 'test-client-id' });
+    await tick();
+    const retryScript = document.querySelector<HTMLScriptElement>('script[data-google-identity]')!;
+    expect(retryScript).not.toBe(first);
+    window.google = { accounts: { id: {
+      initialize: (options) => { callback = options.callback; },
+      renderButton: (target, options) => {
+        rendered = true;
+        renderedLocales.push(options.locale);
+        target.append(document.createElement('span'));
+      },
+    } } };
+    retryScript.dispatchEvent(new Event('load'));
+    await tick();
+    fixture.detectChanges();
+    expect(rendered).toBe(true);
+  });
+
+  it('ignores a GIS callback arriving after the screen is destroyed', async () => {
+    await open();
+    const lateCallback = callback!;
+    fixture.destroy();
+    lateCallback({ credential: 'late-token' });
+    backend.expectNone('/api/v1/auth/google');
+    expect(TestBed.inject(TokenStore).token()).toBeUndefined();
+  });
+
+  it('exchanges concurrent duplicate GIS callbacks only once', async () => {
+    await open();
+    callback!({ credential: 'same-token' });
+    callback!({ credential: 'same-token' });
+    const exchanges = backend.match('/api/v1/auth/google');
+    expect(exchanges).toHaveLength(1);
+    exchanges[0].flush({}, { status: 403, statusText: 'Forbidden' });
+    await tick();
+    expect(TestBed.inject(TokenStore).token()).toBeUndefined();
+  });
+
+  it('retries GIS initialization without accumulating rendered button markup', async () => {
+    const root = await open();
+    callback!({ credential: 'expired-token' });
+    backend.expectOne('/api/v1/auth/google').flush({}, { status: 401, statusText: 'Unauthorized' });
+    await tick();
+    fixture.detectChanges();
+    root.querySelector('button')!.click();
+    backend.expectOne('/api/v1/auth/config').flush({ google_client_id: 'test-client-id' });
+    await fixture.whenStable();
+    expect(root.querySelectorAll('.google-button span')).toHaveLength(1);
+  });
+
+  it('redirects the former registration address to login', async () => {
+    await TestBed.inject(Router).navigateByUrl('/register');
+    expect(TestBed.inject(Router).url).toBe('/login');
   });
 });

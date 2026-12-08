@@ -35,26 +35,14 @@ def _count(model):
         return session.scalar(select(func.count()).select_from(model))
 
 
-def _auth_headers(client, email="freelancer@example.com", password="s3cret-pass"):
-    client.post("/api/v1/auth/register", json={"email": email, "password": password})
-    login_response = client.post("/api/v1/auth/login", data={"username": email, "password": password})
-    token = login_response.json()["access_token"]
-    return {"Authorization": f"Bearer {token}"}
+def _auth_headers(client, email="freelancer@example.com"):
+    from tests.helpers import auth_headers
+    return auth_headers(client, email=email)
 
 
-def test_register_and_login(client):
-    register_response = client.post(
-        "/api/v1/auth/register",
-        json={"email": "new@example.com", "password": "s3cret-pass"},
-    )
-    assert register_response.status_code == 201
-
-    login_response = client.post(
-        "/api/v1/auth/login",
-        data={"username": "new@example.com", "password": "s3cret-pass"},
-    )
-    assert login_response.status_code == 200
-    assert "access_token" in login_response.json()
+def test_password_auth_routes_are_removed(client):
+    assert client.post("/api/v1/auth/register", json={"email": "x@example.com", "password": "x"}).status_code == 404
+    assert client.post("/api/v1/auth/login", data={"username": "x", "password": "x"}).status_code == 404
 
 
 def test_create_and_list_entity(client):

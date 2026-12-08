@@ -119,8 +119,13 @@ The Vitest suite runs in jsdom, which has no layout, so overlap, clipping and sc
 visible in a real browser. The repo registers the Playwright MCP server in `.mcp.json` (approve it
 the first time Claude Code asks), so an agent can drive the running app.
 
-- Start `make db`, `make api` and `make web`, then open `http://localhost:4200`. Sign-in needs a
-  user: register one on the dev database.
+- Start `make db`, `make api` and `make web`, then open `http://localhost:4200`. Google sign-in
+  requires `GOOGLE_CLIENT_ID`, the exact dev origin (`http://localhost:4200`) authorized in the
+  Google OAuth web client, and an approved test email configured by the owner. There is no
+  registration flow.
+- Manual auth smoke checks (not automatable without owner-provided OAuth config and Google
+  accounts): approved sign-in, unapproved denial, reload, expired app-JWT 401 redirect, sign-out,
+  and two-user ownership isolation.
 - Check at 1280px and 390px wide, in both colour schemes (emulate `prefers-color-scheme`) and both
   languages (`gestoria.locale` in `localStorage`).
 - For a dialog or a form page, check every field focused, with its hint visible and with its validation error

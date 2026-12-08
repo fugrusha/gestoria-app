@@ -16,8 +16,8 @@ describe('httpErrorMessage', () => {
   });
 
   it('prefers a per-status override, given as a translation key', () => {
-    expect(httpErrorMessage(failure(401, { detail: 'x' }), t, { 401: 'auth.login.incorrect' })).toBe(
-      'Incorrect email or password',
+    expect(httpErrorMessage(failure(401, { detail: 'x' }), t, { 401: 'auth.google.invalid' })).toBe(
+      'The Google authentication was invalid or expired.',
     );
   });
 

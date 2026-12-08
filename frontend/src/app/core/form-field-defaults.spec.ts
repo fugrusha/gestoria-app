@@ -1,8 +1,6 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
-import { Login } from '../auth/login';
 import { ExpenseForm } from '../expenses/expense-form';
 import { IncomeForm } from '../incomes/income-form';
 import { LOCALE_KEY } from './storage-keys';
@@ -53,13 +51,4 @@ describe('DYNAMIC_SUBSCRIPT', () => {
     expect(fixed).toBe(0);
   });
 
-  it('applies to the fields of a stacked auth form', async () => {
-    TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([])] });
-    const fixture = TestBed.createComponent(Login);
-    await fixture.whenStable();
-
-    const { total, fixed } = fixedSubscripts(fixture.nativeElement);
-    expect(total).toBe(2);
-    expect(fixed).toBe(0);
-  });
 });

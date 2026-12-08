@@ -4,24 +4,24 @@
  */
 
 export interface paths {
-    "/api/v1/auth/register": {
+    "/api/v1/auth/config": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /** Auth Config */
+        get: operations["auth_config_api_v1_auth_config_get"];
         put?: never;
-        /** Register */
-        post: operations["register_api_v1_auth_register_post"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/v1/auth/login": {
+    "/api/v1/auth/google": {
         parameters: {
             query?: never;
             header?: never;
@@ -30,8 +30,8 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Login */
-        post: operations["login_api_v1_auth_login_post"];
+        /** Google Sign In */
+        post: operations["google_sign_in_api_v1_auth_google_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -641,6 +641,11 @@ export interface components {
             /** Expense Id */
             expense_id?: string | null;
         };
+        /** AuthConfigResponse */
+        AuthConfigResponse: {
+            /** Google Client Id */
+            google_client_id: string;
+        };
         /** BankAccountCreate */
         BankAccountCreate: {
             /** Iban */
@@ -687,30 +692,6 @@ export interface components {
              * Format: binary
              */
             file: string;
-        };
-        /** Body_login_api_v1_auth_login_post */
-        Body_login_api_v1_auth_login_post: {
-            /** Grant Type */
-            grant_type?: string | null;
-            /** Username */
-            username: string;
-            /**
-             * Password
-             * Format: password
-             */
-            password: string;
-            /**
-             * Scope
-             * @default
-             */
-            scope?: string;
-            /** Client Id */
-            client_id?: string | null;
-            /**
-             * Client Secret
-             * Format: password
-             */
-            client_secret?: string | null;
         };
         /** ContactCreate */
         ContactCreate: {
@@ -1080,6 +1061,21 @@ export interface components {
             /** Exchange Rate Date */
             exchange_rate_date?: string | null;
             exchange_rate_source?: components["schemas"]["ExchangeRateSource"] | null;
+        };
+        /** GoogleSignInRequest */
+        GoogleSignInRequest: {
+            /** Credential */
+            credential: string;
+        };
+        /** GoogleSignInResponse */
+        GoogleSignInResponse: {
+            /** Access Token */
+            access_token: string;
+            /**
+             * Token Type
+             * @default bearer
+             */
+            token_type?: string;
         };
         /** HTTPValidationError */
         HTTPValidationError: {
@@ -1792,35 +1788,6 @@ export interface components {
             name: string | null;
             cause: components["schemas"]["ReconciliationCause"];
         };
-        /** UserCreate */
-        UserCreate: {
-            /**
-             * Email
-             * Format: email
-             */
-            email: string;
-            /** Password */
-            password: string;
-            /** Full Name */
-            full_name?: string | null;
-        };
-        /** UserRead */
-        UserRead: {
-            /**
-             * Id
-             * Format: uuid
-             */
-            id: string;
-            /**
-             * Email
-             * Format: email
-             */
-            email: string;
-            /** Full Name */
-            full_name: string | null;
-            /** Is Active */
-            is_active: boolean;
-        };
         /** ValidationError */
         ValidationError: {
             /** Location */
@@ -1843,40 +1810,27 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
-    register_api_v1_auth_register_post: {
+    auth_config_api_v1_auth_config_get: {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["UserCreate"];
-            };
-        };
+        requestBody?: never;
         responses: {
             /** @description Successful Response */
-            201: {
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["UserRead"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/json": components["schemas"]["AuthConfigResponse"];
                 };
             };
         };
     };
-    login_api_v1_auth_login_post: {
+    google_sign_in_api_v1_auth_google_post: {
         parameters: {
             query?: never;
             header?: never;
@@ -1885,7 +1839,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/x-www-form-urlencoded": components["schemas"]["Body_login_api_v1_auth_login_post"];
+                "application/json": components["schemas"]["GoogleSignInRequest"];
             };
         };
         responses: {
@@ -1895,9 +1849,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: string;
-                    };
+                    "application/json": components["schemas"]["GoogleSignInResponse"];
                 };
             };
             /** @description Validation Error */
