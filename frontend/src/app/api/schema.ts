@@ -164,7 +164,9 @@ export interface paths {
         /**
          * Next Invoice Number
          * @description YY plus the highest YYNNNN of that year plus one, or YY0001. Computed, never stored: a number typed by
-         *     hand moves the sequence, a deleted highest number becomes suggestible again. Declared before /{income_id}.
+         *     hand moves the sequence, and the number of a deleted draft becomes suggestible again (an issued invoice cannot be
+         *     deleted, so its number never does). Rectificativas have their own series, the same with an R in front.
+         *     Declared before /{income_id}.
          */
         get: operations["next_invoice_number_api_v1_entities__entity_id__incomes_next_number_get"];
         put?: never;
@@ -226,8 +228,8 @@ export interface paths {
         put?: never;
         /**
          * Issue Income
-         * @description Stamp the income as issued. The first stamp stays on a repeat and nothing clears it; it locks nothing and
-         *     no report reads it.
+         * @description Stamp the income as issued. The first stamp stays on a repeat and nothing clears it. From then on the invoice
+         *     cannot be changed or deleted, only corrected by a rectificativa. No report reads the stamp.
          */
         post: operations["issue_income_api_v1_entities__entity_id__incomes__income_id__issue_post"];
         delete?: never;
@@ -1211,6 +1213,11 @@ export interface components {
             /** Exchange Rate Date */
             exchange_rate_date?: string | null;
             exchange_rate_source?: components["schemas"]["ExchangeRateSource"] | null;
+            /** Rectifies Id */
+            rectifies_id?: string | null;
+            rectification_code?: components["schemas"]["RectificationCode"] | null;
+            /** Rectification Reason */
+            rectification_reason?: string | null;
             /** Base Amount */
             base_amount?: number | string | null;
         };
@@ -1262,6 +1269,11 @@ export interface components {
             /** Exchange Rate Date */
             exchange_rate_date?: string | null;
             exchange_rate_source?: components["schemas"]["ExchangeRateSource"] | null;
+            /** Rectifies Id */
+            rectifies_id?: string | null;
+            rectification_code?: components["schemas"]["RectificationCode"] | null;
+            /** Rectification Reason */
+            rectification_reason?: string | null;
             /**
              * Id
              * Format: uuid
@@ -1321,6 +1333,9 @@ export interface components {
             /** Exchange Rate Date */
             exchange_rate_date?: string | null;
             exchange_rate_source?: components["schemas"]["ExchangeRateSource"] | null;
+            rectification_code?: components["schemas"]["RectificationCode"] | null;
+            /** Rectification Reason */
+            rectification_reason?: string | null;
         };
         /**
          * InvoiceType
@@ -1788,6 +1803,13 @@ export interface components {
             name: string | null;
             cause: components["schemas"]["ReconciliationCause"];
         };
+        /**
+         * RectificationCode
+         * @description AEAT's invoice types of a rectifying invoice (factura rectificativa), by why the original is corrected.
+         *     R5 (rectifying a simplified invoice) is not offered: the app issues only full invoices.
+         * @enum {string}
+         */
+        RectificationCode: "R1" | "R2" | "R3" | "R4";
         /** ValidationError */
         ValidationError: {
             /** Location */
@@ -2176,6 +2198,7 @@ export interface operations {
         parameters: {
             query: {
                 issue_date: string;
+                rectifying?: boolean;
             };
             header?: never;
             path: {
@@ -3400,3 +3423,4 @@ export const operationTypeValues: ReadonlyArray<FlattenedDeepRequired<components
 export const reconciliationCauseValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ReconciliationCause"]> = ["cuota_differs", "deductible_rounded", "period_differs", "different"];
 export const reconciliationKeyValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ReconciliationKey"]> = ["ingresos_computables", "gastos_deducibles", "devengado_base", "devengado_cuota", "soportado_base", "soportado_cuota"];
 export const reconciliationRowSheetValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ReconciliationRow"]["sheet"]> = ["ingresos", "gastos"];
+export const rectificationCodeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["RectificationCode"]> = ["R1", "R2", "R3", "R4"];

@@ -1,4 +1,7 @@
 import { Component, computed, inject, viewChild } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { ActivatedRoute } from '@angular/router';
+import { map } from 'rxjs';
 import { LedgerFormFrame } from '../core/ledger-form-frame';
 import { LedgerFormPage } from '../core/ledger-form-page';
 import { TranslatePipe } from '../core/translate.pipe';
@@ -23,6 +26,20 @@ export class IncomeFormPage extends LedgerFormPage<Income> {
     () => this.entityId(),
     () => this.sourceId(),
   );
+
+  /** `?copy=<id>&rectify=1`: the create page makes a rectificativa of that invoice instead of a plain copy. */
+  private readonly rectifyParam = toSignal(inject(ActivatedRoute).queryParamMap.pipe(map((params) => params.has('rectify'))), {
+    initialValue: false,
+  });
+  protected readonly rectify = computed(() => this.rectifyParam() && this.copySource() !== undefined);
+
+  /** The edit page of an issued invoice: the create page of its rectificativa. */
+  protected rectifyThis(): void {
+    const id = this.id();
+    if (id !== undefined) {
+      void this.router.navigate([this.listPath, 'nuevo'], { queryParams: { copy: id, rectify: 1 }, queryParamsHandling: 'merge' });
+    }
+  }
 
   private readonly form = viewChild(IncomeForm);
   protected readonly entityIdForForm = computed(() => this.entityId() ?? '');

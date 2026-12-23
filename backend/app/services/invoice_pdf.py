@@ -314,17 +314,38 @@ def _notes(pdf: FPDF, income: Income) -> None:
     pdf.multi_cell(0, LINE, notes, align="L", new_x="LMARGIN", new_y="NEXT")
 
 
-def render_invoice(income: Income, entity: LegalEntity) -> bytes:
+def _rectification(pdf: FPDF, income: Income, rectified: Income) -> None:
+    """RFACT art. 15: a rectificativa identifies the invoice it corrects and says why."""
+    pdf.set_font(FONT, "B", SMALL)
+    pdf.multi_cell(
+        0,
+        LINE,
+        f"Rectifies invoice no. {_text(rectified.invoice_number)} of {format_date(rectified.issue_date)}. "
+        "The amounts below are the differences from that invoice.",
+        new_x="LMARGIN",
+        new_y="NEXT",
+    )
+    pdf.set_font(FONT, "", SMALL)
+    pdf.multi_cell(
+        0, LINE, f"Reason: {_text(income.rectification_reason)}", align="L", new_x="LMARGIN", new_y="NEXT"
+    )
+    pdf.ln(4)
+
+
+def render_invoice(income: Income, entity: LegalEntity, rectified: Income | None = None) -> bytes:
     pdf = _new_pdf(income, entity)
 
     pdf.set_font(FONT, "B", 18)
-    pdf.cell(0, 12, "INVOICE", align="C", new_x="LMARGIN", new_y="NEXT")
+    title = "INVOICE" if rectified is None else "CORRECTIVE INVOICE (FACTURA RECTIFICATIVA)"
+    pdf.cell(0, 12, title, align="C", new_x="LMARGIN", new_y="NEXT")
     pdf.ln(4)
 
     pdf.set_font(FONT, "", BODY)
     _parties(pdf, income, entity)
     pdf.set_font(FONT, "", BODY)
     _number_and_date(pdf, income)
+    if rectified is not None:
+        _rectification(pdf, income, rectified)
     pdf.set_font(FONT, "", BODY)
     _payment(pdf, income)
     pdf.set_font(FONT, "", BODY)

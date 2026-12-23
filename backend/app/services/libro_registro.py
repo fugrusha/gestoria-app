@@ -276,7 +276,7 @@ def _derive_income(income: Income, activity: Activity) -> tuple[IncomeRow | None
             ejercicio=income.issue_date.year,
             periodo=_period(income.issue_date),
             actividad=activity,
-            tipo_factura=INCOME_INVOICE_TYPE,
+            tipo_factura=income.rectification_code.value if income.rectification_code else INCOME_INVOICE_TYPE,
             concepto=INCOME_CONCEPT_BY_ACCOUNT[income.category],
             ingreso_computable=base,
             fecha_expedicion=income.issue_date,

@@ -205,7 +205,7 @@ assigns a number: `GET /entities/{id}/incomes/next-number?issue_date=` only sugg
 prefills it until the user types in the field. An income also carries `client_address` and `notes` (free
 text, trimmed, line breaks kept, blank stored as null; neither enters any Modelo figure) and `issued_at`,
 set only by `POST .../{id}/issue` (current UTC time, the first value kept on a repeat, accepted on no
-create/update, cleared by nothing). It locks nothing and no report reads it.
+create/update, cleared by nothing). No report reads it; it locks the income (**Issued invoices and rectificativas**, below).
 `GET .../{id}/pdf` renders the stored income with `fpdf2` and a bundled OFL font (Noto Sans, licence beside
 it in `app/assets/fonts/`, so any script renders and no system library is needed). Labels are English
 whatever the app language; amounts and dates keep the template's Spanish formats (`1.234,50`, `31.07.2026`,
@@ -215,8 +215,20 @@ optional values are left out. The payment section prints the income's own `payme
 **Bank accounts**), so a later edit of an account changes no invoice, and with none there is no payment section. An exempt, non-subject or
 reverse-charge income prints "VAT not applicable" with no rate or amount whatever rate it stores, a taxable
 one prints its rate (also 0 %), the withholding line appears only above 0, and `notes` sit under the totals.
-VeriFactu and any locking are still deferred while the roadmap's date is 1 Jul 2027; an issued
-invoice can be edited and re-downloaded. See `openspec/changes/add-invoice-pdf/`.
+VeriFactu is still deferred while the roadmap's date is 1 Jul 2027. See `openspec/changes/add-invoice-pdf/`.
+
+**Issued invoices and rectificativas** (`endpoints/incomes.py`): once `issued_at` is set, `PATCH` answers 409 for any field but
+`category` (not printed, read by no report) and `DELETE` answers 409; only deleting the whole entity removes it. A correction
+is a new income, a *factura rectificativa por diferencias*: `rectifies_id` (an issued income of the same entity, same currency,
+set on create only), `rectification_code` `R1`-`R4` and `rectification_reason`, all three or none. Its amounts are the
+differences, so base and original amount may be negative and every report just adds them; a wrong client or number is a full
+cancellation plus a new invoice. `next-number?rectifying=true` suggests the separate series `RYYNNNN` (RFACT art. 6.1.a). A draft
+stays deletable and its number is suggested again, which avoids a gap; a deleted draft below the highest number leaves one.
+Incomes imported from a libro have no `issued_at` and stay editable until marked. Limits: the reprinted PDF still takes the
+entity's *current* details; a PDF can be downloaded and sent without marking it issued; the 303/390 net a rectificativa into
+the rate rows (AEAT's form has separate modification casillas) and the 349 nets it in the quarter of its own date (no
+rectifications section); the libro export writes its `R` type, which the libro import refuses (`code_unknown`). See
+`openspec/changes/lock-issued-invoices/`.
 
 **Foreign-currency incomes** (`app/core/currencies.py`, `app/services/ecb_rates.py`, `endpoints/exchange_rates.py`):
 an income has a `currency` (`Currency`: `EUR`, the default, and `USD`, the only foreign one;

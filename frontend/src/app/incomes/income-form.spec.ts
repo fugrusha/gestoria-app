@@ -61,6 +61,8 @@ interface FormInputs {
   income?: Income;
   /** The income a new one is copied from; the form is still a create form. */
   copyOf?: Income;
+  /** With `copyOf`: make its rectificativa. */
+  rectify?: boolean;
 }
 
 describe('IncomeForm', () => {
@@ -109,13 +111,19 @@ describe('IncomeForm', () => {
     if (data.copyOf) {
       fixture.componentRef.setInput('copyOf', data.copyOf);
     }
+    if (data.rectify) {
+      fixture.componentRef.setInput('rectify', true);
+    }
     fixture.componentInstance.saved.subscribe(saved$);
     fixture.componentInstance.cancelled.subscribe(cancelled);
     loader = TestbedHarnessEnvironment.loader(fixture);
     // not whenStable() yet: it waits for pending HTTP, and the requests of the form are flushed here
     await settle();
     if (!data.income) {
-      backend.expectOne('/api/v1/entities/e1/contacts').flush(contacts);
+      // a rectificativa keeps the original's client, so it has no contact picker
+      if (!data.rectify) {
+        backend.expectOne('/api/v1/entities/e1/contacts').flush(contacts);
+      }
       answerNextNumber(suggestion);
     }
     if (accounts === 'pending') {
@@ -1267,7 +1275,7 @@ describe('IncomeForm', () => {
       expect(await (await button('Mark as issued')).isDisabled()).toBe(false);
       const tooltip = await loader.getHarness(MatTooltipHarness.with({ selector: '.issue-action' }));
       await tooltip.show();
-      expect(await tooltip.getTooltipText()).toBe('This cannot be reverted.');
+      expect(await tooltip.getTooltipText()).toBe('This cannot be reverted. The invoice can then only be corrected.');
       expect(text()).not.toContain('Issued on');
     });
 
@@ -1277,7 +1285,7 @@ describe('IncomeForm', () => {
       await (await button('Mark as issued')).click();
 
       const dialog = await confirmation();
-      expect(await dialog.getText()).toContain('cannot be undone');
+      expect(await dialog.getText()).toContain('only corrected with a rectificativa');
       // jsdom has no layout, so the focus trap cannot move focus here; what marks Cancel as the initial focus is checked
       const cancel = await dialog.getHarness(MatButtonHarness.with({ text: 'Cancel' }));
       expect(await (await cancel.host()).getAttribute('cdkfocusinitial')).not.toBeNull();
@@ -1308,7 +1316,7 @@ describe('IncomeForm', () => {
       await fixture.whenStable();
 
       expect(text()).toContain('Issued on 31/07/2026');
-      expect(text()).toContain('does not change the copies of the invoice you already sent');
+      expect(text()).toContain('can no longer be changed');
       expect(await issueButtons()).toHaveLength(0);
       expect(saved$).not.toHaveBeenCalled();
       expect(cancelled).not.toHaveBeenCalled();
@@ -1327,23 +1335,22 @@ describe('IncomeForm', () => {
       await open({ entityId: 'e1', income: issuedSaved });
 
       expect(text()).toContain('Issued on 31/07/2026');
-      expect(text()).toContain('does not change the copies of the invoice you already sent');
+      expect(text()).toContain('can no longer be changed');
       expect(await issueButtons()).toHaveLength(0);
     });
 
-    it('still saves an issued income and keeps its badge', async () => {
+    it('locks an issued income except its category, which is all a save sends', async () => {
       await open({ entityId: 'e1', income: issuedSaved });
-      await (await input(/^Base amount/)).setValue('99.90');
+
+      expect(await (await input(/^Base amount/)).isDisabled()).toBe(true);
+      expect(await (await input(/^Invoice number/)).isDisabled()).toBe(true);
+      expect(await (await select(/^Category/)).isDisabled()).toBe(false);
       await save();
 
       const req = backend.expectOne({ method: 'PATCH', url: '/api/v1/entities/e1/incomes/i1' });
-      expect('issued_at' in req.request.body).toBe(false);
-      const updated = { ...issuedSaved, base_amount: '99.90' };
-      req.flush(updated);
+      expect(req.request.body).toEqual({ category: '705' });
+      req.flush(issuedSaved);
       await settle();
-
-      expect(saved$).toHaveBeenCalledWith(updated);
-      expect(text()).toContain('Issued on 31/07/2026');
     });
 
     it('shows the failure and leaves the income not issued when the backend fails', async () => {
@@ -1909,18 +1916,18 @@ describe('IncomeForm', () => {
       expect(await (await pdfButton(/Abrir PDF$/)).isDisabled()).toBe(false);
       const tooltip = await loader.getHarness(MatTooltipHarness.with({ selector: '.issue-action' }));
       await tooltip.show();
-      expect(await tooltip.getTooltipText()).toBe('No se puede deshacer.');
+      expect(await tooltip.getTooltipText()).toBe('No se puede deshacer. La factura solo se podrá rectificar.');
 
       await (await button('Marcar como emitida')).click();
       const dialog = await TestbedHarnessEnvironment.documentRootLoader(fixture).getHarness(MatDialogHarness);
-      expect(await dialog.getText()).toContain('¿Marcar la factura 2026-001 como emitida? No se puede deshacer.');
+      expect(await dialog.getText()).toContain('¿Marcar la factura 2026-001 como emitida? Ya no se podrá editar ni eliminar');
     });
 
     it('words the badge and the notice of an issued income in Spanish', async () => {
       await open({ entityId: 'e1', income: { ...saved, issued_at: '2026-07-31T10:00:00Z' } });
 
       expect(text()).toContain('Emitida el 31/07/2026');
-      expect(text()).toContain('Editar este ingreso no cambia las copias de la factura que ya enviaste.');
+      expect(text()).toContain('ya no se puede cambiar, salvo su categoría');
       expect(await loader.getAllHarnesses(MatButtonHarness.with({ text: 'Marcar como emitida' }))).toHaveLength(0);
     });
 
@@ -1929,6 +1936,34 @@ describe('IncomeForm', () => {
       await (await input(/^Cliente$/)).setValue('Otro');
 
       expect(text()).toContain('Guarda los cambios primero');
+    });
+  });
+
+  describe('a rectificativa', () => {
+    const original: Income = { ...saved, issued_at: '2026-07-31T10:00:00Z' };
+
+    it('starts as the full cancellation, needs a type and a reason, and names the invoice it corrects', async () => {
+      await open({ entityId: 'e1', copyOf: original, rectify: true }, [], 'R260001');
+
+      expect((fixture.nativeElement as HTMLElement).textContent).toContain('Rectificativa of invoice 2026-001');
+      expect(await (await input(/^Base amount/)).getValue()).toBe('-1000.00');
+      await save();
+      backend.expectNone({ method: 'POST', url: '/api/v1/entities/e1/incomes' });
+
+      await (await select(/^Type of rectification/)).clickOptions({ text: /^R4/ });
+      await (await input(/^Reason/)).setValue('Service cancelled');
+      await save();
+
+      const req = backend.expectOne({ method: 'POST', url: '/api/v1/entities/e1/incomes' });
+      expect(req.request.body).toMatchObject({
+        invoice_number: 'R260001',
+        base_amount: '-1000.00',
+        rectifies_id: 'i1',
+        rectification_code: 'R4',
+        rectification_reason: 'Service cancelled',
+      });
+      req.flush({ ...saved, id: 'i2' });
+      await settle();
     });
   });
 

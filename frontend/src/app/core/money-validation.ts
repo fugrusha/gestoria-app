@@ -1,14 +1,14 @@
 import { PathKind, SchemaPath, SchemaPathRules, validate } from '@angular/forms/signals';
-import { compareMoney, parseDecimalInput, parsePercentageInput } from './money';
+import { compareMoney, parseDecimalInput, parsePercentageInput, parseSignedInput } from './money';
 
 type StringPath<K extends PathKind> = SchemaPath<string, SchemaPathRules.Supported, K>;
 
 /** A conditional currency amount rule; empty input is handled separately by `required`. */
-export function moneyProblem(text: string, positive: boolean): { kind: string; message: string } | undefined {
+export function moneyProblem(text: string, positive: boolean, signed = false): { kind: string; message: string } | undefined {
   if (text.trim() === '') {
     return undefined;
   }
-  const amount = parseDecimalInput(text);
+  const amount = signed ? parseSignedInput(text) : parseDecimalInput(text);
   if (amount === undefined) {
     return { kind: 'money', message: 'validation.money' };
   }

@@ -284,6 +284,14 @@ describe('IncomeList', () => {
   });
 
   describe('deleting', () => {
+    it('offers no delete on an issued invoice', async () => {
+      await flushRows(await open(), [income('1', { issued_at: '2026-07-31T10:00:00Z' })]);
+
+      const labels = [...(fixture.nativeElement as HTMLElement).querySelectorAll('td button')].map((b) => b.getAttribute('aria-label'));
+      expect(labels.some((label) => label?.startsWith('Edit'))).toBe(true);
+      expect(labels.some((label) => label?.startsWith('Delete'))).toBe(false);
+    });
+
     it('asks for confirmation before deleting and leaves the income alone if cancelled', async () => {
       await flushRows(await open(), [income('1', { client_name: 'Acme SL' })]);
 

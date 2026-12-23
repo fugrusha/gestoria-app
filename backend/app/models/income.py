@@ -7,6 +7,7 @@ from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.core.categories import IncomeCategory, stored_values
 from app.core.currencies import Currency, ExchangeRateSource
+from app.core.invoice_types import RectificationCode
 from app.core.money import money
 from app.core.operations import NO_IVA_OPERATIONS, OperationType
 from app.database import Base
@@ -65,6 +66,17 @@ class Income(Base, TimestampMixin):
     payment_iban: Mapped[str | None] = mapped_column(String(34), default=None)
     # Set once by POST .../issue, never by create or update and never cleared. Null means not issued from the app.
     issued_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), default=None)
+
+    # Set together, on a factura rectificativa only: the issued invoice it corrects, why (AEAT's R1 to R4) and in
+    # words. Its amounts are the differences from that invoice, so they are usually negative and every report just adds
+    # them. An issued invoice cannot be deleted, so SET NULL only matters while a whole entity is being deleted.
+    rectifies_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("incomes.id", ondelete="SET NULL"), index=True, default=None
+    )
+    rectification_code: Mapped[RectificationCode | None] = mapped_column(
+        Enum(RectificationCode, native_enum=False, length=2), default=None
+    )
+    rectification_reason: Mapped[str | None] = mapped_column(String(500), default=None)
 
     entity: Mapped["LegalEntity"] = relationship(back_populates="incomes")
 

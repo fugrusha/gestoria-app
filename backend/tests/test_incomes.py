@@ -683,7 +683,7 @@ def test_there_is_no_route_that_clears_the_stamp(client):
     assert client.patch(_income_url(entity_id, income_id), json={"issued_at": None}, headers=headers).json()["issued_at"]
 
 
-def test_an_issued_income_can_still_be_edited_and_keeps_its_stamp(client):
+def test_an_issued_income_refuses_an_edit_and_keeps_its_stamp(client):
     headers = auth_headers(client)
     entity_id = create_entity(client, headers)
     income_id = _create(client, headers, entity_id).json()["id"]
@@ -691,9 +691,10 @@ def test_an_issued_income_can_still_be_edited_and_keeps_its_stamp(client):
 
     response = client.patch(_income_url(entity_id, income_id), json={"base_amount": "2000.00"}, headers=headers)
 
-    assert response.status_code == 200
-    assert response.json()["base_amount"] == "2000.00"
-    assert response.json()["issued_at"] == stamp
+    assert response.status_code == 409
+    stored = client.get(_income_url(entity_id, income_id), headers=headers).json()
+    assert stored["base_amount"] == "1000.00"
+    assert stored["issued_at"] == stamp
 
 
 def test_issuing_through_another_entity_or_user_is_404_and_changes_nothing(client):

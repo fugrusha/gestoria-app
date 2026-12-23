@@ -187,10 +187,16 @@ describe('compareMoney', () => {
     expect(compareMoney('9007199254740993.01', '9007199254740993.00')).toBe(1);
   });
 
+  it('orders negative amounts, as a rectificativa has them', () => {
+    expect(compareMoney('-1000.00', '-1.00')).toBe(-1);
+    expect(compareMoney('-0.01', '0')).toBe(-1);
+    expect(compareMoney('-0.00', '0')).toBe(0);
+  });
+
   it('is undefined when either side is not a valid amount', () => {
     expect(compareMoney('', '1')).toBeUndefined();
     expect(compareMoney('1', 'abc')).toBeUndefined();
-    expect(compareMoney('-1', '1')).toBeUndefined();
+    expect(compareMoney('--1', '1')).toBeUndefined();
     expect(compareMoney('1.234', '1')).toBeUndefined();
   });
 });
