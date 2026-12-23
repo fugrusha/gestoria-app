@@ -7,18 +7,26 @@
       "Bash(git status *)",
       "Bash(git diff *)",
       "Bash(git log *)",
-      "Bash(sed -n *)",
       "Bash(docker compose ps *)",
       "Bash(docker compose logs *)",
       "Bash(git commit *)",
+      "Bash(make clean-deps)"
+    ],
+    "ask": [
       "Bash(git push *)",
-      "Bash(make clean-deps)",
+      "Bash(git * push *)",
       "Bash(docker compose down *)",
-      "Bash(alembic downgrade *)"
+      "Bash(docker compose * down *)",
+      "Bash(*alembic downgrade *)",
+      "Bash(*alembic * downgrade *)"
     ],
     "deny": [
       "Read(**/.env)",
-      "Edit(**/.env)"
+      "Edit(**/.env)",
+      "Bash(docker compose *down* -v*)",
+      "Bash(docker compose *down* --volumes*)",
+      "Bash(docker volume rm *)",
+      "Bash(docker volume prune *)"
     ]
   },
   "hooks": {
