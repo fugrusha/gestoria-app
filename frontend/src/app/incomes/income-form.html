@@ -1,7 +1,32 @@
 <form (submit)="onSubmit($event)" novalidate>
   <div class="field-grid">
-    @if (!editing()) {
+    @if (!editing() && !rectify()) {
       <app-contact-picker [entityId]="entityId()" (picked)="pick($event)" (cleared)="unpick()" />
+    }
+
+    @if (rectifying()) {
+      <p class="notice info wide">{{ 'incomes.rectify.notice' | t: { invoice: rectifiedNumber() } }}</p>
+
+      <mat-form-field appearance="outline" class="wide">
+        <mat-label>{{ 'incomes.field.rectificationCode' | t }}</mat-label>
+        <mat-select [formField]="incomeForm.rectificationCode">
+          @for (code of rectificationCodes; track code) {
+            <mat-option [value]="code">{{ 'incomes.rectificationCode.' + code | t }}</mat-option>
+          }
+        </mat-select>
+        @if (incomeForm.rectificationCode().touched() && incomeForm.rectificationCode().errors().length) {
+          <mat-error>{{ incomeForm.rectificationCode().errors()[0].message | t }}</mat-error>
+        }
+      </mat-form-field>
+
+      <mat-form-field appearance="outline" class="wide">
+        <mat-label>{{ 'incomes.field.rectificationReason' | t }}</mat-label>
+        <mat-hint>{{ 'incomes.field.rectificationReason.hint' | t }}</mat-hint>
+        <input matInput [formField]="incomeForm.rectificationReason" />
+        @if (incomeForm.rectificationReason().touched() && incomeForm.rectificationReason().errors().length) {
+          <mat-error>{{ incomeForm.rectificationReason().errors()[0].message | t }}</mat-error>
+        }
+      </mat-form-field>
     }
 
     <mat-form-field appearance="outline">
@@ -179,7 +204,7 @@
       @if (noAccounts()) {
         <mat-hint>{{ 'incomes.field.paymentAccount.noAccounts' | t }}</mat-hint>
       }
-      <mat-select [value]="paymentIban()" (selectionChange)="choosePayment($event.value)">
+      <mat-select [disabled]="locked()" [value]="paymentIban()" (selectionChange)="choosePayment($event.value)">
         <mat-option value="">{{ 'incomes.field.paymentAccount.none' | t }}</mat-option>
         @for (option of paymentOptions(); track option.iban) {
           <mat-option [value]="option.iban">{{ option.text }}</mat-option>
@@ -207,6 +232,9 @@
         </button>
 
         @if (issuedAt()) {
+          <button mat-stroked-button type="button" class="rectify-action" (click)="startRectification()">
+            <mat-icon aria-hidden="true">edit_document</mat-icon>{{ 'incomes.rectify.button' | t }}
+          </button>
           <span class="issued-badge">
             <mat-icon aria-hidden="true">check_circle</mat-icon>{{ 'incomes.issue.badge' | t: { date: issuedDate() } }}
           </span>

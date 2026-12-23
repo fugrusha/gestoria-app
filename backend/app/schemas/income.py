@@ -8,13 +8,17 @@ from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_vali
 from app.core.categories import IncomeCategory
 from app.core.currencies import FOREIGN_FIELDS, Currency, ExchangeRateSource, validate_currency_snapshot
 from app.core.eu import vat_matches_country
+from app.core.invoice_types import RectificationCode
 from app.core.operations import OperationType
-from app.schemas.types import ExchangeRate, FreeText, OriginalAmount, PaymentIban
+from app.schemas.types import ExchangeRate, FreeText, PaymentIban, SignedOriginalAmount
 
 COUNTRY_PATTERN = r"^[A-Z]{2}$"
 
 # Trimmed, so "260001 " and "260001" cannot both exist; blank is a 422. The limit matches the column.
 InvoiceNumber = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=50)]
+
+
+RectificationReason = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=500)]
 
 
 class IncomeBase(BaseModel):
@@ -34,10 +38,15 @@ class IncomeBase(BaseModel):
     payment_iban: PaymentIban | None = None
     currency: Currency = Currency.EUR
     # Set for a foreign currency only, and then all four (see IncomeCreate).
-    original_amount: OriginalAmount | None = None
+    # Above zero, except on a rectificativa, whose amounts are differences.
+    original_amount: SignedOriginalAmount | None = None
     exchange_rate: ExchangeRate | None = None
     exchange_rate_date: date | None = None
     exchange_rate_source: ExchangeRateSource | None = None
+    # A factura rectificativa has all three; any other income has none.
+    rectifies_id: uuid.UUID | None = None
+    rectification_code: RectificationCode | None = None
+    rectification_reason: RectificationReason | None = None
 
 
 class IncomeCreate(IncomeBase):
@@ -60,6 +69,15 @@ class IncomeCreate(IncomeBase):
         )
         return self
 
+    @model_validator(mode="after")
+    def rectification_is_complete(self) -> "IncomeCreate":
+        given = [self.rectifies_id, self.rectification_code, self.rectification_reason]
+        if any(value is not None for value in given) and any(value is None for value in given):
+            raise ValueError("a rectificativa needs rectifies_id, rectification_code and rectification_reason")
+        if self.rectifies_id is None and self.original_amount is not None and self.original_amount <= 0:
+            raise ValueError("original_amount must be above zero")
+        return self
+
 
 class IncomeUpdate(BaseModel):
     contact_id: uuid.UUID | None = None
@@ -79,10 +97,13 @@ class IncomeUpdate(BaseModel):
     payment_iban: PaymentIban | None = None
     # Judged on the merged values by the endpoint, which needs the stored income.
     currency: Currency | None = None
-    original_amount: OriginalAmount | None = None
+    original_amount: SignedOriginalAmount | None = None
     exchange_rate: ExchangeRate | None = None
     exchange_rate_date: date | None = None
     exchange_rate_source: ExchangeRateSource | None = None
+    # Which invoice a rectificativa corrects cannot be changed; why it does can, until it is issued.
+    rectification_code: RectificationCode | None = None
+    rectification_reason: RectificationReason | None = None
 
     @model_validator(mode="after")
     def not_null_fields_cannot_be_null(self) -> "IncomeUpdate":

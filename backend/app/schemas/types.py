@@ -46,3 +46,5 @@ ExchangeRate = Annotated[
 
 # An amount in a foreign currency typed on an invoice: above zero, two decimals, the column's precision.
 OriginalAmount = Annotated[Decimal, Field(gt=0, max_digits=12, decimal_places=2)]
+# An income's, where a rectificativa's is a negative difference; the income schema and endpoint hold the sign rule.
+SignedOriginalAmount = Annotated[Decimal, Field(max_digits=12, decimal_places=2)]

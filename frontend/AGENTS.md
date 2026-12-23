@@ -139,6 +139,12 @@ operation type, country or tax id changes, replacing notes only while they are e
 suggestion. The gasto create form always sends `invoice_type` and sends the number and country only when filled; picking
 a contact fills the country. See `openspec/changes/add-invoice-pdf/`.
 
+**Issued invoices and rectificativas** (the backend's section of that name): on an issued ingreso every control but the account
+is disabled (`LOCKED_FIELDS`, add a new field there) and a save sends only `category`; the list offers no delete
+(`LedgerTable`'s `deletable`). "Create rectificativa" opens `/ingresos/nuevo?copy=<id>&rectify=1`: a copy that starts as the full
+cancellation (negated amounts, the original's rate, not today's), has no contact picker and takes a type and a reason. Only a
+rectificativa accepts a leading minus (`parseSignedInput`). `rectify` leaves the address with `copy`.
+
 **Foreign currency on the ingreso form** (`incomes/income-form`, `core/exchange-rates.ts`, `parseRateInput` in `core/money.ts`):
 a currency select (`CURRENCY_LABELS`, from the generated `currencyValues`) replaces the base amount field, for a foreign
 currency, by the original amount, a rate, a rate date, a read-only source and a read-only euro base. `currency`,

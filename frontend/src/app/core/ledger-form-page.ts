@@ -123,7 +123,7 @@ export abstract class LedgerFormPage<Read extends { id: string }> implements Uns
 
   /** To the list keeping its filter and sort, but not `copy` (a `null` removes it, the rest is merged). */
   private toList(): void {
-    void this.router.navigate([this.listPath], { queryParams: { copy: null }, queryParamsHandling: 'merge' });
+    void this.router.navigate([this.listPath], { queryParams: { copy: null, rectify: null }, queryParamsHandling: 'merge' });
   }
 
   /**
@@ -133,7 +133,7 @@ export abstract class LedgerFormPage<Read extends { id: string }> implements Uns
   protected copyThis(): void {
     const id = this.id();
     if (id !== undefined) {
-      void this.router.navigate([this.listPath, 'nuevo'], { queryParams: { copy: id }, queryParamsHandling: 'merge' });
+      void this.router.navigate([this.listPath, 'nuevo'], { queryParams: { copy: id, rectify: null }, queryParamsHandling: 'merge' });
     }
   }
 

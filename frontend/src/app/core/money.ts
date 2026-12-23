@@ -18,6 +18,21 @@ export function parseDecimalInput(text: string): string | undefined {
   return DECIMAL.test(normalized) ? normalized : undefined;
 }
 
+/**
+ * {@link parseDecimalInput} with an optional leading minus: the amounts of a factura rectificativa are
+ * differences from the invoice it corrects, so they may be below zero.
+ */
+export function parseSignedInput(text: string): string | undefined {
+  const trimmed = text.trim();
+  const amount = parseDecimalInput(trimmed.replace(/^-/, ''));
+  return amount === undefined || !trimmed.startsWith('-') ? amount : `-${amount}`;
+}
+
+/** The same amount with its sign turned, as text; no arithmetic. */
+export function negate(amount: string): string {
+  return amount.startsWith('-') ? amount.slice(1) : `-${amount}`;
+}
+
 const RATE = /^\d+(\.\d{1,8})?$/;
 
 /**
@@ -93,7 +108,7 @@ export function isNegative(value: string): boolean {
 
 /**
  * Orders two amounts exactly, as integer cents, so no floating point is involved.
- * `undefined` when either is not a valid amount (see {@link parseDecimalInput}).
+ * `undefined` when either is not a valid amount (see {@link parseSignedInput}).
  */
 export function compareMoney(a: string, b: string): -1 | 0 | 1 | undefined {
   const left = toCents(a);
@@ -105,10 +120,11 @@ export function compareMoney(a: string, b: string): -1 | 0 | 1 | undefined {
 }
 
 function toCents(text: string): bigint | undefined {
-  const parsed = parseDecimalInput(text);
+  const parsed = parseSignedInput(text);
   if (parsed === undefined) {
     return undefined;
   }
-  const [whole, fraction = ''] = parsed.split('.');
-  return BigInt(whole) * 100n + BigInt(fraction.padEnd(2, '0'));
+  const [whole, fraction = ''] = parsed.replace('-', '').split('.');
+  const cents = BigInt(whole) * 100n + BigInt(fraction.padEnd(2, '0'));
+  return parsed.startsWith('-') ? -cents : cents;
 }

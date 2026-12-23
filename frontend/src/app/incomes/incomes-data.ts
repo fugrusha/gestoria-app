@@ -43,10 +43,11 @@ export class IncomesData extends CrudData<Income, IncomeInput, IncomeChanges> {
 
   /**
    * The invoice number the backend suggests for an issue date's year: YY plus the highest YYNNNN
-   * of that year plus one. Only a suggestion; the user may type any number.
+   * of that year plus one; rectificativas have their own series with an R in front. Only a suggestion; the user may type
+   * any number.
    */
-  async nextNumber(entityId: string, issueDate: string): Promise<string> {
-    const params = { issue_date: issueDate };
+  async nextNumber(entityId: string, issueDate: string, rectifying = false): Promise<string> {
+    const params = { issue_date: issueDate, ...(rectifying && { rectifying: true }) };
     const next = await firstValueFrom(this.http.get<NextInvoiceNumber>(`${this.url(entityId)}/next-number`, { params }));
     return next.invoice_number;
   }

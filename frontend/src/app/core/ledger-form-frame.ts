@@ -63,5 +63,5 @@ export class LedgerFormFrame {
   readonly listPath = input.required<string>();
   readonly retry = output<void>();
   /** The way back keeps the list's filter and sort but never `copy` (a `null` removes it from the merge). */
-  protected readonly withoutCopy = { copy: null };
+  protected readonly withoutCopy = { copy: null, rectify: null };
 }

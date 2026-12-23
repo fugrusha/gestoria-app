@@ -114,6 +114,9 @@ export class LedgerTable<T extends { id: string }> {
   /** Offer a Copy button on each row (between edit and delete). Only ingresos and gastos use it. */
   readonly copyable = input(false);
 
+  /** Rows that may be deleted; the others get no delete button (an issued invoice is kept). */
+  readonly deletable = input<(row: T) => boolean>(() => true);
+
   readonly add = output<void>();
   readonly edit = output<T>();
   readonly copy = output<T>();

@@ -1,5 +1,5 @@
 <app-ledger-form-frame
-  [title]="(editing() ? 'incomes.form.edit' : copySource() ? 'incomes.form.copy' : 'incomes.form.new') | t"
+  [title]="(editing() ? 'incomes.form.edit' : rectify() ? 'incomes.form.rectify' : copySource() ? 'incomes.form.copy' : 'incomes.form.new') | t"
   [view]="view()"
   [listPath]="listPath"
   (retry)="retry()"
@@ -9,6 +9,8 @@
       [entityId]="entityIdForForm()"
       [income]="row()"
       [copyOf]="seed()"
+      [rectify]="rectify()"
+      (rectifyRequested)="rectifyThis()"
       (saved)="onSaved()"
       (cancelled)="onCancelled()"
       (copyRequested)="copyThis()"

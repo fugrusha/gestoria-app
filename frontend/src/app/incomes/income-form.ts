@@ -1,5 +1,5 @@
 import { Component, computed, effect, inject, input, linkedSignal, output, signal, untracked } from '@angular/core';
-import { form, FormField, required, submit, validate } from '@angular/forms/signals';
+import { disabled, form, FormField, maxLength, required, submit, validate } from '@angular/forms/signals';
 import { MatButtonModule } from '@angular/material/button';
 import { MatDialog } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
@@ -7,7 +7,7 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
 import { MatTooltipModule } from '@angular/material/tooltip';
-import { currencyValues, incomeCategoryValues, operationTypeValues } from '../api/schema';
+import { currencyValues, incomeCategoryValues, operationTypeValues, rectificationCodeValues } from '../api/schema';
 import { BankAccountsData } from '../bank-accounts/bank-accounts-data';
 import { Contact } from '../contacts/contacts-data';
 import { ContactPicker } from '../contacts/contact-picker';
@@ -21,7 +21,15 @@ import { httpErrorMessage } from '../core/http-error';
 import { I18n } from '../core/i18n';
 import { formatIban } from '../core/iban';
 import { CURRENCY_LABELS, OPERATION_LABELS } from '../core/labels';
-import { compareMoney, formatMoney, parseDecimalInput, parsePercentageInput, parseRateInput } from '../core/money';
+import {
+  compareMoney,
+  formatMoney,
+  negate,
+  parseDecimalInput,
+  parsePercentageInput,
+  parseRateInput,
+  parseSignedInput,
+} from '../core/money';
 import { moneyProblem, validatePercentage } from '../core/money-validation';
 import { OPEN_BLOB } from '../core/open-blob';
 import { TranslatePipe } from '../core/translate.pipe';
@@ -31,6 +39,29 @@ import { legalMention } from './legal-mention';
 type OperationType = NonNullable<IncomeInput['operation_type']>;
 type IncomeCategory = NonNullable<IncomeInput['category']>;
 type Currency = NonNullable<IncomeInput['currency']>;
+type RectificationCode = NonNullable<IncomeInput['rectification_code']>;
+
+/** Every field of the form that an issued invoice can no longer change: all but the account (`category`). */
+const LOCKED_FIELDS = [
+  'currency',
+  'originalAmount',
+  'rate',
+  'rateDate',
+  'invoiceNumber',
+  'issueDate',
+  'clientName',
+  'clientTaxId',
+  'clientCountry',
+  'clientAddress',
+  'description',
+  'baseAmount',
+  'ivaRate',
+  'irpfWithholdingRate',
+  'operationType',
+  'notes',
+  'rectificationCode',
+  'rectificationReason',
+] as const;
 
 /** The account a new income starts with, the backend's default: Prestación de servicios. */
 const DEFAULT_CATEGORY: IncomeCategory = '705';
@@ -72,6 +103,10 @@ export class IncomeForm {
    * is suggested and the request is a POST; only the starting values come from this income.
    */
   readonly copyOf = input<Income>();
+  /** `copyOf` is the issued invoice to correct: the new income is its factura rectificativa. */
+  readonly rectify = input(false);
+  /** Asks the page to open the rectificativa of the issued income being edited. */
+  readonly rectifyRequested = output<void>();
   /** Asks the page to open a copy of the income being edited. */
   readonly copyRequested = output<void>();
 
@@ -92,6 +127,21 @@ export class IncomeForm {
   protected readonly categoryGroups = groupAccounts(incomeCategoryValues);
   protected readonly operationTypes = operationTypeValues;
   protected readonly operationLabels = OPERATION_LABELS;
+  protected readonly rectificationCodes = rectificationCodeValues;
+
+  /** The invoice being corrected on the create page. */
+  private readonly rectifiedSource = computed(() => (this.rectify() ? this.copyOf() : undefined));
+  /** A rectificativa, being made or edited: it says why, and its amounts may be negative. */
+  protected readonly rectifying = computed(() => this.rectify() || !!this.income()?.rectifies_id);
+  private readonly rectifiedStored = inject(IncomesData).item(
+    () => this.entityId(),
+    () => this.income()?.rectifies_id ?? undefined,
+  );
+  protected readonly rectifiedNumber = computed(
+    () =>
+      this.rectifiedSource()?.invoice_number ??
+      (this.rectifiedStored.hasValue() ? this.rectifiedStored.value().invoice_number : ''),
+  );
 
   /** Countries in the current language, EU members apart from the rest. */
   private readonly countries = computed(() => countryOptions(this.i18n.locale()));
@@ -102,15 +152,25 @@ export class IncomeForm {
   private readonly baseline = computed(() => this.initial());
   private readonly model = linkedSignal(() => this.baseline());
   protected readonly incomeForm = form(this.model, (path) => {
+    // An issued invoice is what the client holds: only the account, which is not printed on it, can still change.
+    for (const field of LOCKED_FIELDS) {
+      disabled(path[field], () => this.locked());
+    }
+    disabled(path.currency, () => this.rectifying());
+    required(path.rectificationCode, { message: 'incomes.error.rectificationCode', when: () => this.rectifying() });
+    required(path.rectificationReason, { message: 'incomes.error.rectificationReason', when: () => this.rectifying() });
+    maxLength(path.rectificationReason, 500, { message: 'incomes.error.rectificationReason' });
     required(path.invoiceNumber, { message: 'incomes.error.invoiceNumber' });
     required(path.issueDate, { message: 'field.error.date' });
     required(path.clientName, { message: 'incomes.error.client' });
     // A euro income types its base amount; a foreign one types the original amount, the rate and the rate date
     // instead, and the base is derived. Each rule applies only to the fields the chosen currency shows.
     required(path.baseAmount, { message: 'field.error.baseAmount', when: () => !this.foreign() });
-    validate(path.baseAmount, ({ value }) => (this.foreign() ? undefined : moneyProblem(value(), false)));
+    validate(path.baseAmount, ({ value }) => (this.foreign() ? undefined : moneyProblem(value(), false, this.rectifying())));
     required(path.originalAmount, { message: 'currency.error.originalAmount', when: () => this.foreign() });
-    validate(path.originalAmount, ({ value }) => (this.foreign() ? moneyProblem(value(), true) : undefined));
+    validate(path.originalAmount, ({ value }) =>
+      this.foreign() ? moneyProblem(value(), !this.rectifying(), this.rectifying()) : undefined,
+    );
     required(path.rate, { message: 'currency.error.rate', when: () => this.foreign() });
     validate(path.rate, ({ value }) =>
       this.foreign() && value().trim() !== '' && parseRateInput(value()) === undefined
@@ -130,7 +190,7 @@ export class IncomeForm {
   protected readonly foreign = computed(() => this.model().currency !== EURO);
   protected readonly currencyCode = computed(() => this.model().currency);
   /** The income being edited was saved in a foreign currency, so its stored rate stands until the user changes it. */
-  private readonly storedForeign = computed(() => (this.income()?.currency ?? EURO) !== EURO);
+  private readonly storedForeign = computed(() => ((this.income() ?? this.rectifiedSource())?.currency ?? EURO) !== EURO);
 
   /** The VAT prefix to hint at while an EU country other than Spain is chosen. */
   protected readonly taxIdPrefix = computed(() => vatPrefix(this.model().clientCountry || undefined));
@@ -161,7 +221,7 @@ export class IncomeForm {
    * Typing sets `dirty()`; what the form fills in itself does not.
    */
   protected readonly rateTyped = computed(
-    () => this.incomeForm.rate().dirty() || this.income()?.exchange_rate_source === 'manual',
+    () => this.incomeForm.rate().dirty() || (this.income() ?? this.rectifiedSource())?.exchange_rate_source === 'manual',
   );
 
   /**
@@ -209,7 +269,7 @@ export class IncomeForm {
 
   /** What the backend converts: only a valid amount with a valid rate is ever asked about. */
   private readonly conversionAmount = computed(() => {
-    const amount = parseDecimalInput(this.model().originalAmount);
+    const amount = this.parseAmount(this.model().originalAmount);
     return this.foreign() && parseRateInput(this.model().rate) !== undefined ? amount : undefined;
   });
   private readonly conversionRate = computed(() => (this.conversionAmount() === undefined ? undefined : parseRateInput(this.model().rate)));
@@ -229,6 +289,7 @@ export class IncomeForm {
 
   /** When the income was marked as issued (an ISO timestamp), or null. Set once, never cleared. */
   protected readonly issuedAt = linkedSignal<string | null>(() => this.income()?.issued_at ?? null);
+  protected readonly locked = computed(() => this.issuedAt() !== null);
   protected readonly issuedDate = computed(() => formatDate(this.issuedAt() ?? ''));
 
   /** The mention last suggested for the notes; a new one replaces the notes only while they still equal it. */
@@ -381,6 +442,14 @@ export class IncomeForm {
     this.cancelled.emit();
   }
 
+  protected startRectification(): void {
+    this.rectifyRequested.emit();
+  }
+
+  private parseAmount(text: string): string | undefined {
+    return this.rectifying() ? parseSignedInput(text) : parseDecimalInput(text);
+  }
+
   protected copy(): void {
     this.copyRequested.emit();
   }
@@ -447,7 +516,7 @@ export class IncomeForm {
     }
     const request = ++this.suggestionRequest;
     try {
-      const number = await this.incomes.nextNumber(this.entityId(), `${year}-01-01`);
+      const number = await this.incomes.nextNumber(this.entityId(), `${year}-01-01`, this.rectify());
       if (request === this.suggestionRequest && !this.incomeForm.invoiceNumber().dirty()) {
         this.model.update((form) => ({ ...form, invoiceNumber: number }));
       }
@@ -475,6 +544,10 @@ export class IncomeForm {
     // (the next one is suggested) and the issue date (today); `issued_at` is never part of the form.
     const income = this.income() ?? this.copyOf();
     const copying = this.income() === undefined && this.copyOf() !== undefined;
+    // A rectificativa starts as the full cancellation of its invoice, at that invoice's rate, not today's.
+    const rectifies = copying && this.rectify();
+    const freshRate = copying && !rectifies;
+    const amount = (stored: string) => (rectifies ? negate(stored) : stored);
     const foreign = (income?.currency ?? EURO) !== EURO;
     // read untracked: a language change must not rebuild the model and lose what the user typed
     const locale = untracked(() => this.i18n.locale());
@@ -482,9 +555,9 @@ export class IncomeForm {
       currency: (income?.currency ?? EURO) as string,
       // A copy keeps the currency and the original amount but not the rate or its date: the rate is looked up again
       // for today. Its euro base is not carried either, as it was converted at the old rate.
-      originalAmount: income?.original_amount ?? '',
-      rate: copying || !income?.exchange_rate ? '' : locale === 'es' ? income.exchange_rate.replace('.', ',') : income.exchange_rate,
-      rateDate: copying ? '' : (income?.exchange_rate_date ?? ''),
+      originalAmount: income?.original_amount ? amount(income.original_amount) : '',
+      rate: freshRate || !income?.exchange_rate ? '' : locale === 'es' ? income.exchange_rate.replace('.', ',') : income.exchange_rate,
+      rateDate: freshRate ? '' : (income?.exchange_rate_date ?? ''),
       invoiceNumber: copying ? '' : (income?.invoice_number ?? ''),
       issueDate: copying ? todayIso() : (income?.issue_date ?? ''),
       clientName: income?.client_name ?? '',
@@ -492,7 +565,9 @@ export class IncomeForm {
       clientCountry: income?.client_country ?? '',
       clientAddress: income?.client_address ?? '',
       description: income?.description ?? '',
-      baseAmount: copying && foreign ? '' : (income?.base_amount ?? ''),
+      baseAmount: (copying && foreign) || !income ? '' : amount(income.base_amount),
+      rectificationCode: copying ? '' : (income?.rectification_code ?? ''),
+      rectificationReason: copying ? '' : (income?.rectification_reason ?? ''),
       ivaRate: income?.iva_rate ?? '',
       irpfWithholdingRate: income?.irpf_withholding_rate ?? '',
       operationType: income?.operation_type ?? '',
@@ -506,7 +581,7 @@ export class IncomeForm {
     const form = this.model();
     return {
       currency: form.currency as Currency,
-      original_amount: decimal(parseDecimalInput(form.originalAmount)),
+      original_amount: decimal(this.parseAmount(form.originalAmount)),
       exchange_rate: decimal(parseRateInput(form.rate)),
       exchange_rate_date: this.sentRateDate(),
       exchange_rate_source: this.rateSource(),
@@ -521,7 +596,12 @@ export class IncomeForm {
       issue_date: form.issueDate,
       client_name: form.clientName.trim(),
       // A euro income sends its base amount as before; a foreign one sends the original amount and the rate, never a base.
-      ...(this.foreign() ? this.foreignFields() : { base_amount: decimal(parseDecimalInput(form.baseAmount)) }),
+      ...(this.foreign() ? this.foreignFields() : { base_amount: decimal(this.parseAmount(form.baseAmount)) }),
+      ...(this.rectifiedSource() && {
+        rectifies_id: this.rectifiedSource()!.id,
+        rectification_code: form.rectificationCode as RectificationCode,
+        rectification_reason: form.rectificationReason.trim(),
+      }),
       category: form.category as IncomeCategory,
       ...(this.contactId() && { contact_id: this.contactId() }),
       ...(form.clientTaxId.trim() && { client_tax_id: form.clientTaxId.trim() }),
@@ -539,7 +619,15 @@ export class IncomeForm {
   /** Edit: every field, with emptied optional text sent as null so it is cleared. */
   private changes(): IncomeChanges {
     const form = this.model();
+    // Anything else of an issued invoice is refused by the backend.
+    if (this.locked()) {
+      return { category: form.category as IncomeCategory };
+    }
     return {
+      ...(this.rectifying() && {
+        rectification_code: form.rectificationCode as RectificationCode,
+        rectification_reason: form.rectificationReason.trim(),
+      }),
       invoice_number: form.invoiceNumber.trim(),
       issue_date: form.issueDate,
       client_name: form.clientName.trim(),
@@ -550,7 +638,7 @@ export class IncomeForm {
       // Back to euro from a foreign currency says so; otherwise a euro income is patched as before.
       ...(this.foreign()
         ? this.foreignFields()
-        : { base_amount: decimal(parseDecimalInput(form.baseAmount)), ...(this.storedForeign() && { currency: EURO }) }),
+        : { base_amount: decimal(this.parseAmount(form.baseAmount)), ...(this.storedForeign() && { currency: EURO }) }),
       iva_rate: decimal(parsePercentageInput(form.ivaRate)),
       irpf_withholding_rate: decimal(parsePercentageInput(form.irpfWithholdingRate)),
       operation_type: form.operationType as OperationType,

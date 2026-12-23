@@ -102,15 +102,17 @@
               <mat-icon>content_copy</mat-icon>
             </button>
           }
-          <button
-            mat-icon-button
-            type="button"
-            (click)="confirmDelete(row)"
-            [attr.aria-label]="'ledger.delete' | t: { row: label }"
-            [matTooltip]="'ledger.delete' | t: { row: label }"
-          >
-            <mat-icon>delete</mat-icon>
-          </button>
+          @if (deletable()(row)) {
+            <button
+              mat-icon-button
+              type="button"
+              (click)="confirmDelete(row)"
+              [attr.aria-label]="'ledger.delete' | t: { row: label }"
+              [matTooltip]="'ledger.delete' | t: { row: label }"
+            >
+              <mat-icon>delete</mat-icon>
+            </button>
+          }
         </td>
       </ng-container>
 

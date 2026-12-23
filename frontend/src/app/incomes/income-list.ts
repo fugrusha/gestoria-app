@@ -54,6 +54,9 @@ export class IncomeList {
       client: income.client_name,
     });
 
+  /** An issued invoice is cancelled with a rectificativa, never deleted. */
+  protected readonly deletable = (income: Income) => !income.issued_at;
+
   protected readonly remove = (income: Income): Promise<void> => {
     const entityId = this.entities.selected()?.id;
     return entityId === undefined ? Promise.resolve() : this.data.remove(entityId, income.id);
