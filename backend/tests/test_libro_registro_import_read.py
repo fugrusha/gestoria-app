@@ -7,9 +7,13 @@ import openpyxl
 import pytest
 
 from app.core.libro_registro import MAX_FILE_BYTES
-from app.schemas.libro_registro_import import ImportErrorReason as Reason
 from app.services.libro_registro import build_libro_registro
-from app.services.libro_registro_import import FileTooLarge, NotALibroWorkbook, party_country, read_libro_registro
+from app.services.libro_registro_import import (
+    FileTooLarge,
+    NotALibroWorkbook,
+    party_country,
+    read_libro_registro,
+)
 from app.services.libro_registro_workbook import build_workbook
 from tests.libro_factories import make_asset, make_entity, make_expense, make_income
 from tests.libro_import_helpers import (

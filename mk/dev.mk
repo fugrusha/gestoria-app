@@ -25,8 +25,8 @@ $(VENV)/bin/python:
 	$(PYTHON) -m venv $(VENV)
 
 # Reinstalled only when pyproject.toml or the lockfile changes. The locked runtime versions go in
-# first (hash-checked, the same set the production image installs); pip then adds the project and
-# pytest and leaves those pins alone. pip cannot install an editable project in hash mode, hence two steps.
+# first (hash-checked, the same set the production image installs); pip then adds the project,
+# pytest and Ruff and leaves those pins alone. pip cannot install an editable project in hash mode, hence two steps.
 # After editing the dependencies in pyproject.toml, run `make lock` before this.
 $(PIP_STAMP): backend/pyproject.toml backend/requirements.lock | $(VENV)/bin/python
 	cd backend && .venv/bin/python -m pip install --require-hashes --no-deps -r requirements.lock

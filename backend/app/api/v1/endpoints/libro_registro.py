@@ -1,12 +1,20 @@
 from urllib.parse import quote
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Response, UploadFile, status
+from fastapi import (
+    APIRouter,
+    Depends,
+    HTTPException,
+    Query,
+    Response,
+    UploadFile,
+    status,
+)
 from fastapi.responses import JSONResponse
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_owned_entity
-from app.database import get_db
 from app.core.libro_registro import MAX_FILE_BYTES
+from app.database import get_db
 from app.models.entity import LegalEntity
 from app.schemas.libro_registro import LibroRegistroBlocked, LibroRegistroPreview
 from app.schemas.libro_registro_import import LibroImportRejected, LibroImportReport

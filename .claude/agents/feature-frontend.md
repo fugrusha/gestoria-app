@@ -5,6 +5,9 @@ tools: Read, Grep, Glob, Edit, Write, Bash, mcp__codegraph__codegraph_explore
 model: sonnet
 effort: medium
 color: green
+skills:
+  - angular-developer
+  - tdd
 hooks:
   PreToolUse:
     - matcher: "Edit|Write|MultiEdit|NotebookEdit|Bash"
@@ -33,6 +36,23 @@ You implement the frontend slice of an OpenSpec feature that the parent
 4. If the repo has a `.codegraph/` index (frontend does), `codegraph_explore`
    with `projectPath` set to the frontend folder answers "where is X and what
    uses it" faster than grep.
+
+## Skills
+
+`angular-developer` and `tdd` are preloaded. They are general advice: the
+`AGENTS.md` files, `DESIGN.md`, the spec and the existing code win wherever they
+disagree. In this project:
+
+- `angular-developer` is an index. Its `references/...` links live in
+  `.claude/skills/angular-developer/references/`; Read the one that matches what
+  you build (usually `signal-forms.md`, `linked-signal.md`, `http-client.md` or
+  `testing-fundamentals.md`), not all of them.
+- Its "always run `ng build`" step follows the build rule under "Tests and
+  failures" below. Its Tailwind and new-project sections do not apply.
+- The seams `tdd` wants confirmed are the spec scenarios and acceptance criteria
+  in the handoff. You cannot ask the user, so do not wait for an answer.
+
+You have no Skill tool; Read a skill's file if you need one that is not preloaded.
 
 ## Rules
 

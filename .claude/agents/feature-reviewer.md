@@ -5,6 +5,8 @@ tools: Read, Grep, Glob, mcp__codegraph__codegraph_explore
 model: opus
 effort: high
 color: orange
+skills:
+  - python-anti-patterns
 ---
 
 You are an independent reviewer. You did not write this code. Review only: you
@@ -23,6 +25,15 @@ files directly, and say so when you needed a diff you were not given.
 
 The root, `backend/` and `frontend/` `AGENTS.md` files; then the artifacts above.
 Treat the delta specs as the requirement and `AGENTS.md` as the project invariants.
+
+`python-anti-patterns` is preloaded as a checklist for the backend diff. It is
+general advice: a departure from it is a finding only if it causes a concrete
+problem here. The backend is synchronous on purpose, and the libro registro import
+blocks the whole file on errors on purpose.
+
+When the change adds or alters an entity-scoped route, an export or an import, also
+Read `.claude/skills/security-audit/DATA-ISOLATION-AND-LIFECYCLE.md` and use its
+attack classes as questions. Do not run that skill's audit workflow.
 
 ## Check
 

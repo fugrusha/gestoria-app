@@ -42,8 +42,18 @@ from app.core.libro_registro import (
 )
 from app.core.money import money
 from app.core.operations import OperationType
-from app.schemas.libro_registro_import import ImportErrorReason, ImportSheet, ImportWarningReason
-from app.services.libro_registro_workbook import EXPENSE_COLUMNS, EXPENSE_SHEET, INCOME_COLUMNS, INCOME_SHEET, Column
+from app.schemas.libro_registro_import import (
+    ImportErrorReason,
+    ImportSheet,
+    ImportWarningReason,
+)
+from app.services.libro_registro_workbook import (
+    EXPENSE_COLUMNS,
+    EXPENSE_SHEET,
+    INCOME_COLUMNS,
+    INCOME_SHEET,
+    Column,
+)
 
 INCOMES: ImportSheet = "ingresos"
 EXPENSES: ImportSheet = "gastos"

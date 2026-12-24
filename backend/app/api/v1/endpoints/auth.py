@@ -7,8 +7,15 @@ from app.config import settings
 from app.core.security import create_access_token
 from app.database import get_db
 from app.models.user import User
-from app.schemas.auth import AuthConfigResponse, GoogleSignInRequest, GoogleSignInResponse
-from app.services.google_identity import GoogleIdentityVerifier, get_google_identity_verifier
+from app.schemas.auth import (
+    AuthConfigResponse,
+    GoogleSignInRequest,
+    GoogleSignInResponse,
+)
+from app.services.google_identity import (
+    GoogleIdentityVerifier,
+    get_google_identity_verifier,
+)
 
 router = APIRouter()
 

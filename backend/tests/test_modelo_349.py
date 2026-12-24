@@ -7,11 +7,11 @@ import pytest
 
 from app.core.categories import ExpenseCategory
 from app.core.operations import OperationType
+from app.models.entity import LegalEntity
 from app.models.expense import Expense
 from app.models.income import Income
 from app.schemas.libro_registro import LibroReviewReason as Reason
 from app.schemas.report import Modelo349ReviewReason
-from app.models.entity import LegalEntity
 from app.services.libro_registro import load_libro_registro
 from app.services.reports import _classify_349, _classify_349_expense
 from tests.conftest import TestingSessionLocal

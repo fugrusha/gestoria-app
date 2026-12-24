@@ -7,7 +7,13 @@ from app.core.categories import ExpenseCategory, IncomeCategory
 from app.core.invoice_types import InvoiceType
 from app.core.operations import OperationType
 from app.schemas.libro_registro import LibroReviewReason as Reason
-from app.services.libro_registro import Activity, Identification, build_libro_registro, load_libro_registro, quarter_end
+from app.services.libro_registro import (
+    Activity,
+    Identification,
+    build_libro_registro,
+    load_libro_registro,
+    quarter_end,
+)
 from tests.conftest import TestingSessionLocal
 from tests.libro_factories import make_asset, make_entity, make_expense, make_income
 
@@ -197,12 +203,12 @@ def test_the_sample_anthropic_linkedin_and_apple_rows_are_reproduced():
     book = _book(expenses=[apple, anthropic, linkedin], quarter=1)
 
     assert book.ready
-    a, l, p = book.invoice_rows
-    assert (a.numero_recepcion, l.numero_recepcion, p.numero_recepcion) == ("1", "2", "3")
+    a, li, p = book.invoice_rows
+    assert (a.numero_recepcion, li.numero_recepcion, p.numero_recepcion) == ("1", "2", "3")
     assert (a.clave, a.inversion_sujeto_pasivo, a.identificacion) == ("01", "S", Identification("06", "US", "PMB 90375"))
     assert (a.total_factura, a.base_imponible, a.tipo_iva, a.gasto_deducible) == (D("17.16"),) * 2 + (D("0.00"), D("17.16"))
-    assert (l.clave, l.inversion_sujeto_pasivo, l.identificacion) == ("09", "N", Identification("02", None, "IE9740425P"))
-    assert (l.total_factura, l.base_imponible) == (D("148.66"), D("148.66"))
+    assert (li.clave, li.inversion_sujeto_pasivo, li.identificacion) == ("09", "N", Identification("02", None, "IE9740425P"))
+    assert (li.total_factura, li.base_imponible) == (D("148.66"), D("148.66"))
     assert (p.clave, p.inversion_sujeto_pasivo, p.identificacion) == ("01", "N", Identification(None, None, "N0072469J"))
     assert (p.total_factura, p.base_imponible, p.tipo_iva, p.cuota_soportada, p.cuota_deducible) == (
         D("169.00"),

@@ -18,6 +18,7 @@ from app.services.expense_pdf.issued import OwnInvoiceDetector, TemplateInvoiceD
 from app.services.expense_pdf.marketplace import MarketplaceSellerRecognizer
 from app.services.expense_pdf.model import ParsedDocument, Recognizer, RecognizerContext
 from app.services.expense_pdf.notices import SanitasRecognizer, TgssRecognizer
+from app.services.expense_pdf.parsing import cap_runs
 from app.services.expense_pdf.providers import (
     AnthropicRecognizer,
     AppleRecognizer,
@@ -26,7 +27,6 @@ from app.services.expense_pdf.providers import (
     OpenAIRecognizer,
     UcbiRecognizer,
 )
-from app.services.expense_pdf.parsing import cap_runs
 
 logger = logging.getLogger(__name__)
 

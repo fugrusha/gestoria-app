@@ -24,6 +24,7 @@ dependencies = [
 [project.optional-dependencies]
 dev = [
     "pytest>=8.3",
+    "ruff==0.17.8",
 ]
 
 [build-system]
@@ -32,3 +33,11 @@ build-backend = "hatchling.build"
 
 [tool.hatch.build.targets.wheel]
 packages = ["app"]
+
+# Set with `select`, not `extend-select`: Ruff's own default set changes between releases.
+[tool.ruff.lint]
+select = ["E4", "E7", "E9", "F", "I"]
+
+# Applied revisions are history, and the Alembic template generates this import order.
+[tool.ruff.lint.per-file-ignores]
+"alembic/versions/*" = ["I001"]

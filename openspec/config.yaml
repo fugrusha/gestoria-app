@@ -4,29 +4,44 @@ schema: spec-driven
 # Add only constraints that should guide OpenSpec artifacts and workflows.
 # Include constraints an agent cannot infer by reading the code.
 # Keep general project documentation and discoverable codebase facts out.
-# Example:
-#   context: |
-#     Designs and tasks must cover Windows, macOS, and Linux
-#     Write all artifacts in Spanish
+context: |
+  Read the root AGENTS.md, and the AGENTS.md of each folder the change touches,
+  before writing any artifact.
+  Designs and tasks must cover web and mobile resolutions.
+  Real invoices, tax ids, IBANs and emails never appear in artifacts or fixtures.
 
 # Per-artifact rules (optional)
 # Add custom rules for specific artifacts.
-# Example:
-#   rules:
-#     proposal:
-#       - Keep proposals under 500 words
-#       - Always state what is out of scope
-#     tasks:
-#       - Break tasks into chunks of max 2 hours
+rules:
+  proposal:
+    - Aim for under 800 words; put implementation detail in the design
+    - Always include an "Out of scope" paragraph
+  specs:
+    - Describe observable behaviour, not class names, file names or libraries
+    - For a new entity-scoped route, include a scenario where another user's entity returns 404
+    - For calculations, include a scenario with exact input and output amounts, covering rounding where it matters
+  design:
+    - For each main decision, record the rejected alternative and why
+    - If the schema changes, say what happens to existing rows, whether downgrade works, and the deploy order
+    - If an amount, date or status changes, cover its effect on Modelos 130, 303, 349 and 390, the libro registro export and import, and the invoice PDF
+    - End with what is not modelled and what is unverified against AEAT
+  tasks:
+    - Prefer a few verifiable milestones over many tiny checkboxes; each task says how it is verified
+    - For cross-stack changes, order the groups as backend, generated API types, frontend, integration
+    - Put tests and AGENTS.md updates in the group that does the work, not in a final cleanup group
+    - Put checks only the user can do (Sede Electrónica, Google Console, real data) in a last group titled "By the user"
+    - Every UI task includes a Playwright browser check
 
 # Per-operation guidance (optional)
 # Add advisory guidance for how apply and archive work should be conducted.
 # This is separate from artifact rules above.
-# Example:
-#   operations:
-#     apply:
-#       guidance:
-#         - Keep test summaries concise
-#     archive:
-#       guidance:
-#         - Summarize the archive outcome before finishing
+operations:
+  apply:
+    guidance:
+      - For a cross-stack change, suggest /feature-apply instead before starting
+      - Never tick a "By the user" task or a check that did not run; report it as pending
+      - If tax evidence contradicts the design, stop and ask instead of adapting the code
+  archive:
+    guidance:
+      - Check that ai-docs/roadmap.md and the owning AGENTS.md reflect the change
+

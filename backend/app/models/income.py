@@ -1,8 +1,17 @@
 import uuid
 from datetime import date, datetime
 from decimal import Decimal
+from typing import TYPE_CHECKING
 
-from sqlalchemy import DateTime, Enum, ForeignKey, Numeric, String, Text, UniqueConstraint
+from sqlalchemy import (
+    DateTime,
+    Enum,
+    ForeignKey,
+    Numeric,
+    String,
+    Text,
+    UniqueConstraint,
+)
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.core.categories import IncomeCategory, stored_values
@@ -12,6 +21,9 @@ from app.core.money import money
 from app.core.operations import NO_IVA_OPERATIONS, OperationType
 from app.database import Base
 from app.models.base import TimestampMixin
+
+if TYPE_CHECKING:
+    from app.models.entity import LegalEntity
 
 
 class Income(Base, TimestampMixin):

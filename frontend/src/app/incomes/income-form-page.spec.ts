@@ -62,7 +62,6 @@ describe('IncomeFormPage', () => {
   let loader: HarnessLoader;
 
   const router = () => TestBed.inject(Router);
-  const overlay = () => TestbedHarnessEnvironment.documentRootLoader(fixture);
   const text = () => (fixture.nativeElement as HTMLElement).textContent ?? '';
   const NEXT_NUMBER = (request: { url: string }) => request.url === '/api/v1/entities/a/incomes/next-number';
 

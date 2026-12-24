@@ -11,7 +11,12 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.core.eu import vat_matches_country
-from app.core.expense_pdf import CONTACT_ONLY_FIELDS, DRAFT_FIELDS, DraftDocumentKind, DraftFieldState
+from app.core.expense_pdf import (
+    CONTACT_ONLY_FIELDS,
+    DRAFT_FIELDS,
+    DraftDocumentKind,
+    DraftFieldState,
+)
 from app.models.contact import Contact
 from app.models.entity import LegalEntity
 from app.schemas.expense_import import (

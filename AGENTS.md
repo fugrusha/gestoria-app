@@ -47,6 +47,8 @@ Run from the repo root; `make help` lists every target.
 - Tests: `make test` (backend then frontend), `make test-backend ARGS="..."`
   (extra pytest arguments), `make test-frontend`. No Docker or running server
   needed
+- Linters: `make lint` (backend then frontend), `make lint-backend`,
+  `make lint-frontend`. They only report, never rewrite files
 - `make clean-deps` removes `backend/.venv` and `frontend/node_modules`
 
 Never prefix commands with `cd`. Use paths relative to the repo root (e.g.

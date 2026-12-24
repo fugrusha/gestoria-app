@@ -16,6 +16,11 @@ Prefer `make web` and `make test-frontend` from the repo root. What they do not 
 - Build: `npm run build`
 - Regenerate API types: `npm run gen:api` (backend must be running; commit
   the updated `src/app/api/schema.ts`; see `../AGENTS.md`, **Generated API types**)
+- ESLint (`make lint-frontend`) covers TypeScript and templates, including
+  template accessibility. The non-breaking spaces in strings, template literals
+  and comments are deliberate, so do not replace them: the rule allows strings by
+  default, the other two by options in `eslint.config.js`. An inline disable
+  needs its reason after `--`
 
 Tests are Vitest with HTTP mocked; no backend is needed.
 

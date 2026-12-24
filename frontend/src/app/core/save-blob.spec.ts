@@ -19,6 +19,7 @@ describe('saveBlobAs', () => {
   it('clicks a link to the object URL that names the file, and leaves nothing in the page', () => {
     let clicked: HTMLAnchorElement | undefined;
     vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (this: HTMLAnchorElement) {
+      // eslint-disable-next-line @typescript-eslint/no-this-alias -- captures the clicked element for the assertions below
       clicked = this;
       expect(document.body.contains(this)).toBe(true);
     });

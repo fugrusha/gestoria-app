@@ -5,6 +5,9 @@ tools: Read, Grep, Glob, Edit, Write, Bash, mcp__codegraph__codegraph_explore
 model: sonnet
 effort: medium
 color: blue
+skills:
+  - tdd
+  - python-anti-patterns
 hooks:
   PreToolUse:
     - matcher: "Edit|Write|MultiEdit|NotebookEdit|Bash"
@@ -31,6 +34,27 @@ You implement the backend slice of an OpenSpec feature that the parent
 4. If the repo has a `.codegraph/` index (backend does), `codegraph_explore`
    with `projectPath` set to the backend folder answers "where is X and what
    calls it" faster than grep.
+
+## Skills
+
+`tdd` and `python-anti-patterns` are preloaded. They are general advice: the
+`AGENTS.md` files, the spec and the existing code win wherever they disagree.
+In this project:
+
+- The seams `tdd` wants confirmed are the spec scenarios and acceptance criteria
+  in the handoff. You cannot ask the user, so do not wait for an answer.
+- The backend is synchronous. Do not introduce `async` routes or sessions.
+- "Capture partial failures" does not apply to the libro registro import: errors
+  block the whole file.
+- Example code that uses `float` for amounts is not a model for this repo.
+
+You have no Skill tool. When the task needs more, Read the file:
+
+- validation or error design: `.claude/skills/python-error-handling/SKILL.md`
+- pytest fixtures, parametrizing, mocking: `.claude/skills/python-testing-patterns/SKILL.md`
+- generics, protocols, narrowing: `.claude/skills/python-type-safety/SKILL.md`
+
+Do not add a dependency (freezegun, pytest-cov, mypy) because a skill uses it.
 
 ## Rules
 

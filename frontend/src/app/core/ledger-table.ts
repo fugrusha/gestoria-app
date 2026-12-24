@@ -119,6 +119,7 @@ export class LedgerTable<T extends { id: string }> {
 
   readonly add = output<void>();
   readonly edit = output<T>();
+  // eslint-disable-next-line @angular-eslint/no-output-native -- renaming it would change the component's interface
   readonly copy = output<T>();
 
   protected readonly filter = signal('');

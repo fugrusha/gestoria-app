@@ -6,8 +6,8 @@ from app.core.expense_pdf import MAX_PAGES, MAX_TEXT_CHARS, ExpensePdfErrorCode
 from app.services.expense_pdf import reader
 from app.services.expense_pdf.reader import (
     ExpensePdfError,
-    NoText,
     NotAPdf,
+    NoText,
     TooManyPages,
     Unreadable,
     extract_text,

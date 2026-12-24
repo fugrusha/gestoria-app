@@ -1,10 +1,19 @@
 import uuid
+from typing import TYPE_CHECKING
 
 from sqlalchemy import ForeignKey, String, Text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.database import Base
 from app.models.base import TimestampMixin
+
+if TYPE_CHECKING:
+    from app.models.asset import Asset
+    from app.models.bank_account import BankAccount
+    from app.models.contact import Contact
+    from app.models.expense import Expense
+    from app.models.income import Income
+    from app.models.user import User
 
 
 class LegalEntity(Base, TimestampMixin):
