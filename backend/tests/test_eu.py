@@ -1,6 +1,12 @@
 import pytest
 
-from app.core.eu import EU_VAT_PREFIX, has_vat_prefix, is_foreign_eu, normalise_vat, vat_matches_country
+from app.core.eu import (
+    EU_VAT_PREFIX,
+    has_vat_prefix,
+    is_foreign_eu,
+    normalise_vat,
+    vat_matches_country,
+)
 
 # Spelled out on purpose: this table is the one the frontend's copy is checked against.
 EXPECTED_PREFIXES = {

@@ -10,7 +10,11 @@ from app.core.iban import is_valid_iban
 from app.database import get_db
 from app.models.bank_account import BankAccount
 from app.models.entity import LegalEntity
-from app.schemas.bank_account import BankAccountCreate, BankAccountRead, BankAccountUpdate
+from app.schemas.bank_account import (
+    BankAccountCreate,
+    BankAccountRead,
+    BankAccountUpdate,
+)
 
 router = APIRouter()
 

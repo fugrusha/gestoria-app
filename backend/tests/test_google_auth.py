@@ -1,9 +1,9 @@
 import uuid
 from datetime import datetime, timedelta, timezone
 
+from jose import jwt
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
-from jose import jwt
 
 from app.api.v1.endpoints.auth import google_sign_in
 from app.config import settings

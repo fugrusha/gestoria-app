@@ -17,6 +17,10 @@ Prefer the make targets from the repo root (`make api`, `make migrate`, `make te
   `make test-backend` before committing the new lock. Nothing alerts you to a vulnerable pin; upgrading is manual. `pytest`
   is not in the lock (dev extra only), and `--no-deps` is deliberate: the lock is complete, so pip never resolves anything
 - After changing a request/response schema or an enum, regenerate the frontend types (`../AGENTS.md`, **Generated API types**)
+- Ruff (`make lint-backend`) is pinned in the `dev` extra of `pyproject.toml`, not in the lock. From `backend/`,
+  `.venv/bin/ruff check --select I --fix .` fixes import order. Imports wrap at 88 columns; other lines are not checked
+  for length. Import order is not checked in `alembic/versions/`. A model named only in a `Mapped["..."]` annotation is
+  imported under `if TYPE_CHECKING:`
 
 Tests run against an in-memory SQLite engine with `get_db` overridden
 (`tests/conftest.py`), not the Postgres container — the container is only

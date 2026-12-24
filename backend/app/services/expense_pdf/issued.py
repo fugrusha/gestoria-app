@@ -9,7 +9,11 @@ import re
 
 from app.core.expense_pdf import DraftDocumentKind, DraftWarningCode
 from app.services.expense_pdf.common import squeeze
-from app.services.expense_pdf.model import ParsedDocument, ParsedWarning, RecognizerContext
+from app.services.expense_pdf.model import (
+    ParsedDocument,
+    ParsedWarning,
+    RecognizerContext,
+)
 from app.services.expense_pdf.parsing import normalise_tax_id
 
 _ISSUED_MESSAGE = "This is an invoice you issued, not a gasto; no field was filled."

@@ -13,7 +13,12 @@ from app.core.expense_pdf import DraftDocumentKind, DraftFieldState
 from app.core.invoice_types import InvoiceType
 from app.services.expense_pdf.amounts import amount_fields
 from app.services.expense_pdf.model import FieldValue, ParsedDocument, RecognizerContext
-from app.services.expense_pdf.parsing import AmountReading, normalise_tax_id, parse_date, read_amount
+from app.services.expense_pdf.parsing import (
+    AmountReading,
+    normalise_tax_id,
+    parse_date,
+    read_amount,
+)
 
 GENERIC_ID = "generic"
 

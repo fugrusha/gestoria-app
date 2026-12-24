@@ -98,7 +98,8 @@ export class Login implements OnDestroy {
       const finish = (ok: boolean) => {
         script.removeEventListener('load', onLoad);
         script.removeEventListener('error', onError);
-        ok ? resolve() : reject(new Error('Google script failed'));
+        if (ok) resolve();
+        else reject(new Error('Google script failed'));
       };
       const onLoad = () => {
         script.dataset['googleLoaded'] = 'true';

@@ -6,7 +6,12 @@ from typing import Annotated
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
 
 from app.core.categories import IncomeCategory
-from app.core.currencies import FOREIGN_FIELDS, Currency, ExchangeRateSource, validate_currency_snapshot
+from app.core.currencies import (
+    FOREIGN_FIELDS,
+    Currency,
+    ExchangeRateSource,
+    validate_currency_snapshot,
+)
 from app.core.eu import vat_matches_country
 from app.core.invoice_types import RectificationCode
 from app.core.operations import OperationType

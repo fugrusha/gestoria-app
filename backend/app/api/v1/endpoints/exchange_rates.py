@@ -9,7 +9,12 @@ from app.api.deps import get_current_user, get_rate_provider
 from app.core.currencies import SUPPORTED_FOREIGN, convert_to_euros
 from app.database import get_db
 from app.schemas.exchange_rate import EuroConversion, RateLookup
-from app.services.ecb_rates import RateNotFound, RateProvider, RateProviderError, resolve_rate
+from app.services.ecb_rates import (
+    RateNotFound,
+    RateProvider,
+    RateProviderError,
+    resolve_rate,
+)
 
 # Rates are public data shared by every user, so these routes need a signed-in user but no entity.
 router = APIRouter(dependencies=[Depends(get_current_user)])

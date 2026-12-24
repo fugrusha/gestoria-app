@@ -4,8 +4,18 @@ from sqlalchemy.orm import Session
 from app.api.deps import get_owned_entity
 from app.database import get_db
 from app.models.entity import LegalEntity
-from app.schemas.report import Modelo130Summary, Modelo303Summary, Modelo349Summary, Modelo390Summary
-from app.services.reports import compute_modelo_130, compute_modelo_303, compute_modelo_349, compute_modelo_390
+from app.schemas.report import (
+    Modelo130Summary,
+    Modelo303Summary,
+    Modelo349Summary,
+    Modelo390Summary,
+)
+from app.services.reports import (
+    compute_modelo_130,
+    compute_modelo_303,
+    compute_modelo_349,
+    compute_modelo_390,
+)
 
 router = APIRouter()
 

@@ -2,7 +2,13 @@ from decimal import Decimal
 
 import pytest
 
-from app.core.currencies import SUPPORTED_FOREIGN, Currency, ExchangeRateSource, convert_to_euros, rate_text
+from app.core.currencies import (
+    SUPPORTED_FOREIGN,
+    Currency,
+    ExchangeRateSource,
+    convert_to_euros,
+    rate_text,
+)
 
 
 @pytest.mark.parametrize(

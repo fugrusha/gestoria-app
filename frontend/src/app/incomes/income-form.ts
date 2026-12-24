@@ -22,7 +22,6 @@ import { I18n } from '../core/i18n';
 import { formatIban } from '../core/iban';
 import { CURRENCY_LABELS, OPERATION_LABELS } from '../core/labels';
 import {
-  compareMoney,
   formatMoney,
   negate,
   parseDecimalInput,

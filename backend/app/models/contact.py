@@ -1,5 +1,6 @@
 import uuid
 from decimal import Decimal
+from typing import TYPE_CHECKING
 
 from sqlalchemy import Enum, ForeignKey, Numeric, String, Text, func, select
 from sqlalchemy.orm import Mapped, column_property, mapped_column, relationship
@@ -10,6 +11,9 @@ from app.database import Base
 from app.models.base import TimestampMixin
 from app.models.expense import Expense
 from app.models.income import Income
+
+if TYPE_CHECKING:
+    from app.models.entity import LegalEntity
 
 
 class Contact(Base, TimestampMixin):

@@ -13,8 +13,19 @@ from app.core.expense_pdf import DraftDocumentKind, DraftFieldState, DraftWarnin
 from app.core.invoice_types import InvoiceType
 from app.core.operations import OperationType
 from app.services.expense_pdf.amounts import amount_fields
-from app.services.expense_pdf.model import FieldValue, ParsedDocument, ParsedWarning, RecognizerContext
-from app.services.expense_pdf.parsing import AmountReading, find_date, normalise_tax_id, parse_date, read_amount
+from app.services.expense_pdf.model import (
+    FieldValue,
+    ParsedDocument,
+    ParsedWarning,
+    RecognizerContext,
+)
+from app.services.expense_pdf.parsing import (
+    AmountReading,
+    find_date,
+    normalise_tax_id,
+    parse_date,
+    read_amount,
+)
 
 SYMBOL_CODES = {"€": "EUR", "$": "USD", "US$": "USD", "£": "GBP"}
 # An amount token: digits with `.`/`,` separators, or groups of three after single spaces (`10 375,80`). Every part is

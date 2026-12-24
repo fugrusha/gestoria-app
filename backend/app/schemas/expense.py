@@ -5,7 +5,12 @@ from decimal import Decimal
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from app.core.categories import ExpenseCategory
-from app.core.currencies import FOREIGN_FIELDS, Currency, ExchangeRateSource, validate_currency_snapshot
+from app.core.currencies import (
+    FOREIGN_FIELDS,
+    Currency,
+    ExchangeRateSource,
+    validate_currency_snapshot,
+)
 from app.core.eu import vat_matches_country
 from app.core.invoice_types import InvoiceType
 from app.core.operations import OperationType

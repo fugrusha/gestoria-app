@@ -3,7 +3,6 @@ from typing import Protocol
 from google.auth.transport import requests
 from google.oauth2 import id_token
 
-from app.config import settings
 from app.schemas.auth import VerifiedGoogleIdentity
 
 
