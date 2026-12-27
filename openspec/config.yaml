@@ -18,18 +18,27 @@ rules:
     - Always include an "Out of scope" paragraph
   specs:
     - Describe observable behaviour, not class names, file names or libraries
-    - For a new entity-scoped route, include a scenario where another user's entity returns 404
-    - For calculations, include a scenario with exact input and output amounts, covering rounding where it matters
+    - For a new entity-scoped route, include a scenario where another user's
+      entity returns 404
+    - For calculations, include a scenario with exact input and output amounts,
+      covering rounding where it matters
   design:
     - For each main decision, record the rejected alternative and why
-    - If the schema changes, say what happens to existing rows, whether downgrade works, and the deploy order
-    - If an amount, date or status changes, cover its effect on Modelos 130, 303, 349 and 390, the libro registro export and import, and the invoice PDF
+    - If the schema changes, say what happens to existing rows, whether
+      downgrade works, and the deploy order
+    - If an amount, date or status changes, cover its effect on Modelos 130,
+      303, 349 and 390, the libro registro export and import, and the invoice
+      PDF
     - End with what is not modelled and what is unverified against AEAT
   tasks:
-    - Prefer a few verifiable milestones over many tiny checkboxes; each task says how it is verified
-    - For cross-stack changes, order the groups as backend, generated API types, frontend, integration
-    - Put tests and AGENTS.md updates in the group that does the work, not in a final cleanup group
-    - Put checks only the user can do (Sede Electrónica, Google Console, real data) in a last group titled "By the user"
+    - Prefer a few verifiable milestones over many tiny checkboxes; each task
+      says how it is verified
+    - For cross-stack changes, order the groups as backend, generated API types,
+      frontend, integration
+    - Put tests and AGENTS.md updates in the group that does the work, not in a
+      final cleanup group
+    - Put checks only the user can do (Sede Electrónica, Google Console, real
+      data) in a last group titled "By the user"
     - Every UI task includes a Playwright browser check
 
 # Per-operation guidance (optional)
@@ -39,9 +48,11 @@ operations:
   apply:
     guidance:
       - For a cross-stack change, suggest /feature-apply instead before starting
-      - Never tick a "By the user" task or a check that did not run; report it as pending
-      - If tax evidence contradicts the design, stop and ask instead of adapting the code
+      - Never tick a "By the user" task or a check that did not run; report it
+        as pending
+      - If tax evidence contradicts the design, stop and ask instead of adapting
+        the code
   archive:
     guidance:
       - Check that ai-docs/roadmap.md and the owning AGENTS.md reflect the change
-
+skillsScope: project

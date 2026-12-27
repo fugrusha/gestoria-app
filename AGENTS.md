@@ -25,13 +25,13 @@ code does not confess.
 - `frontend/AGENTS.md` — Angular SPA: ledger screens and forms, i18n, report views, testing gotchas; visual rules are in `frontend/DESIGN.md`
 - `ai-docs/` — research notes on what is and isn't verified against AEAT (`casilla-research.md`, `modelo-349-research.md`, `libro-registro-research.md`, `invoice-legal-research.md`, `asset-iva-research.md`, `foreign-currency-research.md`)
 - `deploy/` — production packaging (Dockerfile, Caddyfile, Compose); the runbook, launch gates and release procedure are `ai-docs/first-deployment-guide.md`. Never put a database in the app stack (`deploy/compose.yaml`); the optional self-hosted one is its own Compose project in `deploy/db/`. Keep `deploy/.env`, `deploy/api.env` and `deploy/db/db.env` untracked
-- `openspec/` — one folder per change (`proposal`, `design`, `tasks`); the paragraphs here and in the two folders' `AGENTS.md` cite them as `openspec/changes/<name>/`
+- `openspec/` — one folder per change (`proposal`, `design`, `tasks`): active changes in `openspec/changes/<name>/`, finished ones in `openspec/changes/archive/<YYYY-MM-DD>-<name>/`, current specs in `openspec/specs/`. The `AGENTS.md` files cite every change as `openspec/changes/<name>/`; if that folder is missing, look in the archive
 
 When a change alters behaviour that the code does not state on its own, record it in the `AGENTS.md` of the folder that owns it.
 
 For a cross-stack OpenSpec implementation, use `/feature-apply <change>`:
 it stages backend work, generated API types, frontend work, independent review
-and integration checks. The generated `/opsx-apply` remains available for the
+and integration checks. The generated `/openspec-apply-change` remains available for the
 ordinary single-agent workflow. Neither command changes the feature spec.
 When planning a new cross-stack change, prefer a few verifiable handoff
 milestones with detailed acceptance criteria over many tiny task checkboxes.
@@ -80,7 +80,7 @@ backend deliberately has no CORS middleware. Don't add one to make a dev
 setup work.
 
 **Generated API types**: `frontend/src/app/api/schema.ts` comes from the backend's
-`/openapi.json` via `npm run gen:api` (backend running, from `frontend/`) and is committed, so builds don't need
+`/openapi.json` via `npm --prefix frontend run gen:api` (from the repo root, backend running) and is committed, so builds don't need
 a running backend. Regenerate and commit it whenever a backend request/response schema or enum changes. It also exports the enum value lists
 (`expenseCategoryValues`, `incomeCategoryValues`, `operationTypeValues`) the dropdowns use — there are
 no hand-maintained copies of the backend's categories. The generator runs via

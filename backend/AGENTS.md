@@ -80,7 +80,7 @@ prorrata does not change it; whether the same holds for a partly deductible purc
 verified (`ai-docs/casilla-research.md`). The 130 also returns `gastos_casilla_02` (`gastos_deducibles` plus
 `deduccion_dificil_justificacion`: AEAT's casilla 02 includes the 5 %) and `rendimiento_casilla_03` (ingresos minus
 that, signed, not floored, so it equals `base_pago_fraccionado` only while that is positive); the two exist so the
-user has one number to copy for 02 and 03, and no other figure changed. Not modeled: the 130 low-income
+user has one number to copy for 02 and 03. Not modeled: the 130 low-income
 reduction (casilla 13), negative-result carry-forward (casilla 15), and
 reduced rates for Ceuta/Melilla/La Palma. It is built for a single-activity
 autónomo in estimación directa simplificada; treat output as a draft to check

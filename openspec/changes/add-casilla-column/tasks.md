@@ -31,4 +31,4 @@
 
 ## Workflow follow-up
 
-- Archive the change after review (`/opsx:archive`), which updates the `tax-reports`, `web-modelo-130-view`, `web-modelo-303-view` and `web-modelo-390-view` specs.
+- Archive the change after review (`/openspec-archive-change`), which updates the `tax-reports`, `web-modelo-130-view`, `web-modelo-303-view` and `web-modelo-390-view` specs.

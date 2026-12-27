@@ -13,7 +13,7 @@ the SPA talks to is described in `../backend/AGENTS.md`.
 
 Prefer `make web` and `make test-frontend` from the repo root. What they do not cover:
 
-- Regenerate API types: `npm run gen:api` (backend must be running; commit
+- Regenerate API types: `npm --prefix frontend run gen:api` from the repo root (backend must be running; commit
   the updated `src/app/api/schema.ts`; see `../AGENTS.md`, **Generated API types**)
 - ESLint (`make lint-frontend`) covers TypeScript and templates, including
   template accessibility. The non-breaking spaces in strings, template literals
@@ -191,7 +191,7 @@ dialog must answer `GET /entities/{id}/summary`.
 
 **Contacts screen and picker**: `contacts/` is a `ContactsData` (`CrudData`), a
 `ContactList` over `LedgerTable` (the delete message is built from the row's
-`income_count` / `expense_count`, so `LedgerTable` needed no change) and a
+`income_count` / `expense_count` and passed to `LedgerTable`) and a
 `ContactDialog` for the identity and the optional defaults. `ContactPicker` is
 an autocomplete shown in the income and expense *create* forms only: it
 reports the choice and each form decides which fields to fill (identity is

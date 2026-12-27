@@ -14,8 +14,8 @@ three project subagents do bounded work and report back:
 - `feature-frontend` (`sonnet`) implements the frontend slice, only under `frontend/`.
 - `feature-reviewer` (`opus`) reviews the finished feature, read-only.
 
-This is the cross-stack alternative to the generated `/opsx:apply`. Do not invoke
-`/opsx:apply` or the `openspec-apply-change` skill: its pause-on-any-error rule
+This is the cross-stack alternative to the generated `/openspec-apply-change`. Do not
+invoke that skill: its pause-on-any-error rule
 conflicts with the failure policy here. If `$ARGUMENTS` is empty, run
 `openspec list --json`; if one change is active, confirm it with the user, and if
 several are, ask which. Never archive, and never edit the delta specs or design to
@@ -111,7 +111,7 @@ back short contracts and test results, not tool logs.
    Tick integration tasks only after the check that proves them passes. Report:
    task counts, tests and build results, what the browser and migration checks showed
    or why they did not run, remaining warnings and limitations, files changed, and the
-   next step for the user (review, commit, then `/opsx:archive`). Do not archive.
+   next step for the user (review, commit, then `/openspec-archive-change`). Do not archive.
 
 ## Failure policy
 

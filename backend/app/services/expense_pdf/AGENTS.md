@@ -8,8 +8,8 @@ Paths are relative to `backend/` unless they start with `ai-docs/` or `openspec/
 `def`) reads one provider PDF into an **unsaved draft** gasto and stores nothing, not even the file; the
 response is `ExpenseDraft` (`recognized`, `document_kind`, `values`, `fields`, `warnings`). It is pure text, local and
 offline: no OCR, no LLM, no outbound call (a test makes every transport fail), and nothing the document says reaches a
-log. `reader.extract_text` is the only code that touches a PDF (`pypdf`, default mode, a runtime dependency since this
-change, floor `>=6.0` for the FlateDecode decompression limits added after CVE-2025-55197): 5 MiB
+log. `reader.extract_text` is the only code that touches a PDF (`pypdf`, default mode, a runtime dependency,
+floor `>=6.0` for the FlateDecode decompression limits added after CVE-2025-55197): 5 MiB
 (read as `MAX_BYTES + 1`, 413 above it), 10 pages, about 100,000 characters (read no further, not an error), control
 characters stripped, runs of 5 or more blanks cut to 4 and runs of blank lines to 2 (`parsing.cap_runs`, applied in
 `sanitise` and again at the top of `recognize`, so a layout may rely on at most 4 blanks in a row); errors are `HTTPException(detail={code, message})` with `not_a_pdf`, `too_many_pages`, `no_text`,
