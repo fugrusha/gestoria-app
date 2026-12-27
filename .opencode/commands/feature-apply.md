@@ -4,9 +4,9 @@ description: Apply an OpenSpec feature in backend, API-contract, frontend and in
 
 Apply the OpenSpec change named in `$ARGUMENTS` using the staged workflow below.
 If the name is absent and multiple changes are active, ask which change. This
-project command is the cross-stack alternative to the generated `/opsx-apply`;
-use this workflow rather than invoking `/opsx-apply` or its pause-on-any-error
-skill as a second, conflicting set of instructions.
+project command is the cross-stack alternative to the generated
+`openspec-apply-change` skill; use this workflow rather than invoking that
+pause-on-any-error skill as a second, conflicting set of instructions.
 
 1. **Establish scope.** If the change lives in a registered OpenSpec store,
    discover its ID with `openspec store list --json` and keep `--store <id>`
